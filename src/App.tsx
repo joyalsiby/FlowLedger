@@ -1,0 +1,1676 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  BarChart3,
+  Bot,
+  Clipboard,
+  Copy,
+  CreditCard,
+  Download,
+  FolderGit2,
+  LayoutDashboard,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Power,
+  RefreshCw,
+  Repeat,
+  Rows3,
+  Scissors,
+  Search,
+  Settings,
+  Sun,
+  Terminal,
+  TextSelect,
+  Undo2,
+  ZoomIn,
+} from "lucide-react";
+import {
+  AppSettings,
+  CardDueSummary,
+  FullDatabaseSnapshot,
+  LedgerFilters,
+  NavTab,
+  SaveTransactionInput,
+  Transaction,
+} from "./types";
+import {
+  AgentBridgeStatus,
+  backendService,
+  isTauriRuntime,
+  loadUiPrefs,
+  saveUiPrefs,
+} from "./services/backend";
+import {
+  DATE_RANGE_PRESET_OPTIONS,
+  filterTransactions,
+  formatCurrency,
+  matchesDatePreset,
+} from "./utils/formatters";
+import { exportTransactionsToCsv } from "./utils/exporters";
+import {
+  ActionButton,
+  FlowLedgerLogo,
+  OrvenContextMenuEntry,
+  SegmentedTabs,
+  setNativeInputValue,
+  useContextMenu,
+} from "./components/ui/OrvenUI";
+import { CommandPalette } from "./components/CommandPalette";
+import { QuickAddBar } from "./components/QuickAddBar";
+import { SummaryCards } from "./components/SummaryCards";
+import { LedgerView } from "./components/LedgerView";
+import { SubscriptionsView } from "./components/SubscriptionsView";
+import { SourcesCategoriesView } from "./components/SourcesCategoriesView";
+import { AnalyticsBudgetsView } from "./components/AnalyticsBudgetsView";
+import { ImportExportView } from "./components/ImportExportView";
+import { AiAgentsView } from "./components/AiAgentsView";
+import { SettingsView } from "./components/SettingsView";
+
+export function App() {
+  const { openContextMenu } = useContextMenu();
+  const initialPrefs = loadUiPrefs();
+  const [snapshot, setSnapshot] = useState<FullDatabaseSnapshot | null>(null);
+  const [density, setDensity] = useState<"comfortable" | "compact">(
+    initialPrefs.density
+  );
+  const [theme, setTheme] = useState<"dark" | "light" | "system">(
+    initialPrefs.theme
+  );
+  const [uiScale, setUiScale] = useState<number>(initialPrefs.uiScale || 105);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    Boolean(initialPrefs.sidebarCollapsed)
+  );
+
+  const [bridgeStatus, setBridgeStatus] = useState<AgentBridgeStatus>({
+    running: false,
+    port: 7420,
+    url: "http://127.0.0.1:7420",
+    storageFolder: "%APPDATA%\\ExpenseCalculator",
+  });
+  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [prefillQuickAdd, setPrefillQuickAdd] =
+    useState<Partial<SaveTransactionInput> | null>(null);
+
+  const [deletedUndoTx, setDeletedUndoTx] = useState<Transaction | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
+
+  const quickAddAmountRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const autoStartAttemptedRef = useRef(false);
+
+  const [filters, setFilters] = useState<LedgerFilters>({
+    search: "",
+    datePreset: initialPrefs.datePreset || "month",
+    customStartDate: "",
+    customEndDate: "",
+    txType: "ALL",
+    categoryId: "ALL",
+    sourceName: "ALL",
+    paymentMethodId: "ALL",
+    subscriptionsOnly: false,
+  });
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3800);
+  }, []);
+
+  useEffect(() => {
+    const basePx = Math.round(((16 * uiScale) / 100) * 10) / 10;
+    document.documentElement.style.fontSize = `${basePx}px`;
+  }, [uiScale]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const isDark =
+      theme === "dark" ||
+      (theme === "system" &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    root.classList.toggle("dark", isDark);
+  }, [theme]);
+
+  const refreshAll = useCallback(async () => {
+    const data = await backendService.getSnapshot();
+    const prefs = loadUiPrefs();
+    data.settings.density = prefs.density;
+    data.settings.theme = prefs.theme;
+    setSnapshot(data);
+
+    const status = await backendService.getAgentBridgeStatus(
+      data.settings.agentApiPort || 7420
+    );
+    setBridgeStatus(status);
+
+    if (
+      !autoStartAttemptedRef.current &&
+      data.settings.agentApiEnabled &&
+      !status.running
+    ) {
+      autoStartAttemptedRef.current = true;
+      try {
+        const started = await backendService.startAgentBridge(
+          data.settings.agentApiPort || 7420
+        );
+        setBridgeStatus(started);
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    if (isTauriRuntime()) {
+      import("@tauri-apps/api/event").then(({ listen }) => {
+        listen<string>("agent-data-changed", (event) => {
+          refreshAll();
+          if (event.payload) {
+            showToast(event.payload);
+          }
+        }).then((fn) => {
+          unlisten = fn;
+        });
+      });
+    }
+
+    const interval = setInterval(() => {
+      refreshAll();
+    }, 5000);
+
+    return () => {
+      unlisten?.();
+      clearInterval(interval);
+    };
+  }, [refreshAll, showToast]);
+
+  const handleToggleDensity = useCallback(async () => {
+    const nextDensity = density === "comfortable" ? "compact" : "comfortable";
+    setDensity(nextDensity);
+    saveUiPrefs({ density: nextDensity });
+    setSnapshot((prev) =>
+      prev
+        ? { ...prev, settings: { ...prev.settings, density: nextDensity } }
+        : prev
+    );
+    showToast(
+      nextDensity === "compact"
+        ? "Switched to Compact high-density layout"
+        : "Switched to Comfortable spacious layout"
+    );
+
+    if (snapshot) {
+      try {
+        const updated = await backendService.updateSettings({
+          ...snapshot.settings,
+          density: nextDensity,
+        });
+        setSnapshot(updated);
+      } catch {}
+    }
+  }, [density, snapshot, showToast]);
+
+  const handleToggleTheme = useCallback(async () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    saveUiPrefs({ theme: nextTheme });
+    setSnapshot((prev) =>
+      prev
+        ? { ...prev, settings: { ...prev.settings, theme: nextTheme } }
+        : prev
+    );
+
+    if (snapshot) {
+      try {
+        const updated = await backendService.updateSettings({
+          ...snapshot.settings,
+          theme: nextTheme,
+        });
+        setSnapshot(updated);
+      } catch {}
+    }
+  }, [theme, snapshot]);
+
+  const handleCycleUiScale = useCallback(() => {
+    const scales = [100, 105, 110, 115];
+    const idx = scales.indexOf(uiScale);
+    const nextScale = scales[(idx + 1) % scales.length];
+    setUiScale(nextScale);
+    saveUiPrefs({ uiScale: nextScale });
+    showToast(`UI Zoom set to ${nextScale}%`);
+  }, [uiScale, showToast]);
+
+  const handleToggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      saveUiPrefs({ sidebarCollapsed: next });
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setActiveTab("dashboard");
+        setTimeout(() => quickAddAmountRef.current?.focus(), 50);
+      } else if (!inInput && e.key === "/") {
+        e.preventDefault();
+        setActiveTab("dashboard");
+        setTimeout(() => quickAddAmountRef.current?.focus(), 50);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setActiveTab("dashboard");
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        handleToggleSidebar();
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "d"
+      ) {
+        e.preventDefault();
+        handleToggleDensity();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [handleToggleDensity, handleToggleSidebar]);
+
+  // Suppress default browser right-click menu so the app behaves like a native desktop window
+  useEffect(() => {
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => window.removeEventListener("contextmenu", onContextMenu);
+  }, []);
+
+  useEffect(() => {
+    saveUiPrefs({ datePreset: filters.datePreset });
+  }, [filters.datePreset]);
+
+  const filteredTransactions = useMemo(() => {
+    if (!snapshot) return [];
+    return filterTransactions(snapshot.transactions, filters);
+  }, [snapshot, filters]);
+
+  const periodTransactions = useMemo(() => {
+    if (!snapshot) return [];
+    return snapshot.transactions.filter(
+      (tx) =>
+        !tx.pendingDelete &&
+        matchesDatePreset(
+          tx.timestamp,
+          filters.datePreset,
+          filters.customStartDate,
+          filters.customEndDate
+        )
+    );
+  }, [
+    snapshot,
+    filters.datePreset,
+    filters.customStartDate,
+    filters.customEndDate,
+  ]);
+
+  if (!snapshot) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-[#f3f4f6] dark:bg-[#08090c] text-sm text-slate-500 dark:text-zinc-400">
+        <span className="flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          Loading FlowLedger SQLite WAL Engine...
+        </span>
+      </div>
+    );
+  }
+
+  const currency = snapshot.settings.defaultCurrency || "INR";
+  const totalUnsettledDues = snapshot.cardDues.reduce(
+    (s, d) => s + d.outstandingDue,
+    0
+  );
+  const pendingDeletesCount = snapshot.transactions.filter(
+    (t) => t.pendingDelete
+  ).length;
+
+  const handleQuickSettleCard = (due: CardDueSummary) => {
+    setActiveTab("dashboard");
+    const activePms = snapshot.paymentMethods.filter((pm) => pm.isActive);
+    const defaultPayer =
+      activePms.find(
+        (pm) =>
+          pm.methodGroup === "Standard" && pm.id !== due.paymentMethodId
+      ) ||
+      activePms.find((pm) => pm.id !== due.paymentMethodId) ||
+      activePms[0];
+    setPrefillQuickAdd({
+      txType: "BillSettlement",
+      amount: due.outstandingDue,
+      sourceName: `${due.paymentMethodName} Bill`,
+      categoryId: "cat-settlement",
+      paymentMethodId: defaultPayer ? defaultPayer.id : "pm-upi",
+      settlesMethodId: due.paymentMethodId,
+      notes: `Bill settlement for ${due.paymentMethodName}`,
+    });
+  };
+
+  const handleDuplicateTransaction = (tx: Transaction) => {
+    setActiveTab("dashboard");
+    setPrefillQuickAdd({
+      txType: tx.txType,
+      amount: tx.amount,
+      rawExpression: tx.rawExpression,
+      sourceName: tx.sourceName,
+      categoryId: tx.categoryId,
+      paymentMethodId: tx.paymentMethodId,
+      settlesMethodId: tx.settlesMethodId,
+      notes: tx.notes,
+    });
+    showToast(`Loaded "${tx.sourceName}" into Quick-Add bar.`);
+  };
+
+  const handleDeleteWithUndo = async (tx: Transaction) => {
+    const updated = await backendService.deleteTransaction(tx.id);
+    setSnapshot(updated);
+    setDeletedUndoTx(tx);
+  };
+
+  const handleUndoDelete = async () => {
+    if (!deletedUndoTx) return;
+    const updated = await backendService.saveTransaction({
+      id: deletedUndoTx.id,
+      timestamp: deletedUndoTx.timestamp,
+      amount: deletedUndoTx.amount,
+      rawExpression: deletedUndoTx.rawExpression,
+      currency: deletedUndoTx.currency,
+      txType: deletedUndoTx.txType,
+      sourceName: deletedUndoTx.sourceName,
+      categoryId: deletedUndoTx.categoryId,
+      paymentMethodId: deletedUndoTx.paymentMethodId,
+      settlesMethodId: deletedUndoTx.settlesMethodId,
+      subscriptionId: deletedUndoTx.subscriptionId,
+      notes: deletedUndoTx.notes,
+      createdBy: deletedUndoTx.createdBy,
+    });
+    setSnapshot(updated);
+    setDeletedUndoTx(null);
+    showToast("Transaction restored.");
+  };
+
+  const handleStartBridge = async (port: number) => {
+    const status = await backendService.startAgentBridge(port);
+    setBridgeStatus(status);
+    showToast(`AI Agent Bridge started on ${status.url}`);
+  };
+
+  const handleStopBridge = async () => {
+    const status = await backendService.stopAgentBridge();
+    setBridgeStatus(status);
+    showToast("AI Agent Bridge stopped.");
+  };
+
+  const handleUpdateSettings = async (newSettings: AppSettings) => {
+    setDensity(newSettings.density);
+    setTheme(newSettings.theme);
+    saveUiPrefs({
+      density: newSettings.density,
+      theme: newSettings.theme,
+    });
+    const s = await backendService.updateSettings(newSettings);
+    setSnapshot(s);
+    showToast("Settings saved.");
+  };
+
+  const navItems: {
+    id: NavTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string | number;
+  }[] = [
+    {
+      id: "dashboard",
+      label: "Dashboard & Ledger",
+      icon: <LayoutDashboard className="w-4 h-4" />,
+    },
+    {
+      id: "subscriptions",
+      label: "Subscriptions",
+      icon: <Repeat className="w-4 h-4" />,
+      badge:
+        snapshot.subscriptions.filter((s) => s.isActive).length || undefined,
+    },
+    {
+      id: "sources",
+      label: "Sources & Categories",
+      icon: <FolderGit2 className="w-4 h-4" />,
+      badge: snapshot.sources.filter((s) => !s.isArchived).length || undefined,
+    },
+    {
+      id: "analytics",
+      label: "Analytics & Budgets",
+      icon: <BarChart3 className="w-4 h-4" />,
+    },
+    {
+      id: "export",
+      label: "Import, Export & Backup",
+      icon: <Download className="w-4 h-4" />,
+    },
+    {
+      id: "agents",
+      label: "AI & Agents",
+      icon: <Bot className="w-4 h-4" />,
+      badge:
+        pendingDeletesCount > 0
+          ? `${pendingDeletesCount}!`
+          : bridgeStatus.running
+          ? "Live"
+          : "Off",
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      icon: <Settings className="w-4 h-4" />,
+    },
+  ];
+
+  const isCompact = density === "compact";
+  const todayFormatted = new Date().toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  const hasSample =
+    snapshot.settings.sampleDataLoaded ||
+    snapshot.transactions.some(
+      (t) => t.id.startsWith("tx-sample-") || t.notes?.includes("#sample")
+    );
+
+  // 1c (Inputs / Selection Clipboard Menu) + 2d (Empty Workspace Menu)
+  const handleRootContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    const isEditableInput =
+      target &&
+      ((target.tagName === "INPUT" &&
+        ![
+          "checkbox",
+          "radio",
+          "button",
+          "submit",
+          "reset",
+          "file",
+          "color",
+          "range",
+        ].includes((target as HTMLInputElement).type.toLowerCase())) ||
+        target.tagName === "TEXTAREA");
+
+    if (isEditableInput) {
+      const el = target as HTMLInputElement | HTMLTextAreaElement;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      const hasSel = end > start;
+      const isReadOnly = el.readOnly || el.disabled;
+
+      openContextMenu(e, [
+        {
+          id: "clip-cut",
+          label: "Cut",
+          icon: <Scissors className="w-3.5 h-3.5" />,
+          shortcut: "Ctrl+X",
+          disabled: !hasSel || isReadOnly,
+          onSelect: async () => {
+            const selected = el.value.slice(start, end);
+            try {
+              await navigator.clipboard.writeText(selected);
+            } catch {}
+            const next = el.value.slice(0, start) + el.value.slice(end);
+            setNativeInputValue(el, next);
+            el.focus();
+            el.setSelectionRange(start, start);
+          },
+        },
+        {
+          id: "clip-copy",
+          label: "Copy",
+          icon: <Copy className="w-3.5 h-3.5" />,
+          shortcut: "Ctrl+C",
+          disabled: !hasSel,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard.writeText(el.value.slice(start, end));
+              showToast("Copied to clipboard.");
+            } catch {}
+          },
+        },
+        {
+          id: "clip-paste",
+          label: "Paste",
+          icon: <Clipboard className="w-3.5 h-3.5" />,
+          shortcut: "Ctrl+V",
+          disabled: isReadOnly,
+          onSelect: async () => {
+            try {
+              const clip = await navigator.clipboard.readText();
+              const next =
+                el.value.slice(0, start) + clip + el.value.slice(end);
+              setNativeInputValue(el, next);
+              el.focus();
+              const caret = start + clip.length;
+              el.setSelectionRange(caret, caret);
+            } catch {
+              showToast("Clipboard paste blocked — press Ctrl+V.");
+            }
+          },
+        },
+        { type: "divider" },
+        {
+          id: "clip-select-all",
+          label: "Select All",
+          icon: <TextSelect className="w-3.5 h-3.5" />,
+          shortcut: "Ctrl+A",
+          disabled: !el.value.length,
+          onSelect: () => {
+            el.focus();
+            el.select();
+          },
+        },
+      ]);
+      return;
+    }
+
+    const selectedText = window.getSelection()?.toString() || "";
+    if (selectedText.trim().length > 0) {
+      openContextMenu(e, [
+        {
+          id: "sel-copy",
+          label: "Copy Selected Text",
+          icon: <Copy className="w-3.5 h-3.5" />,
+          shortcut: "Ctrl+C",
+          onSelect: async () => {
+            try {
+              await navigator.clipboard.writeText(selectedText);
+              showToast("Copied selection to clipboard.");
+            } catch {}
+          },
+        },
+      ]);
+      return;
+    }
+
+    // 2d: Simple Global Workspace Context Menu (Windows-style View submenu)
+    const workspaceEntries: OrvenContextMenuEntry[] = [
+      {
+        id: "ws-new-tx",
+        label: "New Transaction",
+        icon: <Plus className="w-3.5 h-3.5" />,
+        shortcut: "Ctrl+N",
+        onSelect: () => {
+          setActiveTab("dashboard");
+          setTimeout(() => quickAddAmountRef.current?.focus(), 50);
+        },
+      },
+      {
+        id: "ws-search",
+        label: "Search Ledger",
+        icon: <Search className="w-3.5 h-3.5" />,
+        shortcut: "Ctrl+F",
+        onSelect: () => {
+          setActiveTab("dashboard");
+          setTimeout(() => searchInputRef.current?.focus(), 50);
+        },
+      },
+      { type: "divider" },
+      {
+        id: "ws-view-group",
+        label: "View",
+        icon: <Rows3 className="w-3.5 h-3.5" />,
+        children: [
+          {
+            id: "ws-sidebar",
+            label: sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar",
+            icon: sidebarCollapsed ? (
+              <PanelLeftOpen className="w-3.5 h-3.5" />
+            ) : (
+              <PanelLeftClose className="w-3.5 h-3.5" />
+            ),
+            shortcut: "Ctrl+B",
+            onSelect: handleToggleSidebar,
+          },
+          {
+            id: "ws-density",
+            label: isCompact ? "Comfortable Density" : "Compact Density",
+            icon: <Rows3 className="w-3.5 h-3.5" />,
+            shortcut: "Ctrl+Shift+D",
+            onSelect: handleToggleDensity,
+          },
+          {
+            id: "ws-theme",
+            label: theme === "dark" ? "Light Theme" : "Dark Theme",
+            icon:
+              theme === "dark" ? (
+                <Sun className="w-3.5 h-3.5" />
+              ) : (
+                <Moon className="w-3.5 h-3.5" />
+              ),
+            onSelect: handleToggleTheme,
+          },
+          {
+            id: "ws-zoom",
+            label: `UI Zoom (${uiScale}%)`,
+            icon: <ZoomIn className="w-3.5 h-3.5" />,
+            onSelect: handleCycleUiScale,
+          },
+        ],
+      },
+      {
+        id: "ws-export-csv",
+        label: "Export CSV",
+        icon: <Download className="w-3.5 h-3.5" />,
+        onSelect: () => {
+          exportTransactionsToCsv(filteredTransactions);
+          showToast("Exported current transactions to CSV.");
+        },
+      },
+      {
+        id: "ws-sync",
+        label: "Sync Now",
+        icon: <RefreshCw className="w-3.5 h-3.5" />,
+        onSelect: async () => {
+          await refreshAll();
+          showToast("Synced SQLite WAL database & mirror files.");
+        },
+      },
+    ];
+    openContextMenu(e, workspaceEntries);
+  };
+
+  const openAgentCardContextMenu = (e: React.MouseEvent) => {
+    openContextMenu(e, [
+      {
+        type: "header",
+        label: "AI Agent Bridge",
+        sublabel: bridgeStatus.running ? `:${bridgeStatus.port}` : "Stopped",
+      },
+      {
+        id: "agent-toggle",
+        label: bridgeStatus.running ? "Stop Bridge" : "Start Bridge",
+        icon: <Power className="w-3.5 h-3.5" />,
+        danger: bridgeStatus.running,
+        onSelect: () =>
+          bridgeStatus.running
+            ? handleStopBridge()
+            : handleStartBridge(snapshot.settings.agentApiPort || 7420),
+      },
+      ...(snapshot.settings.agentApiToken
+        ? [
+            {
+              id: "agent-copy-token",
+              label: "Copy Token",
+              icon: <Copy className="w-3.5 h-3.5" />,
+              onSelect: async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    snapshot.settings.agentApiToken || ""
+                  );
+                  showToast("Copied local Bearer token.");
+                } catch {}
+              },
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+      {
+        id: "agent-open",
+        label: "Open AI & Agents",
+        icon: <Terminal className="w-3.5 h-3.5" />,
+        onSelect: () => setActiveTab("agents"),
+      },
+    ]);
+  };
+
+  return (
+    <div
+      onContextMenu={handleRootContextMenu}
+      className={`h-screen overflow-hidden flex bg-[#f7f8fa] dark:bg-[#090b0f] text-slate-900 dark:text-[#f1f3f7] ${
+        isCompact ? "app-density-compact" : "app-density-comfortable"
+      }`}
+    >
+      {/* Edge-to-Edge Native Desktop Sidebar */}
+      <aside
+        className={`${
+          sidebarCollapsed
+            ? isCompact
+              ? "w-16 p-2"
+              : "w-[4.5rem] p-2.5"
+            : isCompact
+            ? "w-56 p-3"
+            : "w-64 p-3.5"
+        } shrink-0 h-full overflow-y-auto overflow-x-hidden border-r border-slate-200/80 dark:border-white/[0.065] bg-white dark:bg-[#0d0f14] flex flex-col justify-between gap-3 transition-all duration-200`}
+      >
+        <div className="space-y-3.5">
+          {/* Top Brand Lockup */}
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("dashboard")}
+                title="FlowLedger — Dashboard (Ctrl+B to expand sidebar)"
+                className="w-11 h-11 rounded-2xl bg-emerald-500/[0.08] dark:bg-emerald-400/[0.07] hover:bg-emerald-500/[0.14] dark:hover:bg-emerald-400/[0.12] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <FlowLedgerLogo
+                  size={34}
+                  className="drop-shadow-[0_4px_12px_rgba(16,185,129,0.28)]"
+                />
+              </button>
+            </div>
+          ) : (
+            <div className="pb-3 border-b border-slate-200/70 dark:border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("dashboard")}
+                title="FlowLedger — Go to Dashboard"
+                className="w-full group flex items-center gap-3 px-1.5 py-1 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.035] transition-colors text-left cursor-pointer"
+              >
+                <div className="relative shrink-0 flex items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-xl bg-emerald-400/20 blur-md opacity-65 group-hover:opacity-95 transition-opacity"
+                  />
+                  <FlowLedgerLogo
+                    size={38}
+                    className="relative drop-shadow-[0_4px_10px_rgba(16,185,129,0.22)]"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 leading-none">
+                    <span className="text-[18px] font-bold tracking-[-0.025em] text-slate-900 dark:text-white truncate">
+                      Flow
+                      <span className="bg-gradient-to-r from-emerald-600 to-cyan-600 dark:from-emerald-300 dark:to-cyan-300 bg-clip-text text-transparent">
+                        Ledger
+                      </span>
+                    </span>
+                  </div>
+                  <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                    Personal Cash-Flow
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {/* Navigation Links */}
+          <nav className="space-y-0.5">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  title={
+                    sidebarCollapsed
+                      ? `${item.label}${
+                          item.badge !== undefined ? ` (${item.badge})` : ""
+                        }`
+                      : undefined
+                  }
+                  className={`w-full relative flex items-center cursor-pointer ${
+                    sidebarCollapsed
+                      ? "justify-center p-2.5"
+                      : `justify-between ${
+                          isCompact
+                            ? "px-2.5 py-2 text-xs"
+                            : "px-3 py-2 text-[13px]"
+                        }`
+                  } rounded-xl font-medium transition-all ${
+                    active
+                      ? "bg-slate-900 text-white dark:bg-white/[0.075] dark:text-white font-semibold"
+                      : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.035] hover:text-slate-900 dark:hover:text-zinc-200"
+                  }`}
+                >
+                  <span
+                    className={`flex items-center ${
+                      sidebarCollapsed ? "justify-center" : "gap-2.5 truncate"
+                    }`}
+                  >
+                    <span
+                      className={
+                        active
+                          ? "text-emerald-400"
+                          : "text-slate-400 dark:text-zinc-500"
+                      }
+                    >
+                      {item.icon}
+                    </span>
+                    {!sidebarCollapsed && (
+                      <span className="truncate">{item.label}</span>
+                    )}
+                  </span>
+                  {!sidebarCollapsed && item.badge !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium ${
+                        item.badge === "Live"
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : String(item.badge).endsWith("!")
+                          ? "bg-rose-500/15 text-rose-400 font-semibold"
+                          : active
+                          ? "bg-white/15 text-white"
+                          : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                  {sidebarCollapsed && item.badge !== undefined && (
+                    <span
+                      className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                        item.badge === "Live"
+                          ? "bg-emerald-400"
+                          : item.badge === "Off"
+                          ? "bg-zinc-500"
+                          : String(item.badge).endsWith("!")
+                          ? "bg-rose-400"
+                          : "bg-emerald-400"
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Sidebar Section: Unsettled Dues + Subtle AI Agent Bridge Card */}
+        <div className="space-y-2">
+          {totalUnsettledDues > 0 &&
+            (sidebarCollapsed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const highestDue = [...snapshot.cardDues].sort(
+                    (a, b) => b.outstandingDue - a.outstandingDue
+                  )[0];
+                  if (highestDue && highestDue.outstandingDue > 0) {
+                    handleQuickSettleCard(highestDue);
+                    showToast(
+                      `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
+                    );
+                  } else {
+                    setActiveTab("dashboard");
+                  }
+                }}
+                title={`Unsettled Card Dues: ${formatCurrency(
+                  totalUnsettledDues,
+                  currency
+                )} — Click to Settle`}
+                className="w-full p-2.5 rounded-xl orven-card orven-glow-amber flex items-center justify-center text-amber-600 dark:text-amber-300 transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  const highestDue = [...snapshot.cardDues].sort(
+                    (a, b) => b.outstandingDue - a.outstandingDue
+                  )[0];
+                  if (highestDue && highestDue.outstandingDue > 0) {
+                    handleQuickSettleCard(highestDue);
+                    showToast(
+                      `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
+                    );
+                  } else {
+                    setActiveTab("dashboard");
+                  }
+                }}
+                className="w-full p-3 rounded-xl orven-card orven-glow-amber text-left transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-medium text-amber-600 dark:text-amber-300">
+                  <span className="flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5" />
+                    Unsettled Card Dues
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 font-semibold">
+                    Settle
+                  </span>
+                </div>
+                <div className="tabular-nums font-bold text-sm text-slate-900 dark:text-white mt-1">
+                  {formatCurrency(totalUnsettledDues, currency)}
+                </div>
+              </button>
+            ))}
+
+          {/* Bottom-Left AI Agent Bridge Card */}
+          {sidebarCollapsed ? (
+            <div
+              onContextMenu={openAgentCardContextMenu}
+              className="orven-spotlight-card rounded-2xl p-2 flex flex-col items-center gap-1.5 relative overflow-hidden"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("agents");
+                  showToast(
+                    "AI Agent Bridge — type a natural-language entry or manage MCP below."
+                  );
+                }}
+                title="AI Agent Bridge"
+                className="w-8 h-8 rounded-xl bg-slate-200/80 dark:bg-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-slate-300/70 dark:hover:bg-white/[0.1] transition-colors"
+              >
+                <Terminal className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  bridgeStatus.running
+                    ? handleStopBridge()
+                    : handleStartBridge(
+                        snapshot.settings.agentApiPort || 7420
+                      )
+                }
+                title={
+                  bridgeStatus.running
+                    ? `Bridge Live on 127.0.0.1:${bridgeStatus.port} — Click to Stop`
+                    : "Start AI Agent HTTP Bridge"
+                }
+                className={`h-7 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                  bridgeStatus.running
+                    ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
+                    : "orven-btn-glass text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Power className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div
+              onContextMenu={openAgentCardContextMenu}
+              className="orven-spotlight-card rounded-2xl p-3 space-y-2.5 relative overflow-hidden"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <Terminal className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span>AI Agent Bridge</span>
+                    {bridgeStatus.running && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                    {bridgeStatus.running
+                      ? `Live on 127.0.0.1:${bridgeStatus.port}`
+                      : "Antigravity · Claude · Hermes"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("agents");
+                    showToast(
+                      "AI Agent Bridge — type a natural-language entry or manage MCP below."
+                    );
+                  }}
+                  className="flex-1 h-7.5 py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
+                >
+                  Ask Agent
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    bridgeStatus.running
+                      ? handleStopBridge()
+                      : handleStartBridge(
+                          snapshot.settings.agentApiPort || 7420
+                        )
+                  }
+                  title={
+                    bridgeStatus.running
+                      ? "Stop AI Agent HTTP Bridge"
+                      : "Start AI Agent HTTP Bridge"
+                  }
+                  className={`h-7.5 w-7.5 p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    bridgeStatus.running
+                      ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
+                      : "orven-btn-glass text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  <Power className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      {/* Edge-to-Edge Main Content Canvas */}
+      <div className="flex-1 h-full flex flex-col min-w-0 bg-[#f7f8fa] dark:bg-[#090b0f] overflow-hidden">
+        {/* Decluttered Top Workspace Header */}
+        <header
+          className={`${
+            isCompact ? "min-h-[3.1rem] px-4 py-1.5" : "min-h-[3.5rem] px-5 py-2"
+          } shrink-0 border-b border-slate-200/80 dark:border-white/[0.055] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 z-20 backdrop-blur-md bg-white/90 dark:bg-[#0b0d12]/90`}
+        >
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <button
+              type="button"
+              onClick={handleToggleSidebar}
+              title={
+                sidebarCollapsed
+                  ? "Expand Sidebar (Ctrl+B)"
+                  : "Collapse Sidebar (Ctrl+B)"
+              }
+              aria-label={
+                sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"
+              }
+              className="w-8 h-8 -ml-1 rounded-lg flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+            <span
+              aria-hidden="true"
+              className="h-4 w-px bg-slate-200 dark:bg-white/[0.08] shrink-0"
+            />
+            <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+              {navItems.find((n) => n.id === activeTab)?.label}
+            </h1>
+            <span className="hidden lg:inline text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+              · {todayFormatted}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await refreshAll();
+                showToast("Synced SQLite WAL database & mirror files.");
+              }}
+              title="Click to force database & mirror sync"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap tabular-nums bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              {snapshot.transactions.filter((t) => !t.pendingDelete).length}{" "}
+              synced
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {(activeTab === "dashboard" || activeTab === "analytics") && (
+              <SegmentedTabs
+                size="xs"
+                value={filters.datePreset}
+                onChange={(preset) => {
+                  setFilters((prev) => ({ ...prev, datePreset: preset }));
+                  saveUiPrefs({ datePreset: preset });
+                }}
+                options={DATE_RANGE_PRESET_OPTIONS.map((p) => ({
+                  value: p.value,
+                  label: p.pillLabel,
+                }))}
+                ariaLabel="Select cash-flow time period"
+              />
+            )}
+
+            {hasSample && (
+              <ActionButton
+                variant="glass"
+                size="sm"
+                className="h-8"
+                title="Remove the bundled sample transactions"
+                onClick={async () => {
+                  const s = await backendService.toggleSampleData(false);
+                  setSnapshot(s);
+                  showToast("Cleared sample dataset.");
+                }}
+              >
+                Clear Sample Data
+              </ActionButton>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              title="Open Command Palette & Quick-Log (Ctrl+K)"
+              className="h-8 px-2.5 rounded-lg inline-flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-[#eff2f6] hover:bg-[#e4e9f0] dark:bg-white/[0.055] dark:hover:bg-white/[0.095] transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Command</span>
+              <kbd className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            <ActionButton
+              variant="glass"
+              size="sm"
+              onClick={handleToggleTheme}
+              title="Toggle Dark / Light Theme"
+              aria-label="Toggle Dark / Light Theme"
+              className="h-8 w-8 !p-0"
+            >
+              {theme === "dark" ? (
+                <Sun className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 shrink-0 text-slate-700 dark:text-zinc-300" />
+              )}
+            </ActionButton>
+
+            <ActionButton
+              variant="pearl"
+              size="sm"
+              className="h-8"
+              onClick={() => {
+                if (activeTab === "export") {
+                  exportTransactionsToCsv(filteredTransactions);
+                  showToast("Exported current transactions to CSV.");
+                } else {
+                  setActiveTab("export");
+                  showToast("Opened Statement & Report Exporter.");
+                }
+              }}
+              title="Open Export Suite or Quick-Export CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </ActionButton>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace Body */}
+        <main
+          className={`flex-1 min-h-0 overflow-y-auto ${
+            isCompact ? "p-4" : "p-5"
+          } fl-stack`}
+        >
+          {activeTab === "dashboard" && (
+            <>
+              <SummaryCards
+                periodTransactions={periodTransactions}
+                allTransactions={snapshot.transactions}
+                cardDues={snapshot.cardDues}
+                currency={currency}
+                overallMonthlyBudget={snapshot.settings.overallMonthlyBudget}
+                datePreset={filters.datePreset}
+                customStartDate={filters.customStartDate}
+                customEndDate={filters.customEndDate}
+                onChangeDatePreset={(preset) => {
+                  setFilters((prev) => ({ ...prev, datePreset: preset }));
+                  saveUiPrefs({ datePreset: preset });
+                }}
+                onChangeCustomDates={(start, end) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    customStartDate: start,
+                    customEndDate: end,
+                  }))
+                }
+                activeTxTypeFilter={filters.txType}
+                onSelectTxTypeFilter={(txType) => {
+                  setFilters((prev) => ({ ...prev, txType }));
+                  showToast(
+                    txType === "ALL"
+                      ? "Showing all transaction types"
+                      : `Filtered ledger to ${txType}`
+                  );
+                }}
+                activePaymentMethodFilter={filters.paymentMethodId}
+                onSelectPaymentMethodFilter={(pmId) =>
+                  setFilters((prev) => ({ ...prev, paymentMethodId: pmId }))
+                }
+                onQuickSettleCard={handleQuickSettleCard}
+                onOpenAnalytics={() => setActiveTab("analytics")}
+                onOpenSettings={() => setActiveTab("settings")}
+                onNotify={showToast}
+              />
+
+              <QuickAddBar
+                sources={snapshot.sources}
+                categories={snapshot.categories}
+                paymentMethods={snapshot.paymentMethods}
+                cardDues={snapshot.cardDues}
+                defaultCurrency={currency}
+                prefillData={prefillQuickAdd}
+                onClearPrefill={() => setPrefillQuickAdd(null)}
+                onValidationMessage={showToast}
+                inputRef={quickAddAmountRef}
+                onCreatePaymentMethod={async ({ name, methodGroup }) => {
+                  const s = await backendService.savePaymentMethod({
+                    id: null,
+                    name,
+                    methodGroup,
+                    isActive: true,
+                  });
+                  setSnapshot(s);
+                  const created = s.paymentMethods.find(
+                    (p) => p.name.toLowerCase() === name.toLowerCase()
+                  );
+                  showToast(`Added instrument "${name}".`);
+                  return created;
+                }}
+                onSave={async (input) => {
+                  const s = await backendService.saveTransaction(input);
+                  setSnapshot(s);
+                  showToast(
+                    `Saved ${formatCurrency(
+                      input.amount,
+                      input.currency || currency
+                    )} (${input.sourceName})`
+                  );
+                }}
+              />
+
+              <LedgerView
+                transactions={filteredTransactions}
+                allTransactions={snapshot.transactions}
+                sources={snapshot.sources}
+                categories={snapshot.categories}
+                paymentMethods={snapshot.paymentMethods}
+                subscriptions={snapshot.subscriptions}
+                filters={filters}
+                onChangeFilters={setFilters}
+                density={density}
+                defaultCurrency={currency}
+                searchInputRef={searchInputRef}
+                onUpdateTransaction={async (input) => {
+                  const s = await backendService.saveTransaction(input);
+                  setSnapshot(s);
+                  showToast("Transaction updated.");
+                }}
+                onDeleteTransaction={handleDeleteWithUndo}
+                onBatchDeleteTransactions={async (ids) => {
+                  const s = await backendService.batchDeleteTransactions(ids);
+                  setSnapshot(s);
+                  showToast(`Deleted ${ids.length} selected transaction(s).`);
+                }}
+                onBatchUpdateTransactions={async (params) => {
+                  const s = await backendService.batchUpdateTransactions(params);
+                  setSnapshot(s);
+                  showToast(`Updated ${params.ids.length} selected transaction(s).`);
+                }}
+                onDuplicateToQuickAdd={handleDuplicateTransaction}
+                onTriggerSubscriptionNow={async (subId) => {
+                  const s = await backendService.triggerSubscriptionNow(subId);
+                  setSnapshot(s);
+                  showToast("Recurring subscription payment logged.");
+                }}
+                onApproveAgentDelete={async (id) => {
+                  const s = await backendService.approveAgentDelete(id);
+                  setSnapshot(s);
+                  showToast("Approved agent deletion.");
+                }}
+                onRejectAgentDelete={async (id) => {
+                  const s = await backendService.rejectAgentDelete(id);
+                  setSnapshot(s);
+                  showToast("Kept transaction.");
+                }}
+                onNotify={showToast}
+              />
+            </>
+          )}
+
+          {activeTab === "subscriptions" && (
+            <SubscriptionsView
+              subscriptions={snapshot.subscriptions}
+              sources={snapshot.sources}
+              categories={snapshot.categories}
+              paymentMethods={snapshot.paymentMethods}
+              currency={currency}
+              onSaveSubscription={async (sub) => {
+                const s = await backendService.saveSubscription(sub);
+                setSnapshot(s);
+                showToast("Recurring rule saved.");
+              }}
+              onDeleteSubscription={async (id) => {
+                const s = await backendService.deleteSubscription(id);
+                setSnapshot(s);
+                showToast("Recurring rule deleted.");
+              }}
+              onTriggerNow={async (id) => {
+                const s = await backendService.triggerSubscriptionNow(id);
+                setSnapshot(s);
+                showToast("Logged occurrence & advanced due date.");
+              }}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === "sources" && (
+            <SourcesCategoriesView
+              sources={snapshot.sources}
+              categories={snapshot.categories}
+              paymentMethods={snapshot.paymentMethods}
+              currency={currency}
+              onRenameSource={async (id, newName, catId, pmId) => {
+                const s = await backendService.renameSource(
+                  id,
+                  newName,
+                  catId,
+                  pmId
+                );
+                setSnapshot(s);
+                showToast(`Updated source "${newName}".`);
+              }}
+              onMergeSources={async (fromId, intoId) => {
+                const s = await backendService.mergeSources(fromId, intoId);
+                setSnapshot(s);
+                showToast("Merged duplicate sources.");
+              }}
+              onToggleArchiveSource={async (id, isArchived) => {
+                const s = await backendService.toggleArchiveSource(
+                  id,
+                  isArchived
+                );
+                setSnapshot(s);
+              }}
+              onDeleteSource={async (id) => {
+                const s = await backendService.deleteSource(id);
+                setSnapshot(s);
+                showToast("Source removed.");
+              }}
+              onDeleteUnusedSources={async () => {
+                const s = await backendService.deleteUnusedSources();
+                setSnapshot(s);
+                showToast("Removed all unused (0-entry) sources.");
+              }}
+              onSaveCategory={async (params) => {
+                const s = await backendService.saveCategory(params);
+                setSnapshot(s);
+                showToast(`Saved category "${params.name}".`);
+              }}
+              onDeleteCategory={async (id) => {
+                const s = await backendService.deleteCategory(id);
+                setSnapshot(s);
+              }}
+              onFilterLedgerBySource={(sourceName) => {
+                setFilters((prev) => ({ ...prev, sourceName }));
+                setActiveTab("dashboard");
+                showToast(`Filtered ledger to "${sourceName}".`);
+              }}
+              onFilterLedgerByCategory={(categoryId) => {
+                setFilters((prev) => ({ ...prev, categoryId }));
+                setActiveTab("dashboard");
+                showToast("Filtered ledger by category.");
+              }}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeTab === "analytics" && (
+            <AnalyticsBudgetsView
+              allTransactions={snapshot.transactions}
+              categories={snapshot.categories}
+              paymentMethods={snapshot.paymentMethods}
+              cardDues={snapshot.cardDues}
+              subscriptions={snapshot.subscriptions}
+              currency={currency}
+              overallMonthlyBudget={snapshot.settings.overallMonthlyBudget}
+              datePreset={filters.datePreset}
+              customStartDate={filters.customStartDate}
+              customEndDate={filters.customEndDate}
+              onChangeDatePreset={(preset) => {
+                setFilters((prev) => ({ ...prev, datePreset: preset }));
+                saveUiPrefs({ datePreset: preset });
+              }}
+              onChangeCustomDates={(start, end) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  customStartDate: start,
+                  customEndDate: end,
+                }))
+              }
+              onSaveCategoryBudget={async (cat, monthlyBudget) => {
+                const s = await backendService.saveCategory({
+                  id: cat.id,
+                  name: cat.name,
+                  kind: cat.kind,
+                  color: cat.color,
+                  icon: cat.icon,
+                  monthlyBudget,
+                });
+                setSnapshot(s);
+                showToast(`Updated monthly budget for "${cat.name}".`);
+              }}
+              onSaveOverallBudget={async (monthlyBudget) => {
+                const s = await backendService.updateSettings({
+                  ...snapshot.settings,
+                  overallMonthlyBudget: monthlyBudget,
+                });
+                setSnapshot(s);
+                showToast("Updated overall monthly budget target.");
+              }}
+            />
+          )}
+
+          {activeTab === "export" && (
+            <ImportExportView
+              snapshot={snapshot}
+              onBatchImportTransactions={async (items) => {
+                const s = await backendService.batchSaveTransactions(items);
+                setSnapshot(s);
+                showToast(`Imported ${items.length} transactions.`);
+              }}
+              onRestoreBackup={async (jsonContent, mode) => {
+                const s = await backendService.restoreJsonBackup(
+                  jsonContent,
+                  mode
+                );
+                setSnapshot(s);
+                showToast(`Database restored (${mode} mode).`);
+              }}
+            />
+          )}
+
+          {activeTab === "agents" && (
+            <AiAgentsView
+              snapshot={snapshot}
+              bridgeStatus={bridgeStatus}
+              onStartBridge={handleStartBridge}
+              onStopBridge={handleStopBridge}
+              onProbeBridge={async () => {
+                const st = await backendService.getAgentBridgeStatus(
+                  bridgeStatus.port || 7420
+                );
+                setBridgeStatus(st);
+                if (!st.running) {
+                  return `Bridge is currently stopped on port ${st.port}. Click "Start Agent Bridge" above.`;
+                }
+                return `Connected to ${st.url}/api/health — SQLite WAL (${
+                  snapshot.transactions.length
+                } transactions, ${snapshot.categories.length} categories).`;
+              }}
+              onToggleAutoStartBridge={async (enabled) => {
+                const s = await backendService.updateSettings({
+                  ...snapshot.settings,
+                  agentApiEnabled: enabled,
+                });
+                setSnapshot(s);
+              }}
+              onBatchSaveFromAgentSimulator={async (agentName, items) => {
+                const s = await backendService.batchSaveTransactions(
+                  items,
+                  agentName
+                );
+                setSnapshot(s);
+                showToast(`Logged ${items.length} entry(s) via ${agentName}.`);
+              }}
+              onRevertAudit={async (auditId) => {
+                const s = await backendService.revertAgentAudit(auditId);
+                setSnapshot(s);
+                showToast("Reverted AI agent action.");
+              }}
+              onApproveDelete={async (id) => {
+                const s = await backendService.approveAgentDelete(id);
+                setSnapshot(s);
+                showToast("Approved agent deletion.");
+              }}
+              onRejectDelete={async (id) => {
+                const s = await backendService.rejectAgentDelete(id);
+                setSnapshot(s);
+                showToast("Rejected agent deletion.");
+              }}
+              onExportSkillFile={(dir, md) =>
+                backendService.exportSkillToPath(dir, md)
+              }
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <SettingsView
+              settings={{ ...snapshot.settings, density, theme }}
+              paymentMethods={snapshot.paymentMethods}
+              onUpdateSettings={handleUpdateSettings}
+              onMigrateStorageFolder={async (newPath) => {
+                const s = await backendService.migrateStorageFolder(newPath);
+                setSnapshot(s);
+                showToast(`Migrated storage folder to ${newPath}`);
+              }}
+              onSavePaymentMethod={async (params) => {
+                const s = await backendService.savePaymentMethod(params);
+                setSnapshot(s);
+                showToast(`Saved payment method "${params.name}".`);
+              }}
+              onDeletePaymentMethod={async (id) => {
+                const s = await backendService.deletePaymentMethod(id);
+                setSnapshot(s);
+                showToast("Payment instrument deleted.");
+              }}
+              onToggleSampleData={async (enable) => {
+                const s = await backendService.toggleSampleData(enable);
+                setSnapshot(s);
+                showToast(
+                  enable
+                    ? "Loaded 9 sample transactions & card dues."
+                    : "Cleared sample transactions."
+                );
+              }}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Command Palette (Ctrl+K) */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        sources={snapshot.sources}
+        paymentMethods={snapshot.paymentMethods}
+        cardDues={snapshot.cardDues}
+        currency={currency}
+        theme={theme}
+        density={density}
+        uiScale={uiScale}
+        bridgeRunning={bridgeStatus.running}
+        onNavigate={setActiveTab}
+        onQuickLog={async (input) => {
+          const s = await backendService.saveTransaction(input);
+          setSnapshot(s);
+          showToast(
+            `Logged ${formatCurrency(input.amount, input.currency || currency)} (${
+              input.sourceName
+            })`
+          );
+        }}
+        onQuickSettleCard={handleQuickSettleCard}
+        onFocusQuickAdd={() => {
+          setActiveTab("dashboard");
+          setTimeout(() => quickAddAmountRef.current?.focus(), 50);
+        }}
+        onFocusSearch={() => {
+          setActiveTab("dashboard");
+          setTimeout(() => searchInputRef.current?.focus(), 50);
+        }}
+        onChangeDatePreset={(preset) => {
+          setFilters((prev) => ({ ...prev, datePreset: preset }));
+          saveUiPrefs({ datePreset: preset });
+        }}
+        onToggleSidebar={handleToggleSidebar}
+        onToggleDensity={handleToggleDensity}
+        onToggleTheme={handleToggleTheme}
+        onCycleUiScale={handleCycleUiScale}
+        onToggleBridge={() =>
+          bridgeStatus.running
+            ? handleStopBridge()
+            : handleStartBridge(snapshot.settings.agentApiPort || 7420)
+        }
+        onExportCsv={() => {
+          exportTransactionsToCsv(filteredTransactions);
+          showToast("Exported current transactions to CSV.");
+        }}
+        onSyncNow={async () => {
+          await refreshAll();
+          showToast("Synced SQLite WAL database & mirror files.");
+        }}
+      />
+
+      {/* Floating Toast Notification */}
+      {(deletedUndoTx || toastMessage) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 max-w-[min(32rem,calc(100vw-2.5rem))] pl-4 pr-2 py-2 rounded-2xl orven-card text-sm font-medium shadow-2xl"
+        >
+          <span className="min-w-0 break-words text-slate-800 dark:text-zinc-100">
+            {deletedUndoTx
+              ? `Deleted "${deletedUndoTx.sourceName}" (${formatCurrency(
+                  deletedUndoTx.amount,
+                  deletedUndoTx.currency
+                )})`
+              : toastMessage}
+          </span>
+          {deletedUndoTx && (
+            <ActionButton
+              variant="pearl"
+              size="sm"
+              onClick={handleUndoDelete}
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              Undo
+            </ActionButton>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setDeletedUndoTx(null);
+              setToastMessage(null);
+            }}
+            title="Dismiss"
+            aria-label="Dismiss notification"
+            className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+export default App;

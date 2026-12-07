@@ -1,0 +1,712 @@
+use crate::models::*;
+use chrono::Local;
+use rusqlite::{params, Connection, Result};
+use std::fs;
+use std::path::{Path, PathBuf};
+use uuid::Uuid;
+
+pub fn get_bootstrap_config_path() -> PathBuf {
+    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let app_dir = base.join("ExpenseCalculator");
+    let _ = fs::create_dir_all(&app_dir);
+    app_dir.join("bootstrap_config.json")
+}
+
+pub fn get_configured_storage_folder() -> PathBuf {
+    let cfg_path = get_bootstrap_config_path();
+    if let Ok(raw) = fs::read_to_string(&cfg_path) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(folder) = json.get("storageFolder").and_then(|v| v.as_str()) {
+                let p = PathBuf::from(folder);
+                if fs::create_dir_all(&p).is_ok() {
+                    return p;
+                }
+            }
+        }
+    }
+    let default_dir = dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("ExpenseCalculator");
+    let _ = fs::create_dir_all(&default_dir);
+    default_dir
+}
+
+pub fn set_configured_storage_folder(new_folder: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(new_folder)?;
+    let cfg_path = get_bootstrap_config_path();
+    let payload = serde_json::json!({
+        "storageFolder": new_folder.to_string_lossy()
+    });
+    fs::write(cfg_path, serde_json::to_string_pretty(&payload).unwrap())
+}
+
+pub fn open_db(storage_folder: &Path) -> Result<Connection> {
+    let _ = fs::create_dir_all(storage_folder);
+    let db_path = storage_folder.join("expenses.db");
+    let conn = Connection::open(db_path)?;
+    conn.execute_batch(
+        "PRAGMA journal_mode = WAL;
+         PRAGMA synchronous = NORMAL;
+         PRAGMA foreign_keys = ON;
+         PRAGMA busy_timeout = 5000;",
+    )?;
+    init_schema(&conn)?;
+    Ok(conn)
+}
+
+pub fn init_schema(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS categories (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            kind TEXT NOT NULL DEFAULT 'Expense',
+            color TEXT NOT NULL DEFAULT '#6366f1',
+            icon TEXT NOT NULL DEFAULT 'Tag',
+            monthly_budget REAL
+        );
+
+        CREATE TABLE IF NOT EXISTS payment_methods (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            method_group TEXT NOT NULL DEFAULT 'Standard',
+            is_active INTEGER NOT NULL DEFAULT 1
+        );
+
+        CREATE TABLE IF NOT EXISTS sources (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            default_category_id TEXT,
+            last_payment_method_id TEXT,
+            is_archived INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(default_category_id) REFERENCES categories(id) ON DELETE SET NULL,
+            FOREIGN KEY(last_payment_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS subscriptions (
+            id TEXT PRIMARY KEY,
+            source_id TEXT,
+            category_id TEXT,
+            payment_method_id TEXT,
+            amount REAL NOT NULL,
+            frequency TEXT NOT NULL DEFAULT 'Monthly',
+            custom_interval_days INTEGER,
+            next_due_date TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'RemindConfirm',
+            is_active INTEGER NOT NULL DEFAULT 1,
+            notes TEXT NOT NULL DEFAULT '',
+            FOREIGN KEY(source_id) REFERENCES sources(id) ON DELETE SET NULL,
+            FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL,
+            FOREIGN KEY(payment_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS transactions (
+            id TEXT PRIMARY KEY,
+            timestamp TEXT NOT NULL,
+            amount REAL NOT NULL,
+            raw_expression TEXT,
+            currency TEXT NOT NULL DEFAULT 'INR',
+            tx_type TEXT NOT NULL DEFAULT 'Expense',
+            source_id TEXT,
+            category_id TEXT,
+            payment_method_id TEXT,
+            settles_method_id TEXT,
+            subscription_id TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL DEFAULT 'user',
+            pending_delete INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(source_id) REFERENCES sources(id) ON DELETE SET NULL,
+            FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL,
+            FOREIGN KEY(payment_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL,
+            FOREIGN KEY(settles_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_tx_timestamp ON transactions(timestamp DESC);
+        CREATE INDEX IF NOT EXISTS idx_tx_type ON transactions(tx_type);
+        CREATE INDEX IF NOT EXISTS idx_tx_source ON transactions(source_id);
+        CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);
+        CREATE INDEX IF NOT EXISTS idx_tx_payment ON transactions(payment_method_id);
+
+        CREATE TABLE IF NOT EXISTS agent_audit_log (
+            id TEXT PRIMARY KEY,
+            timestamp TEXT NOT NULL,
+            agent_name TEXT NOT NULL,
+            action_type TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            undo_payload_json TEXT NOT NULL,
+            is_reverted INTEGER NOT NULL DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        ",
+    )?;
+
+    seed_defaults_if_empty(conn)?;
+    Ok(())
+}
+
+fn seed_defaults_if_empty(conn: &Connection) -> Result<()> {
+    let cat_count: i64 = conn.query_row("SELECT COUNT(*) FROM categories", [], |r| r.get(0))?;
+    if cat_count == 0 {
+        let default_categories = [
+            ("cat-food", "Food & Dining", "Expense", "#f97316", "Utensils", Some(8000.0)),
+            ("cat-groceries", "Groceries", "Expense", "#10b981", "ShoppingBag", Some(6000.0)),
+            ("cat-shopping", "Shopping", "Expense", "#8b5cf6", "ShoppingCart", Some(7000.0)),
+            ("cat-transport", "Travel & Commute", "Expense", "#06b6d4", "Car", Some(4000.0)),
+            ("cat-bills", "Utilities & Bills", "Expense", "#eab308", "Zap", Some(5000.0)),
+            ("cat-rent", "Rent & Housing", "Expense", "#6366f1", "Home", Some(18000.0)),
+            ("cat-subs", "Subscriptions", "Expense", "#ec4899", "Repeat", Some(2000.0)),
+            ("cat-health", "Health & Fitness", "Expense", "#14b8a6", "HeartPulse", Some(3000.0)),
+            ("cat-salary", "Salary & Freelance", "Income", "#22c55e", "Briefcase", None),
+            ("cat-invest", "Interest & Returns", "Income", "#16a34a", "TrendingUp", None),
+            ("cat-transfer", "Transfers & Refunds", "Both", "#64748b", "ArrowLeftRight", None),
+            ("cat-settlement", "Bill Settlement", "Both", "#3b82f6", "CreditCard", None),
+        ];
+        for (id, name, kind, color, icon, budget) in default_categories {
+            conn.execute(
+                "INSERT OR IGNORE INTO categories (id, name, kind, color, icon, monthly_budget)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![id, name, kind, color, icon, budget],
+            )?;
+        }
+    }
+
+    let pm_count: i64 = conn.query_row("SELECT COUNT(*) FROM payment_methods", [], |r| r.get(0))?;
+    if pm_count == 0 {
+        let default_methods = [
+            ("pm-upi", "UPI", "Standard"),
+            ("pm-hdfc-cc", "HDFC Credit Card", "CreditCard"),
+            ("pm-amazon-pl", "Amazon Pay Later", "PayLater"),
+            ("pm-cc-generic", "Credit Card", "CreditCard"),
+            ("pm-pl-generic", "Pay Later", "PayLater"),
+            ("pm-debit", "Debit Card", "Standard"),
+            ("pm-cash", "Cash", "Standard"),
+            ("pm-bank", "Bank Transfer", "Standard"),
+            ("pm-autodebit", "Subscription / Auto-Debit", "Standard"),
+        ];
+        for (id, name, group) in default_methods {
+            conn.execute(
+                "INSERT OR IGNORE INTO payment_methods (id, name, method_group, is_active)
+                 VALUES (?1, ?2, ?3, 1)",
+                params![id, name, group],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<FullDatabaseSnapshot> {
+    let current_month_prefix = Local::now().format("%Y-%m").to_string();
+
+    // 1. Categories
+    let mut cat_stmt = conn.prepare(
+        "SELECT c.id, c.name, c.kind, c.color, c.icon, c.monthly_budget,
+                COALESCE((
+                    SELECT SUM(t.amount)
+                    FROM transactions t
+                    WHERE t.category_id = c.id
+                      AND t.tx_type = 'Expense'
+                      AND t.pending_delete = 0
+                      AND substr(t.timestamp, 1, 7) = ?1
+                ), 0.0) AS current_month_spent
+         FROM categories c
+         ORDER BY c.name ASC",
+    )?;
+    let categories = cat_stmt
+        .query_map(params![current_month_prefix], |row| {
+            Ok(Category {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                kind: row.get(2)?,
+                color: row.get(3)?,
+                icon: row.get(4)?,
+                monthly_budget: row.get(5)?,
+                current_month_spent: row.get(6)?,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 2. Payment Methods
+    let mut pm_stmt = conn.prepare(
+        "SELECT id, name, method_group, is_active FROM payment_methods ORDER BY
+         CASE method_group WHEN 'Standard' THEN 1 WHEN 'CreditCard' THEN 2 ELSE 3 END, name ASC",
+    )?;
+    let payment_methods = pm_stmt
+        .query_map([], |row| {
+            Ok(PaymentMethod {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                method_group: row.get(2)?,
+                is_active: row.get::<_, i64>(3)? != 0,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 3. Sources
+    let mut src_stmt = conn.prepare(
+        "SELECT s.id, s.name, s.default_category_id, c.name,
+                s.last_payment_method_id, pm.name, s.is_archived,
+                COALESCE((SELECT COUNT(*) FROM transactions t WHERE t.source_id = s.id AND t.pending_delete = 0), 0),
+                COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.source_id = s.id AND t.tx_type = 'Expense' AND t.pending_delete = 0), 0.0),
+                COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.source_id = s.id AND t.tx_type = 'Income' AND t.pending_delete = 0), 0.0)
+         FROM sources s
+         LEFT JOIN categories c ON s.default_category_id = c.id
+         LEFT JOIN payment_methods pm ON s.last_payment_method_id = pm.id
+         ORDER BY s.name ASC",
+    )?;
+    let sources = src_stmt
+        .query_map([], |row| {
+            Ok(Source {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                default_category_id: row.get(2)?,
+                default_category_name: row.get(3)?,
+                last_payment_method_id: row.get(4)?,
+                last_payment_method_name: row.get(5)?,
+                is_archived: row.get::<_, i64>(6)? != 0,
+                tx_count: row.get(7)?,
+                total_spent: row.get(8)?,
+                total_income: row.get(9)?,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 4. Transactions
+    let mut tx_stmt = conn.prepare(
+        "SELECT t.id, t.timestamp, t.amount, t.raw_expression, t.currency, t.tx_type,
+                t.source_id, COALESCE(s.name, 'General'),
+                t.category_id, COALESCE(c.name, 'Uncategorized'), COALESCE(c.color, '#64748b'),
+                t.payment_method_id, COALESCE(pm.name, 'UPI'), COALESCE(pm.method_group, 'Standard'),
+                t.settles_method_id, spm.name,
+                t.subscription_id, t.notes, t.created_by, t.pending_delete
+         FROM transactions t
+         LEFT JOIN sources s ON t.source_id = s.id
+         LEFT JOIN categories c ON t.category_id = c.id
+         LEFT JOIN payment_methods pm ON t.payment_method_id = pm.id
+         LEFT JOIN payment_methods spm ON t.settles_method_id = spm.id
+         ORDER BY t.timestamp DESC, t.rowid DESC",
+    )?;
+    let transactions = tx_stmt
+        .query_map([], |row| {
+            Ok(Transaction {
+                id: row.get(0)?,
+                timestamp: row.get(1)?,
+                amount: row.get(2)?,
+                raw_expression: row.get(3)?,
+                currency: row.get(4)?,
+                tx_type: row.get(5)?,
+                source_id: row.get(6)?,
+                source_name: row.get(7)?,
+                category_id: row.get(8)?,
+                category_name: row.get(9)?,
+                category_color: row.get(10)?,
+                payment_method_id: row.get(11)?,
+                payment_method_name: row.get(12)?,
+                payment_method_group: row.get(13)?,
+                settles_method_id: row.get(14)?,
+                settles_method_name: row.get(15)?,
+                subscription_id: row.get(16)?,
+                notes: row.get(17)?,
+                created_by: row.get(18)?,
+                pending_delete: row.get::<_, i64>(19)? != 0,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 5. Card & Pay Later Unsettled Dues (chronological running balance, floored at 0 per settlement/refund)
+    let mut card_dues = Vec::new();
+    for pm in &payment_methods {
+        if pm.method_group == "CreditCard" || pm.method_group == "PayLater" {
+            let mut total_spent = 0.0_f64;
+            let mut total_settled = 0.0_f64;
+            let mut total_refunded = 0.0_f64;
+            let mut outstanding_due = 0.0_f64;
+
+            // `transactions` is ordered DESC (timestamp DESC, rowid DESC), so `.rev()` is chronological ASC.
+            for tx in transactions.iter().rev() {
+                if tx.pending_delete {
+                    continue;
+                }
+                let pm_matches = tx.payment_method_id.as_deref() == Some(pm.id.as_str());
+                let settles_matches = tx.settles_method_id.as_deref() == Some(pm.id.as_str())
+                    || (tx.settles_method_id.is_none() && pm_matches);
+
+                if tx.tx_type == "Expense" && pm_matches {
+                    total_spent += tx.amount;
+                    outstanding_due += tx.amount;
+                } else if tx.tx_type == "BillSettlement" && settles_matches {
+                    total_settled += tx.amount;
+                    outstanding_due = (outstanding_due - tx.amount).max(0.0);
+                } else if tx.tx_type == "OtherIn" && pm_matches {
+                    total_refunded += tx.amount;
+                    outstanding_due = (outstanding_due - tx.amount).max(0.0);
+                }
+            }
+
+            outstanding_due = (outstanding_due * 100.0).round() / 100.0;
+            card_dues.push(CardDueSummary {
+                payment_method_id: pm.id.clone(),
+                payment_method_name: pm.name.clone(),
+                method_group: pm.method_group.clone(),
+                total_spent,
+                total_settled,
+                total_refunded,
+                outstanding_due,
+            });
+        }
+    }
+
+    // 6. Subscriptions
+    let mut sub_stmt = conn.prepare(
+        "SELECT sub.id, sub.source_id, COALESCE(s.name, 'Subscription'),
+                sub.category_id, COALESCE(c.name, 'Subscriptions'),
+                sub.payment_method_id, COALESCE(pm.name, 'UPI'),
+                sub.amount, sub.frequency, sub.custom_interval_days,
+                sub.next_due_date, sub.mode, sub.is_active, sub.notes
+         FROM subscriptions sub
+         LEFT JOIN sources s ON sub.source_id = s.id
+         LEFT JOIN categories c ON sub.category_id = c.id
+         LEFT JOIN payment_methods pm ON sub.payment_method_id = pm.id
+         ORDER BY sub.next_due_date ASC",
+    )?;
+    let subscriptions = sub_stmt
+        .query_map([], |row| {
+            Ok(SubscriptionRule {
+                id: row.get(0)?,
+                source_id: row.get(1)?,
+                source_name: row.get(2)?,
+                category_id: row.get(3)?,
+                category_name: row.get(4)?,
+                payment_method_id: row.get(5)?,
+                payment_method_name: row.get(6)?,
+                amount: row.get(7)?,
+                frequency: row.get(8)?,
+                custom_interval_days: row.get(9)?,
+                next_due_date: row.get(10)?,
+                mode: row.get(11)?,
+                is_active: row.get::<_, i64>(12)? != 0,
+                notes: row.get(13)?,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 7. Agent Audit Log
+    let mut audit_stmt = conn.prepare(
+        "SELECT id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
+         FROM agent_audit_log
+         ORDER BY timestamp DESC LIMIT 100",
+    )?;
+    let audit_log = audit_stmt
+        .query_map([], |row| {
+            Ok(AgentAuditEntry {
+                id: row.get(0)?,
+                timestamp: row.get(1)?,
+                agent_name: row.get(2)?,
+                action_type: row.get(3)?,
+                summary: row.get(4)?,
+                undo_payload_json: row.get(5)?,
+                is_reverted: row.get::<_, i64>(6)? != 0,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?;
+
+    // 8. Settings
+    let settings = load_settings(conn, storage_folder)?;
+
+    Ok(FullDatabaseSnapshot {
+        transactions,
+        sources,
+        categories,
+        payment_methods,
+        card_dues,
+        subscriptions,
+        audit_log,
+        settings,
+    })
+}
+
+pub fn get_setting(conn: &Connection, key: &str) -> Option<String> {
+    conn.query_row(
+        "SELECT value FROM app_settings WHERE key = ?1",
+        params![key],
+        |r| r.get(0),
+    )
+    .ok()
+}
+
+pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO app_settings (key, value) VALUES (?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![key, value],
+    )?;
+    Ok(())
+}
+
+pub fn ensure_agent_api_token(conn: &Connection) -> String {
+    if let Some(existing) = get_setting(conn, "agent_api_token") {
+        let trimmed = existing.trim().to_string();
+        if !trimmed.is_empty() {
+            return trimmed;
+        }
+    }
+    let token = format!("fl_{}", Uuid::new_v4().simple());
+    let _ = set_setting(conn, "agent_api_token", &token);
+    token
+}
+
+pub fn load_settings(conn: &Connection, storage_folder: &Path) -> Result<AppSettings> {
+    let default_currency = get_setting(conn, "default_currency").unwrap_or_else(|| "INR".into());
+    let theme = get_setting(conn, "theme").unwrap_or_else(|| "dark".into());
+    let density = get_setting(conn, "density").unwrap_or_else(|| "comfortable".into());
+    let overall_monthly_budget = get_setting(conn, "overall_monthly_budget")
+        .and_then(|v| v.parse::<f64>().ok());
+    let global_hotkey =
+        get_setting(conn, "global_hotkey").unwrap_or_else(|| "CommandOrControl+Alt+E".into());
+    let agent_api_enabled = get_setting(conn, "agent_api_enabled")
+        .map(|v| v != "false")
+        .unwrap_or(true);
+    let agent_api_port = get_setting(conn, "agent_api_port")
+        .and_then(|v| v.parse::<u16>().ok())
+        .unwrap_or(7420);
+    let agent_api_token = Some(ensure_agent_api_token(conn));
+    let require_delete_confirmation = get_setting(conn, "require_delete_confirmation")
+        .map(|v| v != "false")
+        .unwrap_or(true);
+    let sample_data_loaded = get_setting(conn, "sample_data_loaded")
+        .map(|v| v == "true")
+        .unwrap_or(false);
+
+    Ok(AppSettings {
+        storage_folder: storage_folder.to_string_lossy().to_string(),
+        default_currency,
+        theme,
+        density,
+        overall_monthly_budget,
+        global_hotkey,
+        agent_api_enabled,
+        agent_api_port,
+        agent_api_token,
+        require_delete_confirmation,
+        sample_data_loaded,
+    })
+}
+
+pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Result<String> {
+    // 1. Resolve or create Category
+    let resolved_category_id: Option<String> = if let Some(ref cid) = input.category_id {
+        if !cid.trim().is_empty() {
+            Some(cid.clone())
+        } else {
+            None
+        }
+    } else if let Some(ref cname) = input.category_name {
+        let trimmed = cname.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            match conn.query_row(
+                "SELECT id FROM categories WHERE name = ?1 COLLATE NOCASE",
+                params![trimmed],
+                |r| r.get(0),
+            ) {
+                Ok(id) => Some(id),
+                Err(_) => {
+                    let new_id = format!("cat-{}", Uuid::new_v4());
+                    conn.execute(
+                        "INSERT INTO categories (id, name, kind, color, icon) VALUES (?1, ?2, 'Both', '#6366f1', 'Tag')",
+                        params![new_id, trimmed],
+                    )?;
+                    Some(new_id)
+                }
+            }
+        }
+    } else {
+        None
+    };
+
+    // 2. Resolve or create Payment Method
+    let resolved_pm_id: Option<String> = if let Some(ref pid) = input.payment_method_id {
+        if !pid.trim().is_empty() {
+            Some(pid.clone())
+        } else {
+            None
+        }
+    } else if let Some(ref pname) = input.payment_method_name {
+        let trimmed = pname.trim();
+        if trimmed.is_empty() {
+            Some("pm-upi".to_string())
+        } else {
+            match conn.query_row(
+                "SELECT id FROM payment_methods WHERE name = ?1 COLLATE NOCASE",
+                params![trimmed],
+                |r| r.get(0),
+            ) {
+                Ok(id) => Some(id),
+                Err(_) => {
+                    let new_id = format!("pm-{}", Uuid::new_v4());
+                    let lower = trimmed.to_lowercase();
+                    let group = if lower.contains("credit") || lower.contains("card") && !lower.contains("debit") {
+                        "CreditCard"
+                    } else if lower.contains("pay later") || lower.contains("simpl") || lower.contains("lazypay") {
+                        "PayLater"
+                    } else {
+                        "Standard"
+                    };
+                    conn.execute(
+                        "INSERT INTO payment_methods (id, name, method_group, is_active) VALUES (?1, ?2, ?3, 1)",
+                        params![new_id, trimmed, group],
+                    )?;
+                    Some(new_id)
+                }
+            }
+        }
+    } else {
+        Some("pm-upi".to_string())
+    };
+
+    // 3. Resolve or create Source + inherit defaults if category wasn't explicitly specified
+    let source_trimmed = input.source_name.trim();
+    let source_label = if source_trimmed.is_empty() {
+        "General"
+    } else {
+        source_trimmed
+    };
+
+    let (source_id, saved_cat_id, saved_pm_id): (String, Option<String>, Option<String>) =
+        match conn.query_row(
+            "SELECT id, default_category_id, last_payment_method_id FROM sources WHERE name = ?1 COLLATE NOCASE",
+            params![source_label],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ) {
+            Ok(tuple) => tuple,
+            Err(_) => {
+                let new_src_id = format!("src-{}", Uuid::new_v4());
+                conn.execute(
+                    "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
+                     VALUES (?1, ?2, ?3, ?4, 0)",
+                    params![new_src_id, source_label, resolved_category_id, resolved_pm_id],
+                )?;
+                (new_src_id, resolved_category_id.clone(), resolved_pm_id.clone())
+            }
+        };
+
+    let final_cat_id = resolved_category_id
+        .or(saved_cat_id)
+        .or_else(|| Some("cat-food".to_string()));
+    let final_pm_id = resolved_pm_id
+        .or(saved_pm_id)
+        .or_else(|| Some("pm-upi".to_string()));
+
+    // Update Source's default category and last payment method
+    conn.execute(
+        "UPDATE sources
+         SET default_category_id = COALESCE(?1, default_category_id),
+             last_payment_method_id = COALESCE(?2, last_payment_method_id),
+             is_archived = 0
+         WHERE id = ?3",
+        params![final_cat_id, final_pm_id, source_id],
+    )?;
+
+    // 4. Resolve optional settles_method_id (for BillSettlement)
+    let final_settles_id: Option<String> = if let Some(ref sid) = input.settles_method_id {
+        if !sid.trim().is_empty() {
+            Some(sid.clone())
+        } else {
+            None
+        }
+    } else if let Some(ref sname) = input.settles_method_name {
+        let trimmed = sname.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            conn.query_row(
+                "SELECT id FROM payment_methods WHERE name = ?1 COLLATE NOCASE",
+                params![trimmed],
+                |r| r.get(0),
+            )
+            .ok()
+        }
+    } else {
+        None
+    };
+
+    // 5. Optional inline subscription creation
+    let mut linked_sub_id = input.subscription_id.clone();
+    if let Some(ref sub_cfg) = input.create_subscription {
+        let new_sub_id = format!("sub-{}", Uuid::new_v4());
+        conn.execute(
+            "INSERT INTO subscriptions (id, source_id, category_id, payment_method_id, amount, frequency, custom_interval_days, next_due_date, mode, is_active, notes)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10)",
+            params![
+                new_sub_id,
+                source_id,
+                final_cat_id,
+                final_pm_id,
+                input.amount,
+                sub_cfg.frequency,
+                sub_cfg.custom_interval_days,
+                sub_cfg.next_due_date,
+                sub_cfg.mode,
+                input.notes.clone().unwrap_or_default()
+            ],
+        )?;
+        linked_sub_id = Some(new_sub_id);
+    }
+
+    let tx_id = input
+        .id
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("tx-{}", Uuid::new_v4()));
+
+    let currency = input
+        .currency
+        .clone()
+        .unwrap_or_else(|| "INR".to_string());
+    let notes = input.notes.clone().unwrap_or_default();
+    let created_by = input
+        .created_by
+        .clone()
+        .unwrap_or_else(|| "user".to_string());
+
+    conn.execute(
+        "INSERT INTO transactions (
+            id, timestamp, amount, raw_expression, currency, tx_type,
+            source_id, category_id, payment_method_id, settles_method_id,
+            subscription_id, notes, created_by, pending_delete
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0)
+        ON CONFLICT(id) DO UPDATE SET
+            timestamp = excluded.timestamp,
+            amount = excluded.amount,
+            raw_expression = excluded.raw_expression,
+            currency = excluded.currency,
+            tx_type = excluded.tx_type,
+            source_id = excluded.source_id,
+            category_id = excluded.category_id,
+            payment_method_id = excluded.payment_method_id,
+            settles_method_id = excluded.settles_method_id,
+            subscription_id = excluded.subscription_id,
+            notes = excluded.notes",
+        params![
+            tx_id,
+            input.timestamp,
+            input.amount,
+            input.raw_expression,
+            currency,
+            input.tx_type,
+            source_id,
+            final_cat_id,
+            final_pm_id,
+            final_settles_id,
+            linked_sub_id,
+            notes,
+            created_by
+        ],
+    )?;
+
+    Ok(tx_id)
+}

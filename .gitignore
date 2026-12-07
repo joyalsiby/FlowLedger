@@ -1,0 +1,39 @@
+# Node & Frontend Build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Tauri & Rust Build Artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/WixTools/
+
+# Local SQLite Database & Mirror Fallbacks
+data/
+.verify_storage/
+*.db
+*.db-wal
+*.db-shm
+*.tmp
+pre_restore_backup_*.db
+expenses_mirror.json
+expenses_mirror.csv
+
+# Logs & OS Files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors & IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

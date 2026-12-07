@@ -1,0 +1,80 @@
+# FlowLedger — Dependency & Runtime Architecture Record
+
+This document catalogs every dependency, runtime requirement, port, and file path used by **FlowLedger** so any developer or AI assistant can maintain, audit, or extend the project without guesswork.
+
+---
+
+## 1. Runtime & Toolchain Versions
+
+| Component | Version / Engine | Purpose |
+| :--- | :--- | :--- |
+| **Node.js** | `v26.13.1` (or `>= 22.5.0`) | Runs Vite build tool and built-in `node:sqlite` (`DatabaseSync`) WAL driver for `agent-bridge/` |
+| **TypeScript** | `~5.6.2` | Strict static typechecking across `src/` |
+| **Vite** | `^5.4.11` | Frontend bundler + dev server on `http://localhost:1420` + embedded `/__flowledger/*` SQLite WAL middleware |
+| **Rust / Cargo** | `edition = "2021"` (`rustc >= 1.77`) | Compiles native Windows Tauri v2 binary and `.msi` / NSIS `.exe` installer |
+| **Windows WebView2** | Native OS WebView2 | Renders UI natively on Windows 10/11 without bundling Chromium (keeps installer ~5–12 MB) |
+
+---
+
+## 2. Frontend Dependencies (`package.json`)
+
+### Production Dependencies (`dependencies`)
+| Package | Version | Why It Is Used |
+| :--- | :--- | :--- |
+| `react` & `react-dom` | `^18.3.1` | Core UI rendering and state hooks |
+| `lucide-react` | `^0.460.0` | Crisp geometric SVG icons across all views and `OrvenUI` components |
+| `@tauri-apps/api` | `^2.1.1` | Tauri v2 frontend IPC bridge (`invoke`, `listen` for real-time `agent-data-changed` events) |
+| `@tauri-apps/plugin-dialog` | `^2.0.3` | Native Windows folder picker dialog for changing Storage Folder |
+| `@tauri-apps/plugin-fs` | `^2.0.3` | Native filesystem permissions in Tauri v2 |
+| `@tauri-apps/plugin-global-shortcut` | `^2.0.3` | Global Windows hotkey (`Ctrl+Alt+E`) registration |
+| `xlsx` | `^0.18.5` | Parses `.csv`/`.xlsx` files in the Bulk Statement Importer and generates formatted `.xlsx` workbooks with Summary Totals and Card Dues sheets |
+| `jspdf` & `jspdf-autotable` | `^2.5.2` / `^3.8.4` | Generates printable A4 `.pdf` financial statements with summary cards and paginated transaction tables |
+
+### Development Dependencies (`devDependencies`)
+| Package | Version | Why It Is Used |
+| :--- | :--- | :--- |
+| `@tauri-apps/cli` | `^2.1.0` | `npm run tauri dev` and `npm run tauri build` CLI |
+| `@vitejs/plugin-react` | `^4.3.3` | React Fast Refresh and JSX compilation |
+| `tailwindcss`, `postcss`, `autoprefixer` | `^3.4.15` | Utility CSS styling paired with custom Orven design tokens in `src/index.css` |
+| `@types/react`, `@types/react-dom` | `^18.3.12` | TypeScript definitions for React 18 |
+
+---
+
+## 3. Rust Backend Crates (`src-tauri/Cargo.toml`)
+
+| Crate | Version | Features | Purpose |
+| :--- | :--- | :--- | :--- |
+| `tauri` | `2` | `[]` | Core Tauri v2 windowing, IPC command handler, and event emitter |
+| `tauri-plugin-dialog` | `2` | `[]` | Native Windows directory/file selection dialogs |
+| `tauri-plugin-fs` | `2` | `[]` | File read/write integration |
+| `tauri-plugin-global-shortcut` | `2` | `[]` | System-wide shortcut listener |
+| `rusqlite` | `0.32` | `["bundled"]` | Compiles SQLite C source directly into the Rust binary with WAL mode support (zero external DLL dependencies) |
+| `serde` & `serde_json` | `1` | `["derive"]` | JSON serialization for IPC payloads, backup files, and `expenses_mirror.json` |
+| `chrono` | `0.4` | `["serde"]` | Local timestamps and recurring subscription due-date arithmetic |
+| `uuid` | `1` | `["v4", "serde"]` | Collision-free primary keys (`tx-...`, `src-...`, `cat-...`, `sub-...`, `audit-...`) |
+| `tiny_http` | `0.12` | `[]` | Lightweight embedded HTTP server for the local AI Agent API (`127.0.0.1:7420`) |
+| `dirs` | `5.0` | `[]` | Resolves Windows `%APPDATA%` (`C:\Users\<User>\AppData\Roaming\ExpenseCalculator`) |
+
+---
+
+## 4. Built-in Node.js Modules Used by `agent-bridge/`
+
+Both `agent-bridge/http-bridge.mjs` and `agent-bridge/mcp-server.mjs` have **zero external npm dependencies** and use only Node.js built-ins:
+- `node:sqlite` (`DatabaseSync` with `PRAGMA journal_mode = WAL;`)
+- `node:http` (Local REST API server on `127.0.0.1:7420`)
+- `node:readline` (JSON-RPC 2.0 stdio transport for the MCP Server)
+- `node:fs`, `node:path`, `node:os`, `node:crypto`, `node:child_process`
+
+---
+
+## 5. Ports, Storage Paths & File Inventory
+
+| Resource | Default Value / Location | Notes |
+| :--- | :--- | :--- |
+| **Vite Dev Server** | `http://localhost:1420` | Includes `/__flowledger/rpc` and `/__flowledger/bridge/*` middleware |
+| **AI Agent HTTP Bridge** | `http://127.0.0.1:7420` | Startable/stoppable from inside the app UI; port configurable in **AI & Agents**; protected by local Bearer token (`agent_api_token` in `app_settings`) |
+| **Bootstrap Config** | `%APPDATA%\ExpenseCalculator\bootstrap_config.json` | Stores the active `storageFolder` path (falls back to `./data/bootstrap_config.json` if `%APPDATA%` is restricted) |
+| **Primary SQLite DB** | `<storageFolder>\expenses.db` | Runs in `WAL` mode with `busy_timeout = 5000` |
+| **Live JSON Mirror** | `<storageFolder>\expenses_mirror.json` | Written atomically (`.tmp` → rename) 1.5s after any database change |
+| **Live CSV Mirror** | `<storageFolder>\expenses_mirror.csv` | UTF-8 with BOM (`\uFEFF`) written atomically 1.5s after any database change |
+| **Reusable UI Library** | `src/components/ui/OrvenUI.tsx` | Exports `SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `SectionHeader`, `EmptyStateBox`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `KpiCardHeader`, `OrvenTrajectoryChart`, `OrvenDonutRing`, `OrvenRhythmMatrix`, `FloatingPortalPopover`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `ConfirmModal` |

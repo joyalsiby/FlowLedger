@@ -1,0 +1,311 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-size: 16px;
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Native controls (select dropdowns, date pickers, scrollbars) follow the theme */
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.008em;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    background-color: #f3f4f6;
+    color: #0f172a;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+
+  html.dark body {
+    background-color: #08090c;
+    color: #f1f3f7;
+  }
+
+  /* Crisp neutral keyboard focus outline (zero neon halo) */
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 1.5px solid rgba(15, 23, 42, 0.35);
+    outline-offset: 2px;
+  }
+
+  html.dark button:focus-visible,
+  html.dark a:focus-visible,
+  html.dark [role="button"]:focus-visible {
+    outline-color: rgba(255, 255, 255, 0.38);
+  }
+
+  select.orven-input option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  html.dark select.orven-input option {
+    background-color: #13161c;
+    color: #f1f3f7;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* App-wide Density Scaling System (Comfortable vs Compact) */
+.app-density-comfortable {
+  --panel-pad: 1.25rem;
+  --panel-gap: 1rem;
+  --ctrl-height: 2.5rem; /* 40px */
+  --ctrl-font: 0.875rem;
+  --label-font: 0.78125rem;
+  --table-py: 0.75rem;
+  --table-px: 1rem;
+  --table-font: 0.875rem;
+  --metric-value: 1.75rem; /* 28px clean financial KPI scale */
+}
+
+.app-density-compact {
+  --panel-pad: 0.85rem;
+  --panel-gap: 0.65rem;
+  --ctrl-height: 2.125rem; /* 34px */
+  --ctrl-font: 0.8125rem;
+  --label-font: 0.75rem;
+  --table-py: 0.45rem;
+  --table-px: 0.75rem;
+  --table-font: 0.8125rem;
+  --metric-value: 1.4rem; /* 22.4px */
+}
+
+.fl-panel {
+  padding: var(--panel-pad);
+}
+
+.fl-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-gap);
+}
+
+.fl-grid-gap {
+  gap: var(--panel-gap);
+}
+
+.fl-input {
+  height: var(--ctrl-height);
+  font-size: var(--ctrl-font);
+}
+
+.fl-label {
+  font-size: var(--label-font);
+  letter-spacing: -0.005em;
+}
+
+.fl-cell {
+  padding-top: var(--table-py);
+  padding-bottom: var(--table-py);
+  padding-left: var(--table-px);
+  padding-right: var(--table-px);
+  font-size: var(--table-font);
+}
+
+.fl-metric {
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: var(--metric-value);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+/* Orven Tonal Surface Tokens — Borderless Elevation (Obsidian & Alabaster) */
+.orven-card {
+  background: linear-gradient(180deg, #151820 0%, #11141b 100%);
+  border: 1px solid transparent;
+  box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+}
+
+html:not(.dark) .orven-card {
+  background: #ffffff;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -3px rgba(15, 23, 42, 0.045);
+}
+
+/* Calm Semantic Surface Accents (Pure tonal contrast, no colored edge bars) */
+.orven-glow-emerald,
+.orven-glow-amber,
+.orven-glow-rose {
+  background: linear-gradient(180deg, #161a23 0%, #12151d 100%);
+  box-shadow: 0 4px 20px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+html:not(.dark) .orven-glow-emerald,
+html:not(.dark) .orven-glow-amber,
+html:not(.dark) .orven-glow-rose {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -3px rgba(15, 23, 42, 0.055);
+}
+
+.orven-spotlight-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+}
+
+html:not(.dark) .orven-spotlight-card {
+  background: #f1f4f8;
+  border: 1px solid transparent;
+}
+
+/* Primary Satin Pearl Action Button — Crisp, Restraint, No Blinding Outer Halo */
+.orven-btn-pearl {
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  color: #090b0e;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 #ffffff;
+  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orven-btn-pearl:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%);
+  color: #090b0e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42), inset 0 1px 0 #ffffff;
+}
+
+html:not(.dark) .orven-btn-pearl {
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  color: #ffffff;
+  border: 1px solid #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+html:not(.dark) .orven-btn-pearl:hover:not(:disabled) {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+/* Secondary Tactile Surface Button — Borderless Tonal Fill */
+.orven-btn-glass {
+  background: rgba(255, 255, 255, 0.055);
+  color: #d4d8e2;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.orven-btn-glass:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.095);
+  color: #ffffff;
+}
+
+html:not(.dark) .orven-btn-glass {
+  background: #eff2f6;
+  color: #334155;
+  border: 1px solid transparent;
+}
+
+html:not(.dark) .orven-btn-glass:hover:not(:disabled) {
+  background: #e4e9f0;
+  color: #0f172a;
+}
+
+/* Orven Input & Control Fields — Windows 11 Fluent Tonal Lift + Crisp 2px Bottom Accent Bar (Zero Glow) */
+.orven-input {
+  background-color: #151820;
+  border: 1px solid transparent;
+  color: #f1f3f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.orven-card .orven-input {
+  background-color: #0b0e14;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.orven-input:hover:not(:disabled):not(:focus):not(.orven-input-active) {
+  background-color: #1a1e28;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.orven-card .orven-input:hover:not(:disabled):not(:focus):not(.orven-input-active) {
+  background-color: #0e121a;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.orven-input:focus,
+.orven-input-active {
+  outline: none;
+  background-color: #1c212d;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.orven-card .orven-input:focus,
+.orven-card .orven-input-active {
+  background-color: #10141d;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+html:not(.dark) .orven-input {
+  background-color: #ffffff;
+  border: 1px solid transparent;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.045);
+}
+
+html:not(.dark) .orven-card .orven-input {
+  background-color: #f1f4f8;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.025);
+}
+
+html:not(.dark) .orven-input:hover:not(:disabled):not(:focus):not(.orven-input-active) {
+  background-color: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.11);
+}
+
+html:not(.dark) .orven-card .orven-input:hover:not(:disabled):not(:focus):not(.orven-input-active) {
+  background-color: #e9eef4;
+  border-color: rgba(15, 23, 42, 0.11);
+}
+
+html:not(.dark) .orven-input:focus,
+html:not(.dark) .orven-input-active,
+html:not(.dark) .orven-card .orven-input:focus,
+html:not(.dark) .orven-card .orven-input-active {
+  outline: none;
+  background-color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 128, 142, 0.24) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 128, 142, 0.24);
+  border-radius: 9999px;
+}

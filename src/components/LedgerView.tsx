@@ -1,0 +1,1826 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BellRing,
+  Bot,
+  Calculator,
+  Calendar,
+  Check,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  CreditCard,
+  Edit3,
+  FileText,
+  Filter,
+  Plus,
+  Repeat,
+  RotateCcw,
+  Search,
+  Square,
+  Tag,
+  Trash2,
+  Type,
+  X,
+} from "lucide-react";
+import {
+  Category,
+  LedgerFilters,
+  PaymentMethod,
+  SaveTransactionInput,
+  Source,
+  SubscriptionRule,
+  Transaction,
+  TransactionType,
+} from "../types";
+import {
+  formatCurrency,
+  formatDateTimeDisplay,
+  getTodayDateString,
+} from "../utils/formatters";
+import { evaluateInlineMath } from "../utils/mathEval";
+import {
+  ActionButton,
+  ConfirmModal,
+  FormulaBadge,
+  IconActionButton,
+  OrvenContextMenuEntry,
+  OrvenDateTimePicker,
+  OrvenInput,
+  OrvenSelect,
+  StatusPill,
+  SurfaceCard,
+  useContextMenu,
+} from "./ui/OrvenUI";
+
+interface LedgerViewProps {
+  transactions: Transaction[];
+  allTransactions: Transaction[];
+  sources: Source[];
+  categories: Category[];
+  paymentMethods: PaymentMethod[];
+  subscriptions: SubscriptionRule[];
+  filters: LedgerFilters;
+  onChangeFilters: React.Dispatch<React.SetStateAction<LedgerFilters>>;
+  density: "comfortable" | "compact";
+  defaultCurrency: string;
+  searchInputRef?: React.RefObject<HTMLInputElement>;
+  onUpdateTransaction: (input: SaveTransactionInput) => Promise<void>;
+  onDeleteTransaction: (tx: Transaction) => Promise<void>;
+  onBatchDeleteTransactions?: (ids: string[]) => Promise<void>;
+  onBatchUpdateTransactions?: (params: {
+    ids: string[];
+    categoryId?: string | null;
+    paymentMethodId?: string | null;
+  }) => Promise<void>;
+  onDuplicateToQuickAdd: (tx: Transaction) => void;
+  onTriggerSubscriptionNow: (subId: string) => Promise<void>;
+  onApproveAgentDelete: (id: string) => Promise<void>;
+  onRejectAgentDelete: (id: string) => Promise<void>;
+  onNotify?: (msg: string) => void;
+}
+
+type LedgerEditField =
+  | "full"
+  | "source"
+  | "notes"
+  | "timestamp"
+  | "txType"
+  | "category"
+  | "paymentMethod"
+  | "settlesMethod"
+  | "amount";
+
+type LedgerCellTarget =
+  | "source"
+  | "timestamp"
+  | "txType"
+  | "category"
+  | "instrument"
+  | "amount";
+
+const TX_TYPE_FILTER_OPTIONS = [
+  { value: "ALL", label: "Type: All types" },
+  { value: "Expense", label: "Type: Expense", dotColor: "#f87171" },
+  { value: "Income", label: "Type: Income", dotColor: "#34d399" },
+  { value: "OtherIn", label: "Type: Other In", dotColor: "#2dd4bf" },
+  { value: "OtherOut", label: "Type: Other Out", dotColor: "#fbbf24" },
+  {
+    value: "BillSettlement",
+    label: "Type: Bill Settlement",
+    dotColor: "#38bdf8",
+  },
+];
+
+const TX_TYPE_EDIT_OPTIONS = [
+  { value: "Expense", label: "Expense", dotColor: "#f87171" },
+  { value: "Income", label: "Income", dotColor: "#34d399" },
+  { value: "OtherIn", label: "Other In", dotColor: "#2dd4bf" },
+  { value: "OtherOut", label: "Other Out", dotColor: "#fbbf24" },
+  { value: "BillSettlement", label: "Settlement", dotColor: "#38bdf8" },
+];
+
+const PAGE_SIZE_OPTIONS = [
+  { value: "25", label: "25 / page" },
+  { value: "50", label: "50 / page" },
+  { value: "100", label: "100 / page" },
+  { value: "500", label: "All (500)" },
+];
+
+export const LedgerView: React.FC<LedgerViewProps> = ({
+  transactions,
+  allTransactions,
+  sources,
+  categories,
+  paymentMethods,
+  subscriptions,
+  filters,
+  onChangeFilters,
+  defaultCurrency,
+  searchInputRef,
+  onUpdateTransaction,
+  onDeleteTransaction,
+  onBatchDeleteTransactions,
+  onBatchUpdateTransactions,
+  onDuplicateToQuickAdd,
+  onTriggerSubscriptionNow,
+  onApproveAgentDelete,
+  onRejectAgentDelete,
+  onNotify,
+}) => {
+  const { openContextMenu } = useContextMenu();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingField, setEditingField] = useState<LedgerEditField | null>(
+    null
+  );
+  const [sortField, setSortField] = useState<
+    "timestamp" | "txType" | "categoryName" | "amount" | "sourceName"
+  >("timestamp");
+  const [sortAsc, setSortAsc] = useState<boolean>(false);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
+
+  // Bulk Selection state (hidden by default; revealed via right-click "Select")
+  const [selectionMode, setSelectionMode] = useState<boolean>(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const lastSelectedIdRef = useRef<string | null>(null);
+  const [batchCatId, setBatchCatId] = useState<string>("");
+  const [batchPmId, setBatchPmId] = useState<string>("");
+  const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
+
+  // Press Escape to exit Selection Mode cleanly when not editing a cell
+  useEffect(() => {
+    if (!selectionMode || editingId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectionMode(false);
+        setSelectedIds([]);
+        lastSelectedIdRef.current = null;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectionMode, editingId]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setSelectedIds([]);
+    setSelectionMode(false);
+    lastSelectedIdRef.current = null;
+  }, [
+    filters.search,
+    filters.datePreset,
+    filters.customStartDate,
+    filters.customEndDate,
+    filters.txType,
+    filters.categoryId,
+    filters.sourceName,
+    filters.paymentMethodId,
+    filters.subscriptionsOnly,
+  ]);
+
+  const toggleSort = (
+    field: "timestamp" | "txType" | "categoryName" | "amount" | "sourceName"
+  ) => {
+    if (sortField === field) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortField(field);
+      setSortAsc(false);
+    }
+  };
+
+  const sortedTransactions = [...transactions].sort((a, b) => {
+    let cmp = 0;
+    if (sortField === "amount") {
+      cmp = a.amount - b.amount;
+    } else {
+      cmp = String(a[sortField] || "").localeCompare(
+        String(b[sortField] || "")
+      );
+    }
+    return sortAsc ? cmp : -cmp;
+  });
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedTransactions.length / pageSize)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const paginatedTransactions = sortedTransactions.slice(
+    pageStart,
+    pageStart + pageSize
+  );
+
+  const [editAmountExpr, setEditAmountExpr] = useState<string>("");
+  const [editSource, setEditSource] = useState<string>("");
+  const [editCategoryId, setEditCategoryId] = useState<string>("");
+  const [editPaymentMethodId, setEditPaymentMethodId] = useState<string>("");
+  const [editSettlesMethodId, setEditSettlesMethodId] = useState<string>("");
+  const [editTxType, setEditTxType] = useState<TransactionType>("Expense");
+  const [editTimestamp, setEditTimestamp] = useState<string>("");
+  const [editNotes, setEditNotes] = useState<string>("");
+
+  const todayStr = getTodayDateString();
+  const dueRemindSubscriptions = subscriptions.filter(
+    (s) =>
+      s.isActive && s.mode === "RemindConfirm" && s.nextDueDate <= todayStr
+  );
+
+  const pendingAgentDeletes = allTransactions.filter((t) => t.pendingDelete);
+
+  const startEditing = (tx: Transaction, field: LedgerEditField = "full") => {
+    setEditingId(tx.id);
+    setEditingField(field);
+    setEditAmountExpr(tx.rawExpression || String(tx.amount));
+    setEditSource(tx.sourceName);
+    setEditCategoryId(tx.categoryId || "cat-food");
+    setEditPaymentMethodId(tx.paymentMethodId || "pm-upi");
+    setEditSettlesMethodId(tx.settlesMethodId || "");
+    setEditTxType(tx.txType);
+    setEditTimestamp(tx.timestamp);
+    setEditNotes(tx.notes);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditingField(null);
+  };
+
+  const saveInlineEdit = async (tx: Transaction) => {
+    const evalRes = evaluateInlineMath(editAmountExpr);
+    if (!evalRes.isValid || evalRes.value <= 0) {
+      onNotify?.("Enter a valid positive amount or math expression.");
+      return;
+    }
+
+    await onUpdateTransaction({
+      id: tx.id,
+      timestamp: editTimestamp || tx.timestamp,
+      amount: evalRes.value,
+      rawExpression: evalRes.hasOperators ? evalRes.normalizedExpr : null,
+      currency: tx.currency,
+      txType: editTxType,
+      sourceName: editSource.trim() || tx.sourceName,
+      categoryId:
+        editTxType === "BillSettlement" ? "cat-settlement" : editCategoryId,
+      paymentMethodId: editPaymentMethodId,
+      settlesMethodId:
+        editTxType === "BillSettlement" ? editSettlesMethodId || null : null,
+      subscriptionId: tx.subscriptionId,
+      notes: editNotes,
+      createdBy: tx.createdBy,
+    });
+    cancelEditing();
+  };
+
+  const exitSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+    lastSelectedIdRef.current = null;
+  };
+
+  const selectedTotalAmount = sortedTransactions
+    .filter((t) => selectedIds.includes(t.id))
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify?.(`Copied ${label} to clipboard.`);
+    } catch {
+      onNotify?.("Could not access clipboard.");
+    }
+  };
+
+  const handleCellContextMenu = (
+    e: React.MouseEvent,
+    tx: Transaction,
+    cell: LedgerCellTarget
+  ) => {
+    const isRowSelected = selectedIds.includes(tx.id);
+    const dt = formatDateTimeDisplay(tx.timestamp);
+    const amountLabel = formatCurrency(tx.amount, tx.currency);
+
+    const cellSpecificEdits: OrvenContextMenuEntry[] = [];
+    if (cell === "source") {
+      cellSpecificEdits.push(
+        {
+          id: "edit-source",
+          label: "Edit Source",
+          icon: <Type className="w-3.5 h-3.5" />,
+          onSelect: () => startEditing(tx, "source"),
+        },
+        {
+          id: "edit-notes",
+          label: tx.notes ? "Edit Note" : "Add Note",
+          icon: <FileText className="w-3.5 h-3.5" />,
+          onSelect: () => startEditing(tx, "notes"),
+        }
+      );
+    } else if (cell === "timestamp") {
+      cellSpecificEdits.push({
+        id: "edit-timestamp",
+        label: "Edit Date & Time",
+        icon: <Calendar className="w-3.5 h-3.5" />,
+        onSelect: () => startEditing(tx, "timestamp"),
+      });
+    } else if (cell === "txType") {
+      cellSpecificEdits.push({
+        id: "edit-type",
+        label: "Edit Type",
+        icon: <Tag className="w-3.5 h-3.5" />,
+        onSelect: () => startEditing(tx, "txType"),
+      });
+    } else if (cell === "category") {
+      if (tx.txType === "BillSettlement") {
+        cellSpecificEdits.push({
+          id: "edit-settles",
+          label: "Edit Settled Card",
+          icon: <CreditCard className="w-3.5 h-3.5" />,
+          onSelect: () => startEditing(tx, "settlesMethod"),
+        });
+      } else {
+        cellSpecificEdits.push({
+          id: "edit-category",
+          label: "Edit Category",
+          icon: <Tag className="w-3.5 h-3.5" />,
+          onSelect: () => startEditing(tx, "category"),
+        });
+      }
+    } else if (cell === "instrument") {
+      cellSpecificEdits.push({
+        id: "edit-instrument",
+        label:
+          tx.txType === "BillSettlement"
+            ? "Edit Paid-From"
+            : "Edit Instrument",
+        icon: <CreditCard className="w-3.5 h-3.5" />,
+        onSelect: () => startEditing(tx, "paymentMethod"),
+      });
+      if (tx.txType === "BillSettlement") {
+        cellSpecificEdits.push({
+          id: "edit-settles-inst",
+          label: "Edit Settled Card",
+          icon: <CreditCard className="w-3.5 h-3.5" />,
+          onSelect: () => startEditing(tx, "settlesMethod"),
+        });
+      }
+    } else if (cell === "amount") {
+      cellSpecificEdits.push({
+        id: "edit-amount",
+        label: "Edit Amount",
+        icon: <Calculator className="w-3.5 h-3.5" />,
+        onSelect: () => startEditing(tx, "amount"),
+      });
+    }
+
+    const filterSubItems: OrvenContextMenuEntry[] = [
+      {
+        id: "filter-source",
+        label: tx.sourceName,
+        sublabel: "Source",
+        icon: <Type className="w-3.5 h-3.5" />,
+        onSelect: () =>
+          onChangeFilters((prev) => ({ ...prev, sourceName: tx.sourceName })),
+      },
+      ...(tx.categoryId
+        ? [
+            {
+              id: "filter-category",
+              label: tx.categoryName,
+              sublabel: "Category",
+              icon: <Tag className="w-3.5 h-3.5" />,
+              onSelect: () =>
+                onChangeFilters((prev) => ({
+                  ...prev,
+                  categoryId: tx.categoryId || "ALL",
+                })),
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+      ...(tx.paymentMethodId
+        ? [
+            {
+              id: "filter-pm",
+              label: tx.paymentMethodName,
+              sublabel: "Instrument",
+              icon: <CreditCard className="w-3.5 h-3.5" />,
+              onSelect: () =>
+                onChangeFilters((prev) => ({
+                  ...prev,
+                  paymentMethodId: tx.paymentMethodId || "ALL",
+                })),
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+    ];
+
+    const copySubItems: OrvenContextMenuEntry[] = [
+      {
+        id: "copy-amount",
+        label: "Amount",
+        sublabel: amountLabel,
+        icon: <Calculator className="w-3.5 h-3.5" />,
+        onSelect: () => copyText(amountLabel, "amount"),
+      },
+      {
+        id: "copy-summary",
+        label: "Summary",
+        icon: <FileText className="w-3.5 h-3.5" />,
+        onSelect: () =>
+          copyText(
+            `${tx.sourceName} — ${amountLabel} (${dt.dateLabel}${
+              dt.timeLabel ? ` ${dt.timeLabel}` : ""
+            } · ${tx.categoryName} · ${tx.paymentMethodName}${
+              tx.notes ? ` · ${tx.notes}` : ""
+            })`,
+            "transaction summary"
+          ),
+      },
+      ...(selectedIds.length > 1
+        ? [
+            {
+              id: "copy-selected-sum",
+              label: "Selected Sum",
+              sublabel: formatCurrency(selectedTotalAmount, defaultCurrency),
+              icon: <Calculator className="w-3.5 h-3.5" />,
+              onSelect: () =>
+                copyText(
+                  formatCurrency(selectedTotalAmount, defaultCurrency),
+                  "selected sum"
+                ),
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+    ];
+
+    const entries: OrvenContextMenuEntry[] = [
+      {
+        type: "header",
+        label: tx.sourceName,
+        sublabel: amountLabel,
+      },
+      ...cellSpecificEdits,
+      {
+        id: "edit-full",
+        label: "Edit Full Row",
+        icon: <Edit3 className="w-3.5 h-3.5" />,
+        onSelect: () => startEditing(tx, "full"),
+      },
+      { type: "divider" },
+      {
+        id: "select-row",
+        label: isRowSelected ? "Deselect" : "Select",
+        icon: isRowSelected ? (
+          <CheckSquare className="w-3.5 h-3.5" />
+        ) : (
+          <Square className="w-3.5 h-3.5" />
+        ),
+        checked: isRowSelected,
+        onSelect: () => {
+          setSelectionMode(true);
+          toggleSelectRow(tx.id);
+        },
+      },
+      ...(selectionMode
+        ? [
+            {
+              id: "exit-select",
+              label: "Exit Selection",
+              icon: <X className="w-3.5 h-3.5" />,
+              onSelect: exitSelectionMode,
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+      {
+        id: "log-again",
+        label: "Log Again",
+        icon: <Plus className="w-3.5 h-3.5" />,
+        onSelect: () => onDuplicateToQuickAdd(tx),
+      },
+      {
+        id: "filter-group",
+        label: "Filter by",
+        icon: <Filter className="w-3.5 h-3.5" />,
+        children: filterSubItems,
+      },
+      {
+        id: "copy-group",
+        label: "Copy",
+        icon: <Copy className="w-3.5 h-3.5" />,
+        children: copySubItems,
+      },
+      { type: "divider" },
+      {
+        id: "delete-row",
+        label: "Delete",
+        icon: <Trash2 className="w-3.5 h-3.5" />,
+        danger: true,
+        onSelect: () => onDeleteTransaction(tx),
+      },
+      ...(selectedIds.length > 1
+        ? [
+            {
+              id: "delete-selected",
+              label: `Delete ${selectedIds.length} Selected`,
+              icon: <Trash2 className="w-3.5 h-3.5" />,
+              danger: true,
+              onSelect: () => setConfirmBatchDeleteOpen(true),
+            } as OrvenContextMenuEntry,
+          ]
+        : []),
+    ];
+
+    openContextMenu(e, entries);
+  };
+
+  const resetFilters = () => {
+    onChangeFilters((prev) => ({
+      ...prev,
+      search: "",
+      txType: "ALL",
+      categoryId: "ALL",
+      sourceName: "ALL",
+      paymentMethodId: "ALL",
+      subscriptionsOnly: false,
+    }));
+  };
+
+  const hasActiveFilters =
+    filters.search !== "" ||
+    filters.txType !== "ALL" ||
+    filters.categoryId !== "ALL" ||
+    filters.sourceName !== "ALL" ||
+    filters.paymentMethodId !== "ALL" ||
+    filters.subscriptionsOnly;
+
+  const pageIds = paginatedTransactions.map((t) => t.id);
+  const allPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectRow = (id: string, shiftKey = false) => {
+    if (shiftKey && lastSelectedIdRef.current) {
+      const startIdx = pageIds.indexOf(lastSelectedIdRef.current);
+      const endIdx = pageIds.indexOf(id);
+      if (startIdx >= 0 && endIdx >= 0) {
+        const [lo, hi] =
+          startIdx <= endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+        const rangeIds = pageIds.slice(lo, hi + 1);
+        setSelectedIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+        lastSelectedIdRef.current = id;
+        return;
+      }
+    }
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+    lastSelectedIdRef.current = id;
+  };
+
+  const renderSortIcon = (
+    field: "timestamp" | "txType" | "categoryName" | "amount" | "sourceName"
+  ) => {
+    if (sortField === field) {
+      return sortAsc ? (
+        <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+      ) : (
+        <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+      );
+    }
+    return (
+      <ArrowUpDown className="w-3 h-3 opacity-0 group-hover/sort:opacity-50 transition-opacity" />
+    );
+  };
+
+  const formatDateGroupHeader = (isoDate: string) => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+      now.getDate()
+    )}`;
+    const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yestIso = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(
+      yest.getDate()
+    )}`;
+
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dt = new Date(y || 2026, (m || 1) - 1, d || 1);
+    const shortDate = dt.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+    });
+
+    if (isoDate === todayIso) return `Today · ${shortDate}`;
+    if (isoDate === yestIso) return `Yesterday · ${shortDate}`;
+    return dt.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: y === now.getFullYear() ? undefined : "numeric",
+    });
+  };
+
+  const groupByDate = sortField === "timestamp";
+  const dateGroupTotals = new Map<
+    string,
+    { expense: number; income: number; count: number }
+  >();
+  if (groupByDate) {
+    for (const tx of paginatedTransactions) {
+      const key = tx.timestamp.slice(0, 10);
+      const prev = dateGroupTotals.get(key) || {
+        expense: 0,
+        income: 0,
+        count: 0,
+      };
+      dateGroupTotals.set(key, {
+        expense: prev.expense + (tx.txType === "Expense" ? tx.amount : 0),
+        income: prev.income + (tx.txType === "Income" ? tx.amount : 0),
+        count: prev.count + 1,
+      });
+    }
+  }
+
+  const categoryFilterOptions = [
+    { value: "ALL", label: "Category: All" },
+    ...categories.map((c) => ({
+      value: c.id,
+      label: c.name,
+      dotColor: c.color,
+    })),
+  ];
+
+  const sourceFilterOptions = [
+    { value: "ALL", label: "Source: All" },
+    ...sources.map((s) => ({
+      value: s.name,
+      label: s.name,
+    })),
+  ];
+
+  const pmFilterOptions = [
+    { value: "ALL", label: "Instrument: All" },
+    ...paymentMethods.map((pm) => ({
+      value: pm.id,
+      label: pm.name,
+    })),
+  ];
+
+  const categoryEditOptions = categories.map((c) => ({
+    value: c.id,
+    label: c.name,
+    dotColor: c.color,
+  }));
+
+  const pmEditOptions = paymentMethods.map((pm) => ({
+    value: pm.id,
+    label: pm.name,
+    dotColor:
+      pm.methodGroup === "CreditCard" || pm.methodGroup === "PayLater"
+        ? "#fbbf24"
+        : undefined,
+  }));
+
+  const creditOrPayLaterForEdit = paymentMethods.filter(
+    (pm) =>
+      pm.methodGroup === "CreditCard" ||
+      pm.methodGroup === "PayLater" ||
+      pm.id === editSettlesMethodId
+  );
+
+  const settlesEditOptions = [
+    { value: "", label: "Select card / account..." },
+    ...creditOrPayLaterForEdit.map((pm) => ({
+      value: pm.id,
+      label: pm.name,
+      dotColor: "#38bdf8",
+    })),
+  ];
+
+  return (
+    <div className="fl-stack">
+      {/* 1. Remind & Confirm Due Subscriptions Banner */}
+      {dueRemindSubscriptions.length > 0 && (
+        <SurfaceCard
+          glow="amber"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 text-sm min-w-0 flex-1 text-slate-700 dark:text-zinc-200">
+            <BellRing className="w-4 h-4 mt-0.5 text-amber-500 dark:text-amber-300 shrink-0" />
+            <span className="min-w-0 break-words">
+              <strong className="text-amber-600 dark:text-amber-300">
+                Recurring due ({dueRemindSubscriptions.length}):
+              </strong>{" "}
+              {dueRemindSubscriptions
+                .map(
+                  (s) =>
+                    `${s.sourceName} (${formatCurrency(
+                      s.amount,
+                      defaultCurrency
+                    )} · due ${s.nextDueDate})`
+                )
+                .join(", ")}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {dueRemindSubscriptions.map((sub) => (
+              <ActionButton
+                key={sub.id}
+                variant="pearl"
+                size="sm"
+                onClick={() => onTriggerSubscriptionNow(sub.id)}
+                title={`Confirm & log ${sub.sourceName}`}
+                className="max-w-[16rem]"
+              >
+                <span className="truncate">
+                  Confirm & log {sub.sourceName}
+                </span>
+              </ActionButton>
+            ))}
+          </div>
+        </SurfaceCard>
+      )}
+
+      {/* 2. Pending AI Agent Deletion Safeguard Banner */}
+      {pendingAgentDeletes.length > 0 && (
+        <SurfaceCard glow="rose" className="space-y-2.5">
+          <div className="flex items-center gap-2 text-sm font-semibold text-rose-600 dark:text-rose-400">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Agent deletion confirmation required ({pendingAgentDeletes.length})
+          </div>
+          <div className="space-y-2">
+            {pendingAgentDeletes.map((tx) => (
+              <div
+                key={tx.id}
+                className="flex flex-wrap items-center justify-between gap-2 bg-rose-500/[0.06] px-3.5 py-2.5 rounded-xl text-sm text-slate-800 dark:text-zinc-200"
+              >
+                <div className="min-w-0 break-words">
+                  <span className="font-semibold">{tx.sourceName}</span> —{" "}
+                  <span className="tabular-nums font-bold whitespace-nowrap">
+                    {formatCurrency(tx.amount, tx.currency)}
+                  </span>{" "}
+                  <span className="text-slate-500 dark:text-zinc-400">
+                    ({tx.timestamp.replace("T", " ")} · {tx.categoryName})
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => onApproveAgentDelete(tx.id)}
+                  >
+                    Approve Delete
+                  </ActionButton>
+                  <ActionButton
+                    variant="glass"
+                    size="sm"
+                    onClick={() => onRejectAgentDelete(tx.id)}
+                  >
+                    Keep
+                  </ActionButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </SurfaceCard>
+      )}
+
+      {/* 3. Ledger Section Header + Filter Toolbar (Single clean toolbar without duplicate period tabs) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+              Transactions ledger
+            </h2>
+            <span className="text-xs text-slate-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">
+              · {transactions.length}{" "}
+              {transactions.length === 1 ? "entry" : "entries"} shown
+            </span>
+            <span className="hidden md:inline text-[11px] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+              · Double-click any cell to edit · Right-click for actions
+            </span>
+          </div>
+
+          {hasActiveFilters && (
+            <ActionButton variant="ghost" size="sm" onClick={resetFilters}>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Clear filters</span>
+            </ActionButton>
+          )}
+        </div>
+
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <OrvenInput
+            size="md"
+            inputRef={searchInputRef}
+            type="text"
+            value={filters.search}
+            onChange={(e) =>
+              onChangeFilters((prev) => ({ ...prev, search: e.target.value }))
+            }
+            onClear={() =>
+              onChangeFilters((prev) => ({ ...prev, search: "" }))
+            }
+            clearTitle="Clear search"
+            leftIcon={<Search className="w-4 h-4" />}
+            placeholder="Search source, category, note, or amount... (Ctrl+F)"
+            containerClassName="flex-1 min-w-[230px]"
+          />
+
+          <OrvenSelect
+            size="md"
+            value={filters.txType}
+            onChange={(val) =>
+              onChangeFilters((prev) => ({ ...prev, txType: val }))
+            }
+            options={TX_TYPE_FILTER_OPTIONS}
+            className="w-36"
+          />
+
+          <OrvenSelect
+            size="md"
+            value={filters.categoryId}
+            onChange={(val) =>
+              onChangeFilters((prev) => ({ ...prev, categoryId: val }))
+            }
+            options={categoryFilterOptions}
+            className="w-36"
+          />
+
+          <OrvenSelect
+            size="md"
+            value={filters.sourceName}
+            onChange={(val) =>
+              onChangeFilters((prev) => ({ ...prev, sourceName: val }))
+            }
+            options={sourceFilterOptions}
+            className="w-32"
+          />
+
+          <OrvenSelect
+            size="md"
+            value={filters.paymentMethodId}
+            onChange={(val) =>
+              onChangeFilters((prev) => ({ ...prev, paymentMethodId: val }))
+            }
+            options={pmFilterOptions}
+            className="w-36"
+          />
+
+          <ActionButton
+            variant={filters.subscriptionsOnly ? "emerald" : "glass"}
+            onClick={() =>
+              onChangeFilters((prev) => ({
+                ...prev,
+                subscriptionsOnly: !prev.subscriptionsOnly,
+              }))
+            }
+          >
+            <Repeat className="w-3.5 h-3.5" />
+            <span>Recurring</span>
+          </ActionButton>
+        </div>
+
+        {/* Bulk Selection Action Toolbar (Active in Selection Mode) */}
+        {(selectionMode || selectedIds.length > 0) && (
+          <SurfaceCard
+            glow="emerald"
+            className="!py-2 !px-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-2.5 font-semibold text-slate-900 dark:text-white">
+              <StatusPill tone="emerald">
+                <span className="tabular-nums">
+                  {selectedIds.length} selected
+                </span>
+              </StatusPill>
+              {selectedIds.length > 0 && (
+                <span className="tabular-nums text-slate-600 dark:text-zinc-300 font-medium">
+                  Sum:{" "}
+                  <strong className="text-slate-900 dark:text-white">
+                    {formatCurrency(selectedTotalAmount, defaultCurrency)}
+                  </strong>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(sortedTransactions.map((t) => t.id))
+                }
+                className="underline text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white cursor-pointer font-normal"
+              >
+                Select all {sortedTransactions.length}
+              </button>
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="underline text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer font-normal"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedIds.length > 0 && (
+                <>
+                  <OrvenSelect
+                    size="sm"
+                    value={batchCatId}
+                    onChange={async (cid) => {
+                      setBatchCatId("");
+                      if (cid && onBatchUpdateTransactions) {
+                        await onBatchUpdateTransactions({
+                          ids: selectedIds,
+                          categoryId: cid,
+                        });
+                        exitSelectionMode();
+                      }
+                    }}
+                    placeholder="Batch Set Category..."
+                    options={categoryEditOptions}
+                    className="w-44"
+                  />
+                  <OrvenSelect
+                    size="sm"
+                    value={batchPmId}
+                    onChange={async (pmid) => {
+                      setBatchPmId("");
+                      if (pmid && onBatchUpdateTransactions) {
+                        await onBatchUpdateTransactions({
+                          ids: selectedIds,
+                          paymentMethodId: pmid,
+                        });
+                        exitSelectionMode();
+                      }
+                    }}
+                    placeholder="Batch Set Instrument..."
+                    options={pmEditOptions}
+                    className="w-44"
+                  />
+                  <ActionButton
+                    variant="danger"
+                    size="sm"
+                    onClick={() => setConfirmBatchDeleteOpen(true)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete ({selectedIds.length})</span>
+                  </ActionButton>
+                </>
+              )}
+              <ActionButton
+                variant="glass"
+                size="sm"
+                onClick={exitSelectionMode}
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Done</span>
+              </ActionButton>
+            </div>
+          </SurfaceCard>
+        )}
+      </div>
+
+      {/* 4. Ledger Table (Actions column moved into cell-aware right-click menu) */}
+      <SurfaceCard noPadding className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200/80 dark:border-white/[0.055] text-xs font-medium text-slate-400 dark:text-zinc-500">
+                {selectionMode && (
+                  <th className="fl-cell w-9">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllOnPage}
+                      aria-label="Select all transactions on this page"
+                      className="rounded accent-emerald-500 cursor-pointer"
+                    />
+                  </th>
+                )}
+                <th className="fl-cell whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("sourceName")}
+                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                      sortField === "sourceName"
+                        ? "text-slate-800 dark:text-zinc-200"
+                        : ""
+                    }`}
+                  >
+                    <span>Source & Context</span>
+                    {renderSortIcon("sourceName")}
+                  </button>
+                </th>
+                <th className="fl-cell whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("timestamp")}
+                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                      sortField === "timestamp"
+                        ? "text-slate-800 dark:text-zinc-200"
+                        : ""
+                    }`}
+                  >
+                    <span>{groupByDate ? "Time" : "Date & Time"}</span>
+                    {renderSortIcon("timestamp")}
+                  </button>
+                </th>
+                <th className="fl-cell whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("txType")}
+                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                      sortField === "txType"
+                        ? "text-slate-800 dark:text-zinc-200"
+                        : ""
+                    }`}
+                  >
+                    <span>Type</span>
+                    {renderSortIcon("txType")}
+                  </button>
+                </th>
+                <th className="fl-cell whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("categoryName")}
+                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                      sortField === "categoryName"
+                        ? "text-slate-800 dark:text-zinc-200"
+                        : ""
+                    }`}
+                  >
+                    <span>Category</span>
+                    {renderSortIcon("categoryName")}
+                  </button>
+                </th>
+                <th className="fl-cell whitespace-nowrap">Instrument</th>
+                <th className="fl-cell text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("amount")}
+                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ml-auto ${
+                      sortField === "amount"
+                        ? "text-slate-800 dark:text-zinc-200"
+                        : ""
+                    }`}
+                  >
+                    <span>Amount</span>
+                    {renderSortIcon("amount")}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/60 dark:divide-white/[0.045]">
+              {paginatedTransactions.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={selectionMode ? 7 : 6}
+                    className="py-16 text-center text-slate-400 dark:text-zinc-500"
+                  >
+                    <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
+                      No transactions in this view
+                    </p>
+                    <p className="text-xs mt-1">
+                      Add an entry above, log via AI Agent chat, or load sample
+                      data in Settings.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                paginatedTransactions.map((tx, rowIdx) => {
+                  const dateKey = tx.timestamp.slice(0, 10);
+                  const prevDateKey =
+                    rowIdx > 0
+                      ? paginatedTransactions[rowIdx - 1].timestamp.slice(0, 10)
+                      : null;
+                  const showDateDivider =
+                    groupByDate && dateKey && dateKey !== prevDateKey;
+                  const groupStat = showDateDivider
+                    ? dateGroupTotals.get(dateKey)
+                    : null;
+
+                  const isEditingRow = editingId === tx.id;
+                  const isFullEdit = isEditingRow && editingField === "full";
+                  const isSelected = selectedIds.includes(tx.id);
+                  const dt = formatDateTimeDisplay(tx.timestamp);
+                  const isAgentCreated = tx.createdBy?.startsWith("agent:");
+
+                  const renderDateDividerRow = () =>
+                    showDateDivider && groupStat ? (
+                      <tr
+                        key={`grp-${dateKey}`}
+                        className="bg-slate-50/90 dark:bg-white/[0.02]"
+                      >
+                        <td
+                          colSpan={selectionMode ? 7 : 6}
+                          className="px-4 py-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                              {formatDateGroupHeader(dateKey)}
+                            </span>
+                            <span className="tabular-nums flex items-center gap-2 text-slate-400 dark:text-zinc-500">
+                              <span>
+                                {groupStat.count}{" "}
+                                {groupStat.count === 1 ? "entry" : "entries"}
+                              </span>
+                              {groupStat.expense > 0 && (
+                                <span className="text-slate-600 dark:text-zinc-300 font-medium">
+                                  · {formatCurrency(groupStat.expense, defaultCurrency)} spent
+                                </span>
+                              )}
+                              {groupStat.income > 0 && (
+                                <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                                  · +{formatCurrency(groupStat.income, defaultCurrency)}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null;
+
+                  const handleEditKeyDown = (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      saveInlineEdit(tx);
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      cancelEditing();
+                    }
+                  };
+
+                  if (isFullEdit) {
+                    return (
+                      <React.Fragment key={tx.id}>
+                        {renderDateDividerRow()}
+                        <tr className="bg-emerald-50/50 dark:bg-white/[0.025] align-top">
+                          {selectionMode && (
+                            <td className="fl-cell">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {}}
+                                onClick={(e) =>
+                                  toggleSelectRow(tx.id, e.shiftKey)
+                                }
+                                className="rounded accent-emerald-500 cursor-pointer mt-2"
+                              />
+                            </td>
+                          )}
+                        <td className="fl-cell">
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editSource}
+                            onChange={(e) => setEditSource(e.target.value)}
+                            onKeyDown={handleEditKeyDown}
+                            aria-label="Source"
+                            className="h-8 w-full min-w-[10rem] px-2.5 rounded-lg orven-input text-xs mb-1"
+                          />
+                          <input
+                            type="text"
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
+                            onKeyDown={handleEditKeyDown}
+                            placeholder="Note..."
+                            className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
+                          />
+                        </td>
+                        <td className="fl-cell">
+                          <OrvenDateTimePicker
+                            size="sm"
+                            value={editTimestamp}
+                            onChange={setEditTimestamp}
+                            className="w-48"
+                          />
+                        </td>
+                        <td className="fl-cell">
+                          <OrvenSelect
+                            size="sm"
+                            value={editTxType}
+                            onChange={(val) => {
+                              const nextType = val as TransactionType;
+                              setEditTxType(nextType);
+                              if (nextType === "BillSettlement") {
+                                setEditCategoryId("cat-settlement");
+                                if (
+                                  !editSettlesMethodId &&
+                                  creditOrPayLaterForEdit.length > 0
+                                ) {
+                                  setEditSettlesMethodId(
+                                    creditOrPayLaterForEdit[0].id
+                                  );
+                                }
+                              } else {
+                                setEditSettlesMethodId("");
+                                if (editCategoryId === "cat-settlement") {
+                                  setEditCategoryId(
+                                    categories[0]?.id || "cat-food"
+                                  );
+                                }
+                              }
+                            }}
+                            options={TX_TYPE_EDIT_OPTIONS}
+                            className="w-32"
+                          />
+                        </td>
+                        <td className="fl-cell">
+                          {editTxType === "BillSettlement" ? (
+                            <div className="space-y-1">
+                              <span className="block text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                                Settles card / account
+                              </span>
+                              <OrvenSelect
+                                size="sm"
+                                value={editSettlesMethodId}
+                                onChange={setEditSettlesMethodId}
+                                options={settlesEditOptions}
+                                ariaLabel="Settles card / account"
+                                className="w-40"
+                              />
+                            </div>
+                          ) : (
+                            <OrvenSelect
+                              size="sm"
+                              value={editCategoryId}
+                              onChange={setEditCategoryId}
+                              options={categoryEditOptions}
+                              className="w-36"
+                            />
+                          )}
+                        </td>
+                        <td className="fl-cell">
+                          {editTxType === "BillSettlement" ? (
+                            <div className="space-y-1">
+                              <span className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400">
+                                Paid from
+                              </span>
+                              <OrvenSelect
+                                size="sm"
+                                value={editPaymentMethodId}
+                                onChange={setEditPaymentMethodId}
+                                options={pmEditOptions}
+                                ariaLabel="Paid from instrument"
+                                className="w-40"
+                              />
+                            </div>
+                          ) : (
+                            <OrvenSelect
+                              size="sm"
+                              value={editPaymentMethodId}
+                              onChange={setEditPaymentMethodId}
+                              options={pmEditOptions}
+                              className="w-36"
+                            />
+                          )}
+                        </td>
+                        <td className="fl-cell text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <input
+                              type="text"
+                              value={editAmountExpr}
+                              onChange={(e) => setEditAmountExpr(e.target.value)}
+                              onKeyDown={handleEditKeyDown}
+                              aria-label="Amount"
+                              className="h-8 w-28 px-2.5 rounded-lg orven-input tabular-nums text-xs text-right"
+                            />
+                            <IconActionButton
+                              variant="emerald"
+                              size="sm"
+                              onClick={() => saveInlineEdit(tx)}
+                              title="Save changes (Enter)"
+                              aria-label="Save changes"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </IconActionButton>
+                            <IconActionButton
+                              variant="glass"
+                              size="sm"
+                              onClick={cancelEditing}
+                              title="Cancel editing (Esc)"
+                              aria-label="Cancel editing"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </IconActionButton>
+                          </div>
+                        </td>
+                      </tr>
+                      </React.Fragment>
+                    );
+                  }
+
+                  const pillTone =
+                    tx.txType === "Expense"
+                      ? "rose"
+                      : tx.txType === "Income"
+                      ? "emerald"
+                      : tx.txType === "BillSettlement"
+                      ? "sky"
+                      : "amber";
+
+                  const renderInlineSaveCancel = () => (
+                    <div className="inline-flex items-center gap-1 shrink-0">
+                      <IconActionButton
+                        variant="emerald"
+                        size="sm"
+                        onClick={() => saveInlineEdit(tx)}
+                        title="Save (Enter)"
+                        aria-label="Save field"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </IconActionButton>
+                      <IconActionButton
+                        variant="glass"
+                        size="sm"
+                        onClick={cancelEditing}
+                        title="Cancel (Esc)"
+                        aria-label="Cancel edit"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </IconActionButton>
+                    </div>
+                  );
+
+                  return (
+                    <React.Fragment key={tx.id}>
+                      {renderDateDividerRow()}
+                      <tr
+                        className={`${
+                          isEditingRow
+                            ? "bg-emerald-50/40 dark:bg-white/[0.03]"
+                            : isSelected
+                            ? "bg-emerald-500/[0.06] dark:bg-emerald-500/[0.07]"
+                            : "hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
+                        } transition-colors group`}
+                      >
+                        {selectionMode && (
+                          <td
+                            className="fl-cell"
+                            onContextMenu={(e) =>
+                              handleCellContextMenu(e, tx, "source")
+                            }
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {}}
+                              onClick={(e) =>
+                                toggleSelectRow(tx.id, e.shiftKey)
+                              }
+                              aria-label={`Select ${tx.sourceName}`}
+                              title="Click to select (Shift+Click for range)"
+                              className="rounded accent-emerald-500 cursor-pointer"
+                            />
+                          </td>
+                        )}
+
+                        {/* 1. Primary Title + Subtext */}
+                        <td
+                          className="fl-cell max-w-[26rem]"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "source")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow) startEditing(tx, "source");
+                          }}
+                        >
+                          {isEditingRow && editingField === "source" ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editSource}
+                                onChange={(e) => setEditSource(e.target.value)}
+                                onKeyDown={handleEditKeyDown}
+                                aria-label="Edit source"
+                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs font-medium"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="font-semibold text-slate-900 dark:text-white truncate"
+                                title={`${tx.sourceName} (Double-click to edit)`}
+                              >
+                                {tx.sourceName}
+                              </span>
+                              {tx.subscriptionId && (
+                                <span
+                                  title="Recurring subscription"
+                                  className="text-emerald-600 dark:text-emerald-400 shrink-0"
+                                >
+                                  <Repeat className="w-3.5 h-3.5" />
+                                </span>
+                              )}
+                              {isAgentCreated && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium whitespace-nowrap shrink-0">
+                                  <Bot className="w-3 h-3" />
+                                  {tx.createdBy.replace("agent:", "")}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {isEditingRow && editingField === "notes" ? (
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editNotes}
+                                onChange={(e) => setEditNotes(e.target.value)}
+                                onKeyDown={handleEditKeyDown}
+                                placeholder="Add description or note..."
+                                aria-label="Edit description or note"
+                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <div
+                              onDoubleClick={(e) => {
+                                e.stopPropagation();
+                                if (!isEditingRow) startEditing(tx, "notes");
+                              }}
+                              className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 truncate"
+                              title={
+                                tx.notes ||
+                                `${tx.categoryName} · ${tx.paymentMethodName}`
+                              }
+                            >
+                              {tx.notes ||
+                                `${tx.categoryName} · ${tx.paymentMethodName}`}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 2. Clock Icon + Date & Time (Time-only when grouped by Date) */}
+                        <td
+                          className="fl-cell whitespace-nowrap tabular-nums text-slate-600 dark:text-zinc-300"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "timestamp")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow) startEditing(tx, "timestamp");
+                          }}
+                        >
+                          {isEditingRow && editingField === "timestamp" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <OrvenDateTimePicker
+                                size="sm"
+                                value={editTimestamp}
+                                onChange={setEditTimestamp}
+                                className="w-48"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : groupByDate ? (
+                            <div
+                              className="inline-flex items-center gap-1.5 text-slate-500 dark:text-zinc-400"
+                              title={`${dt.dateLabel}${
+                                dt.timeLabel ? ` at ${dt.timeLabel}` : ""
+                              }`}
+                            >
+                              <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                              <span>{dt.timeLabel || dt.dateLabel}</span>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-2">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                              <span>{dt.dateLabel}</span>
+                              {dt.timeLabel && (
+                                <span className="text-slate-400 dark:text-zinc-500">
+                                  at {dt.timeLabel}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 3. Soft Borderless Status Badge */}
+                        <td
+                          className="fl-cell whitespace-nowrap"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "txType")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow) startEditing(tx, "txType");
+                          }}
+                        >
+                          {isEditingRow && editingField === "txType" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <OrvenSelect
+                                size="sm"
+                                value={editTxType}
+                                onChange={(val) => {
+                                  const nextType = val as TransactionType;
+                                  setEditTxType(nextType);
+                                  if (nextType === "BillSettlement") {
+                                    setEditCategoryId("cat-settlement");
+                                    if (
+                                      !editSettlesMethodId &&
+                                      creditOrPayLaterForEdit.length > 0
+                                    ) {
+                                      setEditSettlesMethodId(
+                                        creditOrPayLaterForEdit[0].id
+                                      );
+                                    }
+                                  } else {
+                                    setEditSettlesMethodId("");
+                                    if (editCategoryId === "cat-settlement") {
+                                      setEditCategoryId(
+                                        categories[0]?.id || "cat-food"
+                                      );
+                                    }
+                                  }
+                                }}
+                                options={TX_TYPE_EDIT_OPTIONS}
+                                className="w-32"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <StatusPill tone={pillTone} dot>
+                              {tx.txType === "BillSettlement"
+                                ? "Settlement"
+                                : tx.txType === "OtherIn"
+                                ? "Other In"
+                                : tx.txType === "OtherOut"
+                                ? "Other Out"
+                                : tx.txType}
+                            </StatusPill>
+                          )}
+                        </td>
+
+                        {/* 4. Category with Color Node */}
+                        <td
+                          className="fl-cell whitespace-nowrap"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "category")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow) {
+                              startEditing(
+                                tx,
+                                tx.txType === "BillSettlement"
+                                  ? "settlesMethod"
+                                  : "category"
+                              );
+                            }
+                          }}
+                        >
+                          {isEditingRow && editingField === "category" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <OrvenSelect
+                                size="sm"
+                                value={editCategoryId}
+                                onChange={setEditCategoryId}
+                                options={categoryEditOptions}
+                                className="w-36"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : isEditingRow &&
+                            editingField === "settlesMethod" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <OrvenSelect
+                                size="sm"
+                                value={editSettlesMethodId}
+                                onChange={setEditSettlesMethodId}
+                                options={settlesEditOptions}
+                                ariaLabel="Settles card / account"
+                                className="w-40"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-2 text-slate-700 dark:text-zinc-200 font-medium">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor:
+                                    tx.categoryColor || "#22c55e",
+                                }}
+                              />
+                              {tx.categoryName}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 5. Payment Method */}
+                        <td
+                          className="fl-cell whitespace-nowrap text-slate-600 dark:text-zinc-300"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "instrument")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow)
+                              startEditing(tx, "paymentMethod");
+                          }}
+                        >
+                          {isEditingRow && editingField === "paymentMethod" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <OrvenSelect
+                                size="sm"
+                                value={editPaymentMethodId}
+                                onChange={setEditPaymentMethodId}
+                                options={pmEditOptions}
+                                className="w-36"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <>
+                              <span className="inline-flex items-center gap-1.5">
+                                <CreditCard className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+                                {tx.paymentMethodName}
+                              </span>
+                              {tx.settlesMethodName && (
+                                <span className="ml-1.5 text-sky-600 dark:text-sky-400 font-medium">
+                                  → {tx.settlesMethodName}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </td>
+
+                        {/* 6. Amount + Optional fx Formula */}
+                        <td
+                          className="fl-cell text-right whitespace-nowrap"
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "amount")
+                          }
+                          onDoubleClick={() => {
+                            if (!isEditingRow) startEditing(tx, "amount");
+                          }}
+                        >
+                          {isEditingRow && editingField === "amount" ? (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={editAmountExpr}
+                                onChange={(e) =>
+                                  setEditAmountExpr(e.target.value)
+                                }
+                                onKeyDown={handleEditKeyDown}
+                                aria-label="Edit amount or formula"
+                                className="h-8 w-28 px-2.5 rounded-lg orven-input tabular-nums text-xs text-right"
+                              />
+                              {renderInlineSaveCancel()}
+                            </div>
+                          ) : (
+                            <>
+                              <div
+                                className={`tabular-nums font-semibold ${
+                                  tx.txType === "Income" ||
+                                  tx.txType === "OtherIn"
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : tx.txType === "BillSettlement"
+                                    ? "text-sky-600 dark:text-sky-400"
+                                    : "text-slate-900 dark:text-white"
+                                }`}
+                              >
+                                {tx.txType === "Income" ||
+                                tx.txType === "OtherIn"
+                                  ? "+"
+                                  : ""}
+                                {formatCurrency(tx.amount, tx.currency)}
+                              </div>
+                              {tx.rawExpression && (
+                                <div className="mt-0.5">
+                                  <FormulaBadge expression={tx.rawExpression} />
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        {sortedTransactions.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-slate-200/80 dark:border-white/[0.055] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center gap-2 tabular-nums">
+              <span>
+                Showing{" "}
+                <strong className="text-slate-800 dark:text-zinc-200">
+                  {pageStart + 1}–
+                  {Math.min(
+                    pageStart + pageSize,
+                    sortedTransactions.length
+                  )}
+                </strong>{" "}
+                of{" "}
+                <strong className="text-slate-800 dark:text-zinc-200">
+                  {sortedTransactions.length}
+                </strong>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <OrvenSelect
+                size="sm"
+                align="right"
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val) || 25);
+                  setCurrentPage(1);
+                }}
+                options={PAGE_SIZE_OPTIONS}
+                className="w-28"
+              />
+              <div className="flex items-center gap-1">
+                <ActionButton
+                  variant="glass"
+                  size="sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  title="Previous page"
+                  className="!px-2"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </ActionButton>
+                <span className="px-2 tabular-nums font-medium text-slate-700 dark:text-zinc-300">
+                  Page {safePage} / {totalPages}
+                </span>
+                <ActionButton
+                  variant="glass"
+                  size="sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  title="Next page"
+                  className="!px-2"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </ActionButton>
+              </div>
+            </div>
+          </div>
+        )}
+      </SurfaceCard>
+
+      <ConfirmModal
+        open={confirmBatchDeleteOpen}
+        title={`Delete ${selectedIds.length} selected transaction(s)?`}
+        description="This will remove the selected entries from your SQLite database and mirror files."
+        confirmLabel={`Delete ${selectedIds.length} Entries`}
+        onConfirm={async () => {
+          if (onBatchDeleteTransactions) {
+            await onBatchDeleteTransactions(selectedIds);
+            exitSelectionMode();
+          }
+        }}
+        onCancel={() => setConfirmBatchDeleteOpen(false)}
+      />
+    </div>
+  );
+};
