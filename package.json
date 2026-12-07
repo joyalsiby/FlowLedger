@@ -1,12 +1,13 @@
 {
   "name": "expense-calculator",
   "private": true,
-  "version": "1.0.200",
+  "version": "1.0.300",
   "description": "Lightweight, offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node --test tests/*.test.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "agent-bridge": "node agent-bridge/http-bridge.mjs",

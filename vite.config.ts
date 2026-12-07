@@ -27,6 +27,15 @@ async function loadFreshBridge() {
  * 1. All database actions read/write the real `%APPDATA%\FlowLedger\expenses.db` (WAL) & atomic mirrors.
  * 2. The user can Start & Stop the `http://127.0.0.1:7420` AI Agent HTTP Bridge directly from the UI!
  */
+const ALLOWED_DEV_ORIGINS = new Set([
+  "http://localhost:1420",
+  "http://127.0.0.1:1420",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+  "tauri://localhost",
+]);
+const MAX_DEV_BODY_BYTES = 10 * 1024 * 1024; // 10 MiB
+
 function flowledgerLocalBackendPlugin(): Plugin {
   return {
     name: "flowledger-local-sqlite-bridge",
@@ -37,9 +46,36 @@ function flowledgerLocalBackendPlugin(): Plugin {
         }
 
         res.setHeader("Content-Type", "application/json");
-        let body = "";
-        req.on("data", (chunk) => (body += chunk));
+        const origin = String(req.headers["origin"] || "").trim();
+        if (origin && !ALLOWED_DEV_ORIGINS.has(origin)) {
+          res.writeHead(403);
+          res.end(JSON.stringify({ ok: false, message: "Origin not allowed" }));
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+        let aborted = false;
+        req.on("data", (chunk: Buffer) => {
+          if (aborted) return;
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_DEV_BODY_BYTES) {
+            aborted = true;
+            res.writeHead(413);
+            res.end(
+              JSON.stringify({
+                ok: false,
+                message: "Payload too large (maximum 10 MB).",
+              })
+            );
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
         req.on("end", async () => {
+          if (aborted) return;
+          const body = Buffer.concat(chunks).toString("utf8");
           try {
             // Dynamic cache-busted import of our Node 26 SQLite WAL engine
             const bridge = await loadFreshBridge();

@@ -3,7 +3,7 @@ import changelogRaw from "../../CHANGELOG.md?raw";
 import { isTauriRuntime } from "../services/backend";
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.100";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.300";
 export const APP_REPO: string =
   typeof __APP_REPO__ !== "undefined" ? __APP_REPO__ : "joyalsiby/FlowLedger";
 export const GITHUB_RELEASES_URL = `https://github.com/${APP_REPO}/releases`;
@@ -47,11 +47,11 @@ export interface UpdateDownloadProgress {
   downloadedBytes: number;
   totalBytes: number;
   percent: number;
-  phase: "downloading" | "ready";
+  phase: "downloading" | "verifying" | "ready";
 }
 
 export interface UpdateInstallState {
-  phase: "idle" | "downloading" | "ready" | "installing" | "error";
+  phase: "idle" | "downloading" | "verifying" | "ready" | "installing" | "error";
   version: string | null;
   assetName: string | null;
   downloadedBytes: number;
@@ -243,7 +243,8 @@ export async function openExternalUrl(url: string): Promise<void> {
 
 export async function downloadAppUpdate(
   asset: GithubReleaseAsset,
-  onProgress?: (progress: UpdateDownloadProgress) => void
+  onProgress?: (progress: UpdateDownloadProgress) => void,
+  checksumAsset?: GithubReleaseAsset | null
 ): Promise<string> {
   if (!isTauriRuntime()) {
     const a = document.createElement("a");
@@ -272,6 +273,7 @@ export async function downloadAppUpdate(
       url: asset.downloadUrl,
       fileName: asset.name,
       expectedSize: asset.size || null,
+      checksumUrl: checksumAsset?.downloadUrl || null,
     });
     return installerPath;
   } finally {

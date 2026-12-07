@@ -1,6 +1,3 @@
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import {
   CardDueSummary,
   FullDatabaseSnapshot,
@@ -10,7 +7,28 @@ import {
   computeSummaryMetrics,
   formatCurrency,
   formatDateTimeDisplay,
+  getTodayDateString,
 } from "./formatters";
+
+/**
+ * Prevents CSV / Excel formula injection (DDE & spreadsheet macro triggers)
+ * while maintaining standard RFC 4180 quoting.
+ */
+export function sanitizeCsvCell(v: unknown): string {
+  let s = String(v ?? "");
+  const trimmedStart = s.trimStart();
+  if (
+    trimmedStart.startsWith("=") ||
+    trimmedStart.startsWith("+") ||
+    trimmedStart.startsWith("-") ||
+    trimmedStart.startsWith("@") ||
+    s.startsWith("\t") ||
+    s.startsWith("\r")
+  ) {
+    s = `'${s}`;
+  }
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
 
 /**
  * 1. UTF-8 with BOM CSV Exporter (Excel compatible for ₹ symbol)
@@ -19,10 +37,7 @@ export function exportTransactionsToCsv(
   transactions: Transaction[],
   filenamePrefix: string = "flowledger_expenses"
 ) {
-  const esc = (v: unknown) => {
-    const s = String(v ?? "");
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
+  const esc = sanitizeCsvCell;
 
   const headers = [
     "Date & Time",
@@ -58,19 +73,21 @@ export function exportTransactionsToCsv(
 
   downloadBlob(
     new Blob([csvContent], { type: "text/csv;charset=utf-8;" }),
-    `${filenamePrefix}_${new Date().toISOString().slice(0, 10)}.csv`
+    `${filenamePrefix}_${getTodayDateString()}.csv`
   );
 }
 
 /**
  * 2. Formatted Excel (.xlsx) Exporter with auto-sized columns & Summary Totals block
+ *    Dynamically loads `xlsx` on demand so initial bundle stays lean.
  */
-export function exportTransactionsToExcel(
+export async function exportTransactionsToExcel(
   transactions: Transaction[],
   cardDues: CardDueSummary[],
   currency: string = "INR",
   filterLabel: string = "All Transactions"
 ) {
+  const XLSX = await import("xlsx");
   const metrics = computeSummaryMetrics(transactions);
 
   const txRows = transactions.map((tx) => ({
@@ -180,19 +197,24 @@ export function exportTransactionsToExcel(
 
   XLSX.writeFile(
     workbook,
-    `flowledger_statement_${new Date().toISOString().slice(0, 10)}.xlsx`
+    `flowledger_statement_${getTodayDateString()}.xlsx`
   );
 }
 
 /**
  * 3. Printable A4 PDF Summary Statement (.pdf)
+ *    Dynamically loads `jspdf` + `jspdf-autotable` on demand.
  */
-export function exportTransactionsToPdf(
+export async function exportTransactionsToPdf(
   transactions: Transaction[],
   cardDues: CardDueSummary[],
   currency: string = "INR",
   filterDescription: string = "All Transactions"
 ) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const metrics = computeSummaryMetrics(transactions);
   // Use "Rs. " in standard PDF font to guarantee crisp rendering across all PDF readers
@@ -268,11 +290,59 @@ export function exportTransactionsToPdf(
     ];
   });
 
-  const lastY = (doc as unknown as { lastAutoTable?: { finalY: number } })
-    .lastAutoTable?.finalY || 48;
+  let nextY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY || 48;
+
+  // Card & Pay Later Unsettled Dues Table (when applicable)
+  const relevantDues = cardDues.filter(
+    (d) => d.outstandingDue > 0 || d.totalSpent > 0
+  );
+  if (relevantDues.length > 0) {
+    autoTable(doc, {
+      startY: nextY + 5,
+      head: [
+        [
+          "Card / Pay Later Account",
+          "Group",
+          "Total Spent",
+          "Settled",
+          "Refunded",
+          "Outstanding Due",
+        ],
+      ],
+      body: relevantDues.map((d) => [
+        d.paymentMethodName,
+        d.methodGroup,
+        pdfFmt(d.totalSpent),
+        pdfFmt(d.totalSettled),
+        pdfFmt(d.totalRefunded),
+        pdfFmt(d.outstandingDue),
+      ]),
+      theme: "grid",
+      headStyles: {
+        fillColor: [51, 65, 85],
+        textColor: [255, 255, 255],
+        fontSize: 8,
+      },
+      bodyStyles: {
+        fontSize: 8,
+        textColor: [15, 23, 42],
+      },
+      columnStyles: {
+        2: { halign: "right" },
+        3: { halign: "right" },
+        4: { halign: "right" },
+        5: { halign: "right", fontStyle: "bold" },
+      },
+    });
+    nextY =
+      (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+        ?.finalY || nextY + 20;
+  }
 
   autoTable(doc, {
-    startY: lastY + 6,
+    startY: nextY + 6,
     head: [
       [
         "Date & Time",
@@ -300,19 +370,24 @@ export function exportTransactionsToPdf(
     },
   });
 
-  doc.save(
-    `flowledger_statement_${new Date().toISOString().slice(0, 10)}.pdf`
-  );
+  doc.save(`flowledger_statement_${getTodayDateString()}.pdf`);
 }
 
 /**
- * 4. Full JSON Backup Exporter
+ * 4. Full JSON Backup Exporter (redacts the live local API bearer token)
  */
 export function exportFullJsonBackup(snapshot: FullDatabaseSnapshot) {
-  const jsonString = JSON.stringify(snapshot, null, 2);
+  const sanitized: FullDatabaseSnapshot = {
+    ...snapshot,
+    settings: {
+      ...snapshot.settings,
+      agentApiToken: "",
+    },
+  };
+  const jsonString = JSON.stringify(sanitized, null, 2);
   downloadBlob(
     new Blob([jsonString], { type: "application/json" }),
-    `flowledger_full_backup_${new Date().toISOString().slice(0, 10)}.json`
+    `flowledger_full_backup_${getTodayDateString()}.json`
   );
 }
 

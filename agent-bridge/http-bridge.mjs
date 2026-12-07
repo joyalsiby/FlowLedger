@@ -178,11 +178,21 @@ export function openDb(storageFolder = getStorageFolder()) {
         notes TEXT NOT NULL DEFAULT '',
         created_by TEXT NOT NULL DEFAULT 'user',
         pending_delete INTEGER NOT NULL DEFAULT 0,
+        source_fallback TEXT,
+        pm_fallback TEXT,
         FOREIGN KEY(source_id) REFERENCES sources(id) ON DELETE SET NULL,
         FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL,
         FOREIGN KEY(payment_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL,
         FOREIGN KEY(settles_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL
     );
+
+    CREATE INDEX IF NOT EXISTS idx_tx_timestamp ON transactions(timestamp DESC);
+    CREATE INDEX IF NOT EXISTS idx_tx_type ON transactions(tx_type);
+    CREATE INDEX IF NOT EXISTS idx_tx_source ON transactions(source_id);
+    CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);
+    CREATE INDEX IF NOT EXISTS idx_tx_payment ON transactions(payment_method_id);
+    CREATE INDEX IF NOT EXISTS idx_tx_settles ON transactions(settles_method_id);
+    CREATE INDEX IF NOT EXISTS idx_tx_pending ON transactions(pending_delete);
 
     CREATE TABLE IF NOT EXISTS agent_audit_log (
         id TEXT PRIMARY KEY,
@@ -200,21 +210,33 @@ export function openDb(storageFolder = getStorageFolder()) {
     );
   `);
 
+  // Schema v1 migration: preserve original source/payment names if a source or instrument is later deleted
+  const txCols = new Set(
+    db.prepare("PRAGMA table_info(transactions)").all().map((c) => c.name)
+  );
+  if (!txCols.has("source_fallback")) {
+    db.exec("ALTER TABLE transactions ADD COLUMN source_fallback TEXT;");
+  }
+  if (!txCols.has("pm_fallback")) {
+    db.exec("ALTER TABLE transactions ADD COLUMN pm_fallback TEXT;");
+  }
+  db.exec("PRAGMA user_version = 1;");
+
   const catCount = db.prepare("SELECT COUNT(*) as c FROM categories").get().c;
   if (catCount === 0) {
     const defaults = [
-      ["cat-food", "Food & Dining", "Expense", "#d97706", "Utensils", 8000],
-      ["cat-groceries", "Groceries", "Expense", "#059669", "ShoppingBag", 6000],
-      ["cat-shopping", "Shopping", "Expense", "#2563eb", "ShoppingCart", 7000],
-      ["cat-transport", "Travel & Commute", "Expense", "#0891b2", "Car", 4000],
-      ["cat-bills", "Utilities & Bills", "Expense", "#ca8a04", "Zap", 5000],
-      ["cat-rent", "Rent & Housing", "Expense", "#4f46e5", "Home", 18000],
-      ["cat-subs", "Subscriptions", "Expense", "#db2777", "Repeat", 2000],
-      ["cat-health", "Health & Fitness", "Expense", "#0d9488", "HeartPulse", 3000],
-      ["cat-salary", "Salary & Freelance", "Income", "#16a34a", "Briefcase", null],
-      ["cat-invest", "Interest & Returns", "Income", "#15803d", "TrendingUp", null],
+      ["cat-food", "Food & Dining", "Expense", "#f97316", "Utensils", 8000],
+      ["cat-groceries", "Groceries", "Expense", "#10b981", "ShoppingBag", 6000],
+      ["cat-shopping", "Shopping", "Expense", "#8b5cf6", "ShoppingCart", 7000],
+      ["cat-transport", "Travel & Commute", "Expense", "#06b6d4", "Car", 4000],
+      ["cat-bills", "Utilities & Bills", "Expense", "#eab308", "Zap", 5000],
+      ["cat-rent", "Rent & Housing", "Expense", "#6366f1", "Home", 18000],
+      ["cat-subs", "Subscriptions", "Expense", "#ec4899", "Repeat", 2000],
+      ["cat-health", "Health & Fitness", "Expense", "#14b8a6", "HeartPulse", 3000],
+      ["cat-salary", "Salary & Freelance", "Income", "#22c55e", "Briefcase", null],
+      ["cat-invest", "Interest & Returns", "Income", "#16a34a", "TrendingUp", null],
       ["cat-transfer", "Transfers & Refunds", "Both", "#64748b", "ArrowLeftRight", null],
-      ["cat-settlement", "Bill Settlement", "Both", "#0284c7", "CreditCard", null],
+      ["cat-settlement", "Bill Settlement", "Both", "#3b82f6", "CreditCard", null],
     ];
     const insertCat = db.prepare(
       "INSERT OR IGNORE INTO categories (id, name, kind, color, icon, monthly_budget) VALUES (?, ?, ?, ?, ?, ?)"
@@ -233,7 +255,7 @@ export function openDb(storageFolder = getStorageFolder()) {
       ["pm-debit", "Debit Card", "Standard"],
       ["pm-cash", "Cash", "Standard"],
       ["pm-bank", "Bank Transfer", "Standard"],
-      ["pm-autodebit", "Auto-Debit", "Standard"],
+      ["pm-autodebit", "Subscription / Auto-Debit", "Standard"],
     ];
     const insertPm = db.prepare(
       "INSERT OR IGNORE INTO payment_methods (id, name, method_group, is_active) VALUES (?, ?, ?, 1)"
@@ -269,19 +291,176 @@ export function getOrGenerateAgentToken(storageFolder = getStorageFolder()) {
   }
 }
 
-export function evalMathExpression(expr) {
-  if (typeof expr === "number") return expr;
-  const cleaned = String(expr || "")
-    .replace(/[^0-9+\-*/().\s]/g, "")
-    .trim();
-  if (!cleaned) return 0;
+export function currencySymbol(code) {
+  switch (String(code || "INR").trim().toUpperCase()) {
+    case "USD":
+      return "$";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "AED":
+      return "AED ";
+    default:
+      return "₹";
+  }
+}
+
+function getDefaultCurrency(db) {
+  const row = db
+    .prepare("SELECT value FROM app_settings WHERE key = 'default_currency'")
+    .get();
+  return row && row.value ? String(row.value).trim() || "INR" : "INR";
+}
+
+function withTransaction(db, fn) {
+  db.exec("BEGIN IMMEDIATE;");
   try {
-    const val = Function(`"use strict"; return (${cleaned});`)();
-    return typeof val === "number" && Number.isFinite(val)
-      ? Math.round(val * 100) / 100
-      : 0;
+    const result = fn();
+    db.exec("COMMIT;");
+    return result;
+  } catch (err) {
+    try {
+      db.exec("ROLLBACK;");
+    } catch {}
+    throw err;
+  }
+}
+
+/**
+ * Safe deterministic recursive-descent math evaluator (no eval / Function).
+ * Supports +, -, *, /, unary +/-, parentheses, and decimals.
+ */
+export function evalMathExpression(expr) {
+  if (typeof expr === "number") {
+    return Number.isFinite(expr) ? Math.round(expr * 100) / 100 : 0;
+  }
+  const input = String(expr || "")
+    .replace(/,/g, "")
+    .replace(/[₹$€£]/g, "")
+    .trim();
+  if (!input) return 0;
+
+  // Tokenize safely; reject any non-arithmetic character
+  const tokens = [];
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      i++;
+      continue;
+    }
+    if ((ch >= "0" && ch <= "9") || ch === ".") {
+      let numStr = "";
+      let dotCount = 0;
+      while (
+        i < input.length &&
+        ((input[i] >= "0" && input[i] <= "9") || input[i] === ".")
+      ) {
+        if (input[i] === ".") dotCount++;
+        if (dotCount > 1) return 0;
+        numStr += input[i++];
+      }
+      if (numStr === ".") return 0;
+      const n = Number(numStr);
+      if (!Number.isFinite(n)) return 0;
+      tokens.push({ type: "num", value: n });
+      continue;
+    }
+    if (
+      ch === "+" ||
+      ch === "-" ||
+      ch === "*" ||
+      ch === "/" ||
+      ch === "(" ||
+      ch === ")"
+    ) {
+      tokens.push({ type: "op", value: ch });
+      i++;
+      continue;
+    }
+    return 0;
+  }
+  if (tokens.length === 0) return 0;
+
+  let pos = 0;
+  let depth = 0;
+  const peek = () => tokens[pos];
+  const consume = () => tokens[pos++];
+
+  function parseExpression() {
+    let left = parseTerm();
+    while (
+      peek() &&
+      peek().type === "op" &&
+      (peek().value === "+" || peek().value === "-")
+    ) {
+      const op = consume().value;
+      const right = parseTerm();
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseUnary();
+    while (
+      peek() &&
+      peek().type === "op" &&
+      (peek().value === "*" || peek().value === "/")
+    ) {
+      const op = consume().value;
+      const right = parseUnary();
+      if (op === "/") {
+        if (right === 0) throw new Error("Division by zero");
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  }
+
+  function parseUnary() {
+    if (
+      peek() &&
+      peek().type === "op" &&
+      (peek().value === "+" || peek().value === "-")
+    ) {
+      const op = consume().value;
+      const v = parseUnary();
+      return op === "-" ? -v : v;
+    }
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    const tok = peek();
+    if (!tok) throw new Error("Unexpected end");
+    if (tok.type === "num") {
+      consume();
+      return tok.value;
+    }
+    if (tok.type === "op" && tok.value === "(") {
+      if (++depth > 64) throw new Error("Nesting too deep");
+      consume();
+      const val = parseExpression();
+      const close = consume();
+      if (!close || close.type !== "op" || close.value !== ")") {
+        throw new Error("Missing closing parenthesis");
+      }
+      depth--;
+      return val;
+    }
+    throw new Error("Unexpected token");
+  }
+
+  try {
+    const result = parseExpression();
+    if (pos !== tokens.length || !Number.isFinite(result)) return 0;
+    return Math.round(result * 100) / 100;
   } catch {
-    return Number(cleaned) || 0;
+    return 0;
   }
 }
 
@@ -305,8 +484,143 @@ export function formatLocalDate(dateObj = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function parseLocalDate(isoDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || "").trim());
+  if (!m) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function addCalendarMonths(dateObj, months) {
+  const y = dateObj.getFullYear();
+  const m = dateObj.getMonth();
+  const d = dateObj.getDate();
+  const totalMonths = y * 12 + m + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  return new Date(targetYear, targetMonth, Math.min(d, maxDay));
+}
+
+export function advanceDueDate(currentIso, frequency, customIntervalDays = null) {
+  const base = parseLocalDate(currentIso);
+  switch (frequency) {
+    case "Weekly": {
+      const next = new Date(base);
+      next.setDate(next.getDate() + 7);
+      return formatLocalDate(next);
+    }
+    case "Monthly":
+      return formatLocalDate(addCalendarMonths(base, 1));
+    case "Quarterly":
+      return formatLocalDate(addCalendarMonths(base, 3));
+    case "Yearly":
+      return formatLocalDate(addCalendarMonths(base, 12));
+    case "CustomDays": {
+      const step = Math.max(1, Number(customIntervalDays) || 30);
+      const next = new Date(base);
+      next.setDate(next.getDate() + step);
+      return formatLocalDate(next);
+    }
+    default:
+      return formatLocalDate(addCalendarMonths(base, 1));
+  }
+}
+
+function categoryExists(db, id) {
+  if (!id) return false;
+  return Boolean(db.prepare("SELECT 1 FROM categories WHERE id = ?").get(id));
+}
+
+function paymentMethodExists(db, id) {
+  if (!id) return false;
+  return Boolean(
+    db.prepare("SELECT 1 FROM payment_methods WHERE id = ?").get(id)
+  );
+}
+
+function fallbackCategoryId(db) {
+  if (categoryExists(db, "cat-food")) return "cat-food";
+  const row = db
+    .prepare("SELECT id FROM categories ORDER BY name ASC LIMIT 1")
+    .get();
+  return row ? row.id : null;
+}
+
+function fallbackPmId(db) {
+  if (paymentMethodExists(db, "pm-upi")) return "pm-upi";
+  const row = db
+    .prepare("SELECT id FROM payment_methods ORDER BY name ASC LIMIT 1")
+    .get();
+  return row ? row.id : null;
+}
+
+export function processDueAutoSubscriptions(db) {
+  const today = formatLocalDate();
+  const dueSubs = db
+    .prepare(
+      `SELECT id, source_id, category_id, payment_method_id, amount, frequency, custom_interval_days, next_due_date, notes
+       FROM subscriptions
+       WHERE is_active = 1 AND mode = 'AutoLog' AND next_due_date <= ?`
+    )
+    .all(today);
+
+  if (dueSubs.length === 0) return 0;
+
+  const currency = getDefaultCurrency(db);
+  let logged = 0;
+
+  withTransaction(db, () => {
+    const insertTx = db.prepare(
+      `INSERT INTO transactions (
+        id, timestamp, amount, currency, tx_type, source_id, category_id,
+        payment_method_id, subscription_id, notes, created_by, pending_delete
+      ) VALUES (?, ?, ?, ?, 'Expense', ?, ?, ?, ?, ?, 'subscription', 0)`
+    );
+    const updateSub = db.prepare(
+      "UPDATE subscriptions SET next_due_date = ? WHERE id = ?"
+    );
+
+    for (const sub of dueSubs) {
+      let due = sub.next_due_date;
+      let cycles = 0;
+      while (due <= today && cycles < 60) {
+        const ts = `${due}T09:00`;
+        const notes =
+          sub.notes && String(sub.notes).trim()
+            ? sub.notes
+            : `Auto-logged recurring subscription (${sub.frequency})`;
+        insertTx.run(
+          `tx-${crypto.randomUUID()}`,
+          ts,
+          sub.amount,
+          currency,
+          sub.source_id,
+          sub.category_id,
+          sub.payment_method_id,
+          sub.id,
+          notes
+        );
+        due = advanceDueDate(due, sub.frequency, sub.custom_interval_days);
+        cycles++;
+        logged++;
+      }
+      if (cycles > 0) {
+        updateSub.run(due, sub.id);
+      }
+    }
+  });
+
+  return logged;
+}
+
 export function upsertTransaction(db, input) {
-  let categoryId = input.categoryId || null;
+  let categoryId =
+    input.categoryId && categoryExists(db, input.categoryId)
+      ? input.categoryId
+      : null;
   if (!categoryId && input.categoryName) {
     const found = db
       .prepare("SELECT id FROM categories WHERE name = ? COLLATE NOCASE")
@@ -321,7 +635,10 @@ export function upsertTransaction(db, input) {
     }
   }
 
-  let pmId = input.paymentMethodId || null;
+  let pmId =
+    input.paymentMethodId && paymentMethodExists(db, input.paymentMethodId)
+      ? input.paymentMethodId
+      : null;
   if (!pmId && input.paymentMethodName) {
     const found = db
       .prepare("SELECT id FROM payment_methods WHERE name = ? COLLATE NOCASE")
@@ -351,32 +668,61 @@ export function upsertTransaction(db, input) {
     )
     .get(sourceName);
 
+  const defaultCatFallback = fallbackCategoryId(db);
+  const defaultPmFallback = fallbackPmId(db);
+
   if (!sourceRow) {
     const newSrcId = `src-${crypto.randomUUID()}`;
+    const initCat = categoryId || defaultCatFallback;
+    const initPm = pmId || defaultPmFallback;
     db.prepare(
       "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived) VALUES (?, ?, ?, ?, 0)"
-    ).run(newSrcId, sourceName, categoryId || "cat-food", pmId || "pm-upi");
+    ).run(newSrcId, sourceName, initCat, initPm);
     sourceRow = {
       id: newSrcId,
-      default_category_id: categoryId || "cat-food",
-      last_payment_method_id: pmId || "pm-upi",
+      default_category_id: initCat,
+      last_payment_method_id: initPm,
     };
   }
 
-  const finalCatId = categoryId || sourceRow.default_category_id || "cat-food";
-  const finalPmId = pmId || sourceRow.last_payment_method_id || "pm-upi";
+  const finalCatId =
+    categoryId ||
+    (categoryExists(db, sourceRow.default_category_id)
+      ? sourceRow.default_category_id
+      : null) ||
+    defaultCatFallback;
+  const finalPmId =
+    pmId ||
+    (paymentMethodExists(db, sourceRow.last_payment_method_id)
+      ? sourceRow.last_payment_method_id
+      : null) ||
+    defaultPmFallback;
 
-  db.prepare(
-    "UPDATE sources SET default_category_id = ?, last_payment_method_id = ?, is_archived = 0 WHERE id = ?"
-  ).run(finalCatId, finalPmId, sourceRow.id);
+  const isUpdate = Boolean(
+    input.id &&
+      db.prepare("SELECT 1 FROM transactions WHERE id = ?").get(input.id)
+  );
+  if (!isUpdate) {
+    db.prepare(
+      "UPDATE sources SET default_category_id = ?, last_payment_method_id = ?, is_archived = 0 WHERE id = ?"
+    ).run(finalCatId, finalPmId, sourceRow.id);
+  }
 
-  let settlesId = input.settlesMethodId || null;
+  let settlesId =
+    input.settlesMethodId && paymentMethodExists(db, input.settlesMethodId)
+      ? input.settlesMethodId
+      : null;
   if (!settlesId && input.settlesMethodName) {
     const found = db
       .prepare("SELECT id FROM payment_methods WHERE name = ? COLLATE NOCASE")
       .get(input.settlesMethodName.trim());
     if (found) settlesId = found.id;
   }
+
+  const numericAmount =
+    typeof input.amount === "number"
+      ? input.amount
+      : evalMathExpression(input.rawExpression || input.amount);
 
   let subId = input.subscriptionId || null;
   if (input.createSubscription) {
@@ -389,11 +735,10 @@ export function upsertTransaction(db, input) {
       sourceRow.id,
       finalCatId,
       finalPmId,
-      Number(input.amount),
+      Number(numericAmount),
       input.createSubscription.frequency || "Monthly",
       input.createSubscription.customIntervalDays || null,
-      input.createSubscription.nextDueDate ||
-        formatLocalDate(),
+      input.createSubscription.nextDueDate || formatLocalDate(),
       input.createSubscription.mode || "RemindConfirm",
       input.notes || ""
     );
@@ -401,17 +746,13 @@ export function upsertTransaction(db, input) {
 
   const txId = input.id || `tx-${crypto.randomUUID()}`;
   const ts = input.timestamp || getLocalIsoNow();
-  const numericAmount =
-    typeof input.amount === "number"
-      ? input.amount
-      : evalMathExpression(input.rawExpression || input.amount);
 
   db.prepare(
     `INSERT INTO transactions (
       id, timestamp, amount, raw_expression, currency, tx_type,
       source_id, category_id, payment_method_id, settles_method_id,
-      subscription_id, notes, created_by, pending_delete
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      subscription_id, notes, created_by, pending_delete, source_fallback, pm_fallback
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL)
     ON CONFLICT(id) DO UPDATE SET
       timestamp = excluded.timestamp,
       amount = excluded.amount,
@@ -423,13 +764,15 @@ export function upsertTransaction(db, input) {
       payment_method_id = excluded.payment_method_id,
       settles_method_id = excluded.settles_method_id,
       subscription_id = excluded.subscription_id,
-      notes = excluded.notes`
+      notes = excluded.notes,
+      source_fallback = NULL,
+      pm_fallback = NULL`
   ).run(
     txId,
     ts,
     numericAmount,
     input.rawExpression || null,
-    input.currency || "INR",
+    input.currency || getDefaultCurrency(db),
     input.txType || "Expense",
     sourceRow.id,
     finalCatId,
@@ -452,7 +795,7 @@ export function seedSampleData(db, enable = true) {
     db.prepare("DELETE FROM agent_audit_log WHERE id = 'audit-sample-1'").run();
     db.prepare(
       `DELETE FROM sources WHERE id NOT IN (
-         SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL AND pending_delete = 0
+         SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL
        ) AND id NOT IN (
          SELECT DISTINCT source_id FROM subscriptions WHERE source_id IS NOT NULL
        )`
@@ -647,9 +990,9 @@ export function loadSnapshot(db, storageFolder = getStorageFolder()) {
   const transactions = db
     .prepare(
       `SELECT t.id, t.timestamp, t.amount, t.raw_expression as rawExpression, t.currency, t.tx_type as txType,
-              t.source_id as sourceId, COALESCE(s.name, 'General') as sourceName,
+              t.source_id as sourceId, COALESCE(s.name, t.source_fallback, 'General') as sourceName,
               t.category_id as categoryId, COALESCE(c.name, 'Uncategorized') as categoryName, COALESCE(c.color, '#64748b') as categoryColor,
-              t.payment_method_id as paymentMethodId, COALESCE(pm.name, 'UPI') as paymentMethodName, COALESCE(pm.method_group, 'Standard') as paymentMethodGroup,
+              t.payment_method_id as paymentMethodId, COALESCE(pm.name, t.pm_fallback, 'Removed Instrument') as paymentMethodName, COALESCE(pm.method_group, 'Standard') as paymentMethodGroup,
               t.settles_method_id as settlesMethodId, spm.name as settlesMethodName,
               t.subscription_id as subscriptionId, t.notes, t.created_by as createdBy, t.pending_delete
        FROM transactions t
@@ -695,9 +1038,9 @@ export function loadSnapshot(db, storageFolder = getStorageFolder()) {
         paymentMethodId: pm.id,
         paymentMethodName: pm.name,
         methodGroup: pm.methodGroup,
-        totalSpent,
-        totalSettled,
-        totalRefunded,
+        totalSpent: Math.round(totalSpent * 100) / 100,
+        totalSettled: Math.round(totalSettled * 100) / 100,
+        totalRefunded: Math.round(totalRefunded * 100) / 100,
         outstandingDue: Math.round(outstandingDue * 100) / 100,
       });
     }
@@ -739,7 +1082,7 @@ export function loadSnapshot(db, storageFolder = getStorageFolder()) {
     overallMonthlyBudget:
       sMap.overall_monthly_budget !== undefined
         ? Number(sMap.overall_monthly_budget)
-        : 50000,
+        : null,
     globalHotkey: sMap.global_hotkey || "CommandOrControl+Alt+E",
     agentApiEnabled: sMap.agent_api_enabled !== "false",
     agentApiPort: sMap.agent_api_port ? Number(sMap.agent_api_port) : 7420,
@@ -764,10 +1107,47 @@ let mirrorTimeout = null;
 export function scheduleMirrorWrite(storageFolder = getStorageFolder()) {
   if (mirrorTimeout) clearTimeout(mirrorTimeout);
   mirrorTimeout = setTimeout(() => {
+    mirrorTimeout = null;
     try {
       writeMirrorsNow(storageFolder);
     } catch {}
   }, 1500);
+  if (typeof mirrorTimeout.unref === "function") {
+    mirrorTimeout.unref();
+  }
+}
+
+function atomicWriteFile(tmpPath, finalPath, content) {
+  fs.writeFileSync(tmpPath, content, "utf8");
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      fs.renameSync(tmpPath, finalPath);
+      return;
+    } catch {
+      // Cloud sync (OneDrive/Dropbox) or antivirus may momentarily hold a handle on Windows
+    }
+  }
+  fs.writeFileSync(finalPath, content, "utf8");
+  try {
+    fs.unlinkSync(tmpPath);
+  } catch {}
+}
+
+export function sanitizeCsvCell(value) {
+  let s = String(value ?? "");
+  // Prevent CSV / Excel formula injection (DDE / spreadsheet macro formulas)
+  const trimmedStart = s.trimStart();
+  if (
+    trimmedStart.startsWith("=") ||
+    trimmedStart.startsWith("+") ||
+    trimmedStart.startsWith("-") ||
+    trimmedStart.startsWith("@") ||
+    s.startsWith("\t") ||
+    s.startsWith("\r")
+  ) {
+    s = `'${s}`;
+  }
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function writeMirrorsNow(storageFolder = getStorageFolder()) {
@@ -775,25 +1155,22 @@ export function writeMirrorsNow(storageFolder = getStorageFolder()) {
   const db = openDb(storageFolder);
   try {
     const snap = loadSnapshot(db, storageFolder);
+    // Never write the live API bearer token into plaintext mirror files
+    const sanitizedSnap = {
+      ...snap,
+      settings: {
+        ...snap.settings,
+        agentApiToken: "",
+      },
+    };
     const jsonTmp = path.join(storageFolder, "expenses_mirror.json.tmp");
     const jsonFinal = path.join(storageFolder, "expenses_mirror.json");
-    const jsonContent = JSON.stringify(snap, null, 2);
-    fs.writeFileSync(jsonTmp, jsonContent, "utf8");
-    try {
-      fs.renameSync(jsonTmp, jsonFinal);
-    } catch {
-      fs.writeFileSync(jsonFinal, jsonContent, "utf8");
-      try {
-        fs.unlinkSync(jsonTmp);
-      } catch {}
-    }
+    const jsonContent = JSON.stringify(sanitizedSnap, null, 2);
+    atomicWriteFile(jsonTmp, jsonFinal, jsonContent);
 
     const csvTmp = path.join(storageFolder, "expenses_mirror.csv.tmp");
     const csvFinal = path.join(storageFolder, "expenses_mirror.csv");
-    const esc = (v) => {
-      const s = String(v ?? "");
-      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const esc = sanitizeCsvCell;
     const header =
       "ID,Date & Time,Type,Source,Category,Amount,Currency,Expression,Payment Method,Settles Account,Notes,Created By\n";
     const rows = snap.transactions
@@ -816,15 +1193,7 @@ export function writeMirrorsNow(storageFolder = getStorageFolder()) {
       )
       .join("\n");
     const csvContent = "\uFEFF" + header + rows + "\n";
-    fs.writeFileSync(csvTmp, csvContent, "utf8");
-    try {
-      fs.renameSync(csvTmp, csvFinal);
-    } catch {
-      fs.writeFileSync(csvFinal, csvContent, "utf8");
-      try {
-        fs.unlinkSync(csvTmp);
-      } catch {}
-    }
+    atomicWriteFile(csvTmp, csvFinal, csvContent);
   } finally {
     db.close();
   }
@@ -839,38 +1208,52 @@ export function executeSqliteCommand(action, payload = {}) {
   try {
     switch (action) {
       case "get_app_snapshot": {
+        if (processDueAutoSubscriptions(db) > 0) {
+          scheduleMirrorWrite(storageFolder);
+        }
         return loadSnapshot(db, storageFolder);
       }
       case "save_transaction": {
         const input = payload.input || payload;
-        upsertTransaction(db, input);
+        withTransaction(db, () => {
+          upsertTransaction(db, input);
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "batch_save_transactions": {
         const items = payload.items || [];
         const agentName = payload.agentName || null;
-        const createdIds = [];
-        const descs = [];
-        for (const item of items) {
-          if (agentName) item.createdBy = `agent:${agentName}`;
-          const id = upsertTransaction(db, item);
-          createdIds.push(id);
-          descs.push(`₹${Number(item.amount).toFixed(2)} (${item.sourceName})`);
-        }
-        if (agentName) {
-          const summary = `[${agentName}] Logged ${createdIds.length} item(s): ${descs.join(", ")}`;
-          db.prepare(
-            `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-             VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
-          ).run(
-            `audit-${crypto.randomUUID()}`,
-            getLocalIsoNow(true),
-            agentName,
-            summary,
-            JSON.stringify({ createdIds })
-          );
-        }
+        const defaultCur = getDefaultCurrency(db);
+        withTransaction(db, () => {
+          const createdIds = [];
+          const descs = [];
+          for (const rawItem of items) {
+            const item = { ...rawItem };
+            if (agentName) item.createdBy = `agent:${agentName}`;
+            const id = upsertTransaction(db, item);
+            createdIds.push(id);
+            const sym = currencySymbol(item.currency || defaultCur);
+            const amt =
+              typeof item.amount === "number"
+                ? item.amount
+                : evalMathExpression(item.rawExpression || item.amount);
+            descs.push(`${sym}${Number(amt).toFixed(2)} (${item.sourceName || "General"})`);
+          }
+          if (agentName) {
+            const summary = `[${agentName}] Logged ${createdIds.length} item(s): ${descs.join(", ")}`;
+            db.prepare(
+              `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+               VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
+            ).run(
+              `audit-${crypto.randomUUID()}`,
+              getLocalIsoNow(true),
+              agentName,
+              summary,
+              JSON.stringify({ createdIds })
+            );
+          }
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
@@ -882,25 +1265,29 @@ export function executeSqliteCommand(action, payload = {}) {
       }
       case "batch_delete_transactions": {
         const ids = Array.isArray(payload.ids) ? payload.ids : [];
-        const stmt = db.prepare("DELETE FROM transactions WHERE id = ?");
-        for (const id of ids) stmt.run(id);
+        withTransaction(db, () => {
+          const stmt = db.prepare("DELETE FROM transactions WHERE id = ?");
+          for (const id of ids) stmt.run(id);
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "batch_update_transactions": {
         const ids = Array.isArray(payload.ids) ? payload.ids : [];
-        if (payload.categoryId) {
-          const stmt = db.prepare(
-            "UPDATE transactions SET category_id = ? WHERE id = ?"
-          );
-          for (const id of ids) stmt.run(payload.categoryId, id);
-        }
-        if (payload.paymentMethodId) {
-          const stmt = db.prepare(
-            "UPDATE transactions SET payment_method_id = ? WHERE id = ?"
-          );
-          for (const id of ids) stmt.run(payload.paymentMethodId, id);
-        }
+        withTransaction(db, () => {
+          if (payload.categoryId) {
+            const stmt = db.prepare(
+              "UPDATE transactions SET category_id = ? WHERE id = ?"
+            );
+            for (const id of ids) stmt.run(payload.categoryId, id);
+          }
+          if (payload.paymentMethodId) {
+            const stmt = db.prepare(
+              "UPDATE transactions SET payment_method_id = ?, pm_fallback = NULL WHERE id = ?"
+            );
+            for (const id of ids) stmt.run(payload.paymentMethodId, id);
+          }
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
@@ -925,13 +1312,15 @@ export function executeSqliteCommand(action, payload = {}) {
       }
       case "merge_sources": {
         if (payload.fromId !== payload.intoId) {
-          db.prepare(
-            "UPDATE transactions SET source_id = ? WHERE source_id = ?"
-          ).run(payload.intoId, payload.fromId);
-          db.prepare(
-            "UPDATE subscriptions SET source_id = ? WHERE source_id = ?"
-          ).run(payload.intoId, payload.fromId);
-          db.prepare("DELETE FROM sources WHERE id = ?").run(payload.fromId);
+          withTransaction(db, () => {
+            db.prepare(
+              "UPDATE transactions SET source_id = ?, source_fallback = NULL WHERE source_id = ?"
+            ).run(payload.intoId, payload.fromId);
+            db.prepare(
+              "UPDATE subscriptions SET source_id = ? WHERE source_id = ?"
+            ).run(payload.intoId, payload.fromId);
+            db.prepare("DELETE FROM sources WHERE id = ?").run(payload.fromId);
+          });
         }
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
@@ -945,14 +1334,24 @@ export function executeSqliteCommand(action, payload = {}) {
         return loadSnapshot(db, storageFolder);
       }
       case "delete_source": {
-        db.prepare("DELETE FROM sources WHERE id = ?").run(payload.id);
+        withTransaction(db, () => {
+          const src = db
+            .prepare("SELECT name FROM sources WHERE id = ?")
+            .get(payload.id);
+          if (src && src.name) {
+            db.prepare(
+              "UPDATE transactions SET source_fallback = ? WHERE source_id = ?"
+            ).run(src.name, payload.id);
+          }
+          db.prepare("DELETE FROM sources WHERE id = ?").run(payload.id);
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "delete_unused_sources": {
         db.prepare(
           `DELETE FROM sources WHERE id NOT IN (
-             SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL AND pending_delete = 0
+             SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL
            ) AND id NOT IN (
              SELECT DISTINCT source_id FROM subscriptions WHERE source_id IS NOT NULL
            )`
@@ -988,7 +1387,17 @@ export function executeSqliteCommand(action, payload = {}) {
         return loadSnapshot(db, storageFolder);
       }
       case "delete_payment_method": {
-        db.prepare("DELETE FROM payment_methods WHERE id = ?").run(payload.id);
+        withTransaction(db, () => {
+          const pm = db
+            .prepare("SELECT name FROM payment_methods WHERE id = ?")
+            .get(payload.id);
+          if (pm && pm.name) {
+            db.prepare(
+              "UPDATE transactions SET pm_fallback = ? WHERE payment_method_id = ?"
+            ).run(pm.name, payload.id);
+          }
+          db.prepare("DELETE FROM payment_methods WHERE id = ?").run(payload.id);
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
@@ -1074,79 +1483,80 @@ export function executeSqliteCommand(action, payload = {}) {
           .prepare("SELECT * FROM subscriptions WHERE id = ?")
           .get(payload.id);
         if (sub) {
-          db.prepare(
-            `INSERT INTO transactions (
-              id, timestamp, amount, currency, tx_type, source_id, category_id,
-              payment_method_id, subscription_id, notes, created_by, pending_delete
-            ) VALUES (?, ?, ?, 'INR', 'Expense', ?, ?, ?, ?, ?, 'subscription', 0)`
-          ).run(
-            `tx-${crypto.randomUUID()}`,
-            getLocalIsoNow(),
-            sub.amount,
-            sub.source_id,
-            sub.category_id,
-            sub.payment_method_id,
-            sub.id,
-            sub.notes || `Recurring subscription (${sub.frequency})`
-          );
-          const next = new Date(sub.next_due_date);
-          const days =
-            sub.frequency === "Weekly"
-              ? 7
-              : sub.frequency === "Quarterly"
-              ? 90
-              : sub.frequency === "Yearly"
-              ? 365
-              : sub.frequency === "CustomDays"
-              ? Math.max(1, sub.custom_interval_days || 30)
-              : 30;
-          next.setDate(next.getDate() + days);
-          db.prepare(
-            "UPDATE subscriptions SET next_due_date = ? WHERE id = ?"
-          ).run(formatLocalDate(next), sub.id);
+          const currency = getDefaultCurrency(db);
+          withTransaction(db, () => {
+            db.prepare(
+              `INSERT INTO transactions (
+                id, timestamp, amount, currency, tx_type, source_id, category_id,
+                payment_method_id, subscription_id, notes, created_by, pending_delete
+              ) VALUES (?, ?, ?, ?, 'Expense', ?, ?, ?, ?, ?, 'subscription', 0)`
+            ).run(
+              `tx-${crypto.randomUUID()}`,
+              getLocalIsoNow(),
+              sub.amount,
+              currency,
+              sub.source_id,
+              sub.category_id,
+              sub.payment_method_id,
+              sub.id,
+              sub.notes || `Recurring subscription (${sub.frequency})`
+            );
+            const nextDue = advanceDueDate(
+              sub.next_due_date,
+              sub.frequency,
+              sub.custom_interval_days
+            );
+            db.prepare(
+              "UPDATE subscriptions SET next_due_date = ? WHERE id = ?"
+            ).run(nextDue, sub.id);
+          });
         }
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "update_settings": {
         const s = payload.settings;
-        const upsertSetting = db.prepare(
-          "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-        );
-        upsertSetting.run("default_currency", s.defaultCurrency || "INR");
-        upsertSetting.run("theme", s.theme || "dark");
-        upsertSetting.run("density", s.density || "comfortable");
-        if (
-          s.overallMonthlyBudget !== null &&
-          s.overallMonthlyBudget !== undefined
-        ) {
-          upsertSetting.run(
-            "overall_monthly_budget",
-            String(s.overallMonthlyBudget)
+        withTransaction(db, () => {
+          const upsertSetting = db.prepare(
+            "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
           );
-        } else {
-          db.prepare(
-            "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'"
-          ).run();
-        }
-        upsertSetting.run(
-          "global_hotkey",
-          s.globalHotkey || "CommandOrControl+Alt+E"
-        );
-        upsertSetting.run(
-          "agent_api_enabled",
-          s.agentApiEnabled ? "true" : "false"
-        );
-        upsertSetting.run("agent_api_port", String(s.agentApiPort || 7420));
-        upsertSetting.run(
-          "require_delete_confirmation",
-          s.requireDeleteConfirmation ? "true" : "false"
-        );
+          upsertSetting.run("default_currency", s.defaultCurrency || "INR");
+          upsertSetting.run("theme", s.theme || "dark");
+          upsertSetting.run("density", s.density || "comfortable");
+          if (
+            s.overallMonthlyBudget !== null &&
+            s.overallMonthlyBudget !== undefined
+          ) {
+            upsertSetting.run(
+              "overall_monthly_budget",
+              String(s.overallMonthlyBudget)
+            );
+          } else {
+            db.prepare(
+              "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'"
+            ).run();
+          }
+          upsertSetting.run(
+            "global_hotkey",
+            s.globalHotkey || "CommandOrControl+Alt+E"
+          );
+          upsertSetting.run(
+            "agent_api_enabled",
+            s.agentApiEnabled ? "true" : "false"
+          );
+          upsertSetting.run("agent_api_port", String(s.agentApiPort || 7420));
+          upsertSetting.run(
+            "require_delete_confirmation",
+            s.requireDeleteConfirmation ? "true" : "false"
+          );
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "toggle_sample_data": {
-        seedSampleData(db, Boolean(payload.enable));
+        withTransaction(db, () => {
+          seedSampleData(db, Boolean(payload.enable));
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
@@ -1157,20 +1567,22 @@ export function executeSqliteCommand(action, payload = {}) {
           )
           .get(payload.auditId);
         if (row && !row.is_reverted) {
-          const undo = JSON.parse(row.undo_payload_json || "{}");
-          if (Array.isArray(undo.createdIds)) {
-            const del = db.prepare("DELETE FROM transactions WHERE id = ?");
-            for (const id of undo.createdIds) del.run(id);
-          }
-          if (Array.isArray(undo.flaggedDeleteIds)) {
-            const unflag = db.prepare(
-              "UPDATE transactions SET pending_delete = 0 WHERE id = ?"
-            );
-            for (const id of undo.flaggedDeleteIds) unflag.run(id);
-          }
-          db.prepare(
-            "UPDATE agent_audit_log SET is_reverted = 1 WHERE id = ?"
-          ).run(payload.auditId);
+          withTransaction(db, () => {
+            const undo = JSON.parse(row.undo_payload_json || "{}");
+            if (Array.isArray(undo.createdIds)) {
+              const del = db.prepare("DELETE FROM transactions WHERE id = ?");
+              for (const id of undo.createdIds) del.run(id);
+            }
+            if (Array.isArray(undo.flaggedDeleteIds)) {
+              const unflag = db.prepare(
+                "UPDATE transactions SET pending_delete = 0 WHERE id = ?"
+              );
+              for (const id of undo.flaggedDeleteIds) unflag.run(id);
+            }
+            db.prepare(
+              "UPDATE agent_audit_log SET is_reverted = 1 WHERE id = ?"
+            ).run(payload.auditId);
+          });
         }
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
@@ -1193,6 +1605,21 @@ export function executeSqliteCommand(action, payload = {}) {
           path.resolve(oldDbFile).toLowerCase() !==
             path.resolve(newDbFile).toLowerCase()
         ) {
+          // Back up any existing target vault before overwriting, and clear stale WAL/SHM sidecars
+          if (fs.existsSync(newDbFile)) {
+            fs.copyFileSync(
+              newDbFile,
+              path.join(newFolder, `pre_migrate_backup_${Date.now()}.db`)
+            );
+          }
+          for (const sidecar of ["expenses.db-wal", "expenses.db-shm"]) {
+            const p = path.join(newFolder, sidecar);
+            if (fs.existsSync(p)) {
+              try {
+                fs.unlinkSync(p);
+              } catch {}
+            }
+          }
           fs.copyFileSync(oldDbFile, newDbFile);
         }
         setStorageFolder(newFolder);
@@ -1216,24 +1643,186 @@ export function executeSqliteCommand(action, payload = {}) {
       }
       case "restore_json_backup": {
         const parsed = JSON.parse(payload.backupJson);
+        if (!parsed || typeof parsed !== "object") {
+          throw new Error("Invalid backup JSON structure");
+        }
+        // Flush WAL before taking safety backup so the backup is complete
+        try {
+          db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+        } catch {}
         const dbFile = path.join(storageFolder, "expenses.db");
         if (fs.existsSync(dbFile)) {
           fs.copyFileSync(
             dbFile,
-            path.join(
-              storageFolder,
-              `pre_restore_backup_${Date.now()}.db`
-            )
+            path.join(storageFolder, `pre_restore_backup_${Date.now()}.db`)
           );
         }
-        if (payload.mode === "replace") {
-          db.exec(
-            "DELETE FROM transactions; DELETE FROM subscriptions; DELETE FROM sources;"
-          );
-        }
-        for (const tx of parsed.transactions || []) {
-          upsertTransaction(db, tx);
-        }
+        withTransaction(db, () => {
+          const isReplace = payload.mode === "replace";
+          if (isReplace) {
+            db.exec(
+              "DELETE FROM transactions; DELETE FROM subscriptions; DELETE FROM sources; DELETE FROM agent_audit_log;"
+            );
+            if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+              db.exec("DELETE FROM categories;");
+            }
+            if (
+              Array.isArray(parsed.paymentMethods) &&
+              parsed.paymentMethods.length > 0
+            ) {
+              db.exec("DELETE FROM payment_methods;");
+            }
+          }
+
+          if (Array.isArray(parsed.categories)) {
+            const insCat = db.prepare(
+              `INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name, kind = excluded.kind, color = excluded.color,
+                 icon = excluded.icon, monthly_budget = excluded.monthly_budget`
+            );
+            for (const c of parsed.categories) {
+              if (!c?.id || !c?.name) continue;
+              try {
+                insCat.run(
+                  c.id,
+                  c.name,
+                  c.kind || "Expense",
+                  c.color || "#3b82f6",
+                  c.icon || "Tag",
+                  c.monthlyBudget ?? null
+                );
+              } catch {}
+            }
+          }
+
+          if (Array.isArray(parsed.paymentMethods)) {
+            const insPm = db.prepare(
+              `INSERT INTO payment_methods (id, name, method_group, is_active)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name, method_group = excluded.method_group, is_active = excluded.is_active`
+            );
+            for (const pm of parsed.paymentMethods) {
+              if (!pm?.id || !pm?.name) continue;
+              try {
+                insPm.run(
+                  pm.id,
+                  pm.name,
+                  pm.methodGroup || "Standard",
+                  pm.isActive === false ? 0 : 1
+                );
+              } catch {}
+            }
+          }
+
+          if (Array.isArray(parsed.sources)) {
+            const insSrc = db.prepare(
+              `INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 name = excluded.name, default_category_id = excluded.default_category_id,
+                 last_payment_method_id = excluded.last_payment_method_id, is_archived = excluded.is_archived`
+            );
+            for (const s of parsed.sources) {
+              if (!s?.id || !s?.name) continue;
+              try {
+                insSrc.run(
+                  s.id,
+                  s.name,
+                  categoryExists(db, s.defaultCategoryId) ? s.defaultCategoryId : null,
+                  paymentMethodExists(db, s.lastPaymentMethodId)
+                    ? s.lastPaymentMethodId
+                    : null,
+                  s.isArchived ? 1 : 0
+                );
+              } catch {}
+            }
+          }
+
+          if (Array.isArray(parsed.subscriptions)) {
+            const insSub = db.prepare(
+              `INSERT INTO subscriptions (
+                id, source_id, category_id, payment_method_id, amount,
+                frequency, custom_interval_days, next_due_date, mode, is_active, notes
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                source_id = excluded.source_id, category_id = excluded.category_id,
+                payment_method_id = excluded.payment_method_id, amount = excluded.amount,
+                frequency = excluded.frequency, custom_interval_days = excluded.custom_interval_days,
+                next_due_date = excluded.next_due_date, mode = excluded.mode,
+                is_active = excluded.is_active, notes = excluded.notes`
+            );
+            for (const sub of parsed.subscriptions) {
+              if (!sub?.id) continue;
+              const srcId =
+                sub.sourceId &&
+                db.prepare("SELECT 1 FROM sources WHERE id = ?").get(sub.sourceId)
+                  ? sub.sourceId
+                  : null;
+              insSub.run(
+                sub.id,
+                srcId,
+                categoryExists(db, sub.categoryId) ? sub.categoryId : null,
+                paymentMethodExists(db, sub.paymentMethodId)
+                  ? sub.paymentMethodId
+                  : null,
+                Number(sub.amount) || 0,
+                sub.frequency || "Monthly",
+                sub.customIntervalDays ?? null,
+                sub.nextDueDate || formatLocalDate(),
+                sub.mode || "RemindConfirm",
+                sub.isActive === false ? 0 : 1,
+                sub.notes || ""
+              );
+            }
+          }
+
+          for (const tx of parsed.transactions || []) {
+            upsertTransaction(db, tx);
+          }
+
+          if (Array.isArray(parsed.auditLog)) {
+            const insAudit = db.prepare(
+              `INSERT OR IGNORE INTO agent_audit_log (
+                id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
+              ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+            );
+            for (const entry of parsed.auditLog) {
+              if (!entry?.id) continue;
+              insAudit.run(
+                entry.id,
+                entry.timestamp || getLocalIsoNow(true),
+                entry.agentName || "agent",
+                entry.actionType || "create",
+                entry.summary || "",
+                entry.undoPayloadJson || "{}",
+                entry.isReverted ? 1 : 0
+              );
+            }
+          }
+
+          if (isReplace && parsed.settings && typeof parsed.settings === "object") {
+            const s = parsed.settings;
+            const upsertSetting = db.prepare(
+              "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+            );
+            if (s.defaultCurrency) upsertSetting.run("default_currency", String(s.defaultCurrency));
+            if (s.theme) upsertSetting.run("theme", String(s.theme));
+            if (s.density) upsertSetting.run("density", String(s.density));
+            if (s.overallMonthlyBudget !== null && s.overallMonthlyBudget !== undefined) {
+              upsertSetting.run("overall_monthly_budget", String(s.overallMonthlyBudget));
+            }
+            if (s.globalHotkey) upsertSetting.run("global_hotkey", String(s.globalHotkey));
+            if (typeof s.requireDeleteConfirmation === "boolean") {
+              upsertSetting.run(
+                "require_delete_confirmation",
+                s.requireDeleteConfirmation ? "true" : "false"
+              );
+            }
+          }
+        });
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
@@ -1406,6 +1995,49 @@ const bridgeGlobal =
     startedAt: null,
   });
 
+const ALLOWED_CORS_ORIGINS = new Set([
+  "http://localhost:1420",
+  "http://127.0.0.1:1420",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+  "tauri://localhost",
+]);
+
+const ALLOWED_EXTERNAL_RPC_COMMANDS = new Set([
+  "get_app_snapshot",
+  "save_transaction",
+  "batch_save_transactions",
+  "delete_transaction",
+  "batch_delete_transactions",
+  "batch_update_transactions",
+  "approve_agent_delete",
+  "reject_agent_delete",
+  "rename_source",
+  "merge_sources",
+  "toggle_archive_source",
+  "delete_source",
+  "delete_unused_sources",
+  "save_category",
+  "delete_category",
+  "save_payment_method",
+  "delete_payment_method",
+  "save_subscription",
+  "delete_subscription",
+  "trigger_subscription_now",
+  "update_settings",
+  "toggle_sample_data",
+  "revert_agent_audit",
+]);
+
+const MAX_HTTP_BODY_BYTES = 5 * 1024 * 1024; // 5 MiB
+
+function getMcpServerScriptPath() {
+  return path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "mcp-server.mjs"
+  );
+}
+
 export function getAgentBridgeStatus() {
   const storageFolder = getStorageFolder();
   let token = "";
@@ -1419,30 +2051,47 @@ export function getAgentBridgeStatus() {
     startedAt: bridgeGlobal.startedAt,
     storageFolder,
     token,
+    mcpServerPath: getMcpServerScriptPath(),
   };
 }
 
-function verifyBearerToken(req, expectedToken) {
-  if (!expectedToken) return true;
+function constantTimeEqual(a, b) {
+  const bufA = Buffer.from(String(a), "utf8");
+  const bufB = Buffer.from(String(b), "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function verifyBearerToken(req, expectedToken) {
+  // Fail closed if expectedToken is missing or empty
+  if (!expectedToken || !String(expectedToken).trim()) return false;
   const authHeader = String(req.headers["authorization"] || "").trim();
   if (authHeader.toLowerCase().startsWith("bearer ")) {
     const provided = authHeader.slice(7).trim();
-    if (provided === expectedToken) return true;
+    if (provided && constantTimeEqual(provided, expectedToken)) return true;
   }
   const customHeader = String(req.headers["x-agent-token"] || "").trim();
-  if (customHeader && customHeader === expectedToken) return true;
+  if (customHeader && constantTimeEqual(customHeader, expectedToken)) return true;
   return false;
 }
 
-export function startAgentBridgeServer(port = 7420) {
-  if (bridgeGlobal.server) {
-    return Promise.resolve(getAgentBridgeStatus());
-  }
-  bridgeGlobal.port = Number(port) || 7420;
+function sanitizeSnapshotForHttp(snap) {
+  return {
+    ...snap,
+    settings: {
+      ...snap.settings,
+      agentApiToken: "",
+    },
+  };
+}
 
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      res.setHeader("Access-Control-Allow-Origin", "*");
+export function createBridgeRequestHandler() {
+  return (req, res) => {
+      const origin = String(req.headers["origin"] || "").trim();
+      res.setHeader("Vary", "Origin");
+      if (origin && ALLOWED_CORS_ORIGINS.has(origin)) {
+        res.setHeader("Access-Control-Allow-Origin", origin);
+      }
       res.setHeader(
         "Access-Control-Allow-Methods",
         "GET, POST, PUT, DELETE, OPTIONS"
@@ -1454,39 +2103,100 @@ export function startAgentBridgeServer(port = 7420) {
       res.setHeader("Content-Type", "application/json");
 
       if (req.method === "OPTIONS") {
-        res.writeHead(200);
-        res.end("{}");
+        if (origin && !ALLOWED_CORS_ORIGINS.has(origin)) {
+          res.writeHead(403);
+          res.end(JSON.stringify({ ok: false, message: "Origin not allowed" }));
+          return;
+        }
+        res.writeHead(204);
+        res.end();
         return;
       }
 
-      let body = "";
-      req.on("data", (chunk) => (body += chunk));
+      const chunks = [];
+      let totalBytes = 0;
+      let aborted = false;
+      req.on("data", (chunk) => {
+        if (aborted) return;
+        totalBytes += chunk.length;
+        if (totalBytes > MAX_HTTP_BODY_BYTES) {
+          aborted = true;
+          res.writeHead(413);
+          res.end(
+            JSON.stringify({
+              ok: false,
+              message: "Payload too large (maximum 5 MB).",
+            })
+          );
+          req.destroy?.();
+          return;
+        }
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
       req.on("end", () => {
+        if (aborted) return;
+        const body = Buffer.concat(chunks).toString("utf8");
         try {
           const storageFolder = getStorageFolder();
           const expectedToken = getOrGenerateAgentToken(storageFolder);
+          const isAuthed = verifyBearerToken(req, expectedToken);
 
-          // Enforce Bearer Token Auth on all mutation / POST endpoints
-          if (req.method !== "GET" && !verifyBearerToken(req, expectedToken)) {
-            res.writeHead(401);
+          // Minimal unauthenticated health probe (no token, no storage path, no financial data)
+          if (req.method === "GET" && req.url === "/api/health" && !isAuthed) {
+            res.writeHead(200);
             res.end(
               JSON.stringify({
-                ok: false,
+                ok: true,
+                status: {
+                  running: true,
+                  port: bridgeGlobal.port,
+                  url: `http://127.0.0.1:${bridgeGlobal.port}`,
+                },
                 message:
-                  "Unauthorized: Valid Authorization: Bearer <token> or X-Agent-Token header is required for local HTTP mutations.",
+                  "Bridge healthy (authenticate with Bearer token for data & mutations)",
               })
             );
             return;
           }
 
-          if (
-            req.method === "POST" &&
-            req.url === "/api/rpc"
-          ) {
-            const { cmd, args } = JSON.parse(body || "{}");
-            const result = executeSqliteCommand(cmd, args || {});
+          // Require Bearer Token Auth on ALL data reads and ALL mutations
+          if (!isAuthed) {
+            res.writeHead(401);
+            res.end(
+              JSON.stringify({
+                ok: false,
+                message:
+                  "Unauthorized: Valid Authorization: Bearer <token> or X-Agent-Token header is required.",
+              })
+            );
+            return;
+          }
+
+          if (req.method === "POST" && req.url === "/api/agent/notify") {
             res.writeHead(200);
-            res.end(JSON.stringify({ ok: true, data: result }));
+            res.end(JSON.stringify({ ok: true, message: "Notified" }));
+            return;
+          }
+
+          if (req.method === "POST" && req.url === "/api/rpc") {
+            const { cmd, args } = JSON.parse(body || "{}");
+            if (!ALLOWED_EXTERNAL_RPC_COMMANDS.has(cmd)) {
+              res.writeHead(403);
+              res.end(
+                JSON.stringify({
+                  ok: false,
+                  message: `RPC command '${String(cmd)}' is not permitted over the external HTTP bridge.`,
+                })
+              );
+              return;
+            }
+            const result = executeSqliteCommand(cmd, args || {});
+            const safeResult =
+              result && typeof result === "object" && result.settings
+                ? sanitizeSnapshotForHttp(result)
+                : result;
+            res.writeHead(200);
+            res.end(JSON.stringify({ ok: true, data: safeResult }));
             return;
           }
 
@@ -1498,29 +2208,23 @@ export function startAgentBridgeServer(port = 7420) {
                 req.url === "/api/context" ||
                 req.url === "/api/snapshot")
             ) {
-              const snap = loadSnapshot(db, storageFolder);
-              if (req.url === "/api/health" && !verifyBearerToken(req, expectedToken)) {
-                res.writeHead(200);
-                res.end(
-                  JSON.stringify({
-                    ok: true,
-                    status: {
-                      running: true,
-                      port: bridgeGlobal.port,
-                      url: `http://127.0.0.1:${bridgeGlobal.port}`,
-                      startedAt: bridgeGlobal.startedAt,
-                      storageFolder,
-                    },
-                    message: "Bridge healthy (authenticate with Bearer token for mutations)",
-                  })
-                );
-                return;
+              if (processDueAutoSubscriptions(db) > 0) {
+                scheduleMirrorWrite(storageFolder);
               }
+              const snap = sanitizeSnapshotForHttp(
+                loadSnapshot(db, storageFolder)
+              );
               res.writeHead(200);
               res.end(
                 JSON.stringify({
                   ok: true,
-                  status: getAgentBridgeStatus(),
+                  status: {
+                    running: true,
+                    port: bridgeGlobal.port,
+                    url: `http://127.0.0.1:${bridgeGlobal.port}`,
+                    startedAt: bridgeGlobal.startedAt,
+                    storageFolder,
+                  },
                   message: "Snapshot loaded",
                   data: snap,
                 })
@@ -1538,36 +2242,48 @@ export function startAgentBridgeServer(port = 7420) {
               const items = Array.isArray(payload.transactions)
                 ? payload.transactions
                 : [payload];
-              const createdIds = [];
-              const descs = [];
+              const defaultCur = getDefaultCurrency(db);
+              let summary = "";
 
-              for (const item of items) {
-                item.createdBy = `agent:${agentName}`;
-                const id = upsertTransaction(db, item);
-                createdIds.push(id);
-                descs.push(
-                  `₹${Number(
-                    item.amount || evalMathExpression(item.rawExpression)
-                  ).toFixed(2)} (${item.sourceName || "General"})`
+              withTransaction(db, () => {
+                const createdIds = [];
+                const descs = [];
+
+                for (const rawItem of items) {
+                  const item = { ...rawItem, createdBy: `agent:${agentName}` };
+                  const id = upsertTransaction(db, item);
+                  createdIds.push(id);
+                  const sym = currencySymbol(item.currency || defaultCur);
+                  const amt =
+                    typeof item.amount === "number"
+                      ? item.amount
+                      : evalMathExpression(item.rawExpression || item.amount);
+                  descs.push(
+                    `${sym}${Number(amt).toFixed(2)} (${
+                      item.sourceName || "General"
+                    })`
+                  );
+                }
+
+                summary = `[${agentName}] Logged ${
+                  createdIds.length
+                } item(s): ${descs.join(", ")}`;
+                db.prepare(
+                  `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+                   VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
+                ).run(
+                  `audit-${crypto.randomUUID()}`,
+                  getLocalIsoNow(true),
+                  agentName,
+                  summary,
+                  JSON.stringify({ createdIds })
                 );
-              }
-
-              const summary = `[${agentName}] Logged ${
-                createdIds.length
-              } item(s): ${descs.join(", ")}`;
-              db.prepare(
-                `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-                 VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
-              ).run(
-                `audit-${crypto.randomUUID()}`,
-                getLocalIsoNow(true),
-                agentName,
-                summary,
-                JSON.stringify({ createdIds })
-              );
+              });
 
               scheduleMirrorWrite(storageFolder);
-              const snap = loadSnapshot(db, storageFolder);
+              const snap = sanitizeSnapshotForHttp(
+                loadSnapshot(db, storageFolder)
+              );
               res.writeHead(200);
               res.end(JSON.stringify({ ok: true, message: summary, data: snap }));
               return;
@@ -1576,25 +2292,34 @@ export function startAgentBridgeServer(port = 7420) {
             if (req.method === "POST" && req.url === "/api/agent/delete-request") {
               const payload = JSON.parse(body || "{}");
               const agentName = payload.agentName || "antigravity";
-              const ids = payload.transactionIds || [];
-              const stmt = db.prepare(
-                "UPDATE transactions SET pending_delete = 1 WHERE id = ?"
-              );
-              for (const id of ids) stmt.run(id);
+              const ids = Array.isArray(payload.transactionIds)
+                ? payload.transactionIds
+                : [];
+              let summary = "";
 
-              const summary = `[${agentName}] Requested deletion of ${ids.length} transaction(s) — awaiting confirmation in desktop app`;
-              db.prepare(
-                `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-                 VALUES (?, ?, ?, 'request_delete', ?, ?, 0)`
-              ).run(
-                `audit-${crypto.randomUUID()}`,
-                getLocalIsoNow(true),
-                agentName,
-                summary,
-                JSON.stringify({ flaggedDeleteIds: ids })
-              );
+              withTransaction(db, () => {
+                const stmt = db.prepare(
+                  "UPDATE transactions SET pending_delete = 1 WHERE id = ?"
+                );
+                for (const id of ids) stmt.run(id);
 
-              const snap = loadSnapshot(db, storageFolder);
+                summary = `[${agentName}] Requested deletion of ${ids.length} transaction(s) — awaiting confirmation in desktop app`;
+                db.prepare(
+                  `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+                   VALUES (?, ?, ?, 'request_delete', ?, ?, 0)`
+                ).run(
+                  `audit-${crypto.randomUUID()}`,
+                  getLocalIsoNow(true),
+                  agentName,
+                  summary,
+                  JSON.stringify({ flaggedDeleteIds: ids })
+                );
+              });
+
+              scheduleMirrorWrite(storageFolder);
+              const snap = sanitizeSnapshotForHttp(
+                loadSnapshot(db, storageFolder)
+              );
               res.writeHead(200);
               res.end(JSON.stringify({ ok: true, message: summary, data: snap }));
               return;
@@ -1617,7 +2342,17 @@ export function startAgentBridgeServer(port = 7420) {
           );
         }
       });
-    });
+  };
+}
+
+export function startAgentBridgeServer(port = 7420) {
+  if (bridgeGlobal.server) {
+    return Promise.resolve(getAgentBridgeStatus());
+  }
+  bridgeGlobal.port = Number(port) || 7420;
+
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(createBridgeRequestHandler());
 
     server.on("error", (err) => {
       if (err.code === "EADDRINUSE") {
@@ -1634,6 +2369,7 @@ export function startAgentBridgeServer(port = 7420) {
           startedAt: bridgeGlobal.startedAt,
           storageFolder: getStorageFolder(),
           token,
+          mcpServerPath: getMcpServerScriptPath(),
           externalProcess: true,
         });
       } else {

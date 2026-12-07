@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   Bot,
@@ -145,6 +145,14 @@ export const AiAgentsView: React.FC<AiAgentsViewProps> = ({
   const [isTogglingBridge, setIsTogglingBridge] = useState(false);
   const [probeMessage, setProbeMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!bridgeStatus.running) {
+      const syncedPort =
+        bridgeStatus.port || snapshot.settings.agentApiPort || 7420;
+      setPortInput(syncedPort);
+    }
+  }, [bridgeStatus.running, bridgeStatus.port, snapshot.settings.agentApiPort]);
+
   const [chatInput, setChatInput] = useState("");
   const [chatFeedback, setChatFeedback] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -156,12 +164,16 @@ export const AiAgentsView: React.FC<AiAgentsViewProps> = ({
     snapshot.settings.agentApiToken ||
     "fl_local_token";
 
+  const mcpScriptPath =
+    bridgeStatus.mcpServerPath ||
+    "<path-to-FlowLedger>\\agent-bridge\\mcp-server.mjs";
+
   const mcpConfigJson = JSON.stringify(
     {
       mcpServers: {
         flowledger: {
           command: "node",
-          args: ["d:\\Expense Calculator Project\\agent-bridge\\mcp-server.mjs"],
+          args: [mcpScriptPath],
           env: {
             FLOWLEDGER_PORT: String(portInput),
             FLOWLEDGER_TOKEN: bridgeToken,
@@ -194,6 +206,12 @@ description: Log personal expenses, income, friend transfers/refunds, and credit
       .map((s) => s.name)
       .join(", ") || "None yet"
   }
+
+## Fetching Live Context (Authenticated)
+\`\`\`bash
+curl http://127.0.0.1:${portInput}/api/context \\
+  -H "Authorization: Bearer ${bridgeToken}"
+\`\`\`
 
 ## Logging Transactions via HTTP API
 \`\`\`bash

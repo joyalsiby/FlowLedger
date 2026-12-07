@@ -57,16 +57,15 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
 
 ### B. View 1: Dashboard & Ledger
 
-#### 1. Period-Scoped 5-Card Bento KPI Strip
+#### 1. Period-Scoped 4-Card Bento KPI Strip
 - **Cash-Flow & Performance Window Bar:**
-  - Switch the dashboard time window between **`1D · Today`**, **`7D · 7 Days`** (rolling last 7 days), **`1M · 1 Month`** (default), **`1Y · 1 Year`**, **`Lifetime`**, and **`Custom`** (with `From` and `To` date pickers).
+  - Switch the dashboard time window between **`1D · 24h`**, **`7D · 7 Days`**, **`1M · 30 Days`** (default), **`1Y · 365 Days`**, **`Lifetime`**, and **`Custom`** (with `From` and `To` date pickers).
   - Your selected time window is remembered automatically across sessions and stays synchronized with the **Transactions Ledger** and **Analytics & Budgets** tab.
-- **Cash-Flow Health · `<Period>` (Hero Glowing Card):**
-  - Automatically prorates your monthly budget target to the active period (`1/30` for `1D`, `7/30` for `7D`, `1×` for `1M`, `12×` for `1Y`, active month span for `Lifetime`), computes a `12–100` score, and displays a 26-segment LED dot-matrix meter (`Good`, `Watch` at 80%+, or `Over Cap` at 100%+).
 - **Income · `<Period>`:** Sum of all `Income` entries in the selected time period, plus the number of income entries logged in that window.
 - **Expenses · `<Period>`:** Sum of all `Expense` entries in the selected time period, plus percentage used of that period's prorated budget cap.
 - **Net Cash Flow · `<Period>`:** `Income − Expenses` for the selected period, plus net savings rate `%` and total `Bill Settlements` paid.
 - **Other In / Out · `<Period>`:** Net balance and separate `In` / `Out` totals for refunds, loans, and friend splits in the selected period.
+- *(Note: Detailed Cash-Flow Health score & pacing diagnostics live in **Analytics & Budgets** to keep the Dashboard clean and above-the-fold.)*
 - **Independent Type Filtering:** Clicking the **Income**, **Expenses**, or **Other In / Out** card filters the ledger rows below to that transaction type without zeroing out the other KPI cards.
 - **Credit & Pay Later Instruments Strip:**
   - Lists every active Credit Card and Pay Later account (`HDFC Credit Card`, `Amazon Pay Later`, etc.) with period `Card Spend (<Period>)` and live unsettled balance computed as a **chronological running balance** (oldest → newest, floored at `₹0` on each `Bill Settlement` or card refund `Other In` so prior-bill settlements never go negative or eat future spends):
@@ -89,12 +88,10 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
   - **Smart Auto-Fill:** Selecting a saved Source (e.g., `Swiggy`) automatically selects its remembered **Default Category** (`Food & Dining`) and **Last Payment Instrument** (`UPI`), displaying a green `Auto-filled` indicator.
 - **Field 3 — Category (or `Settles card / account`):**
   - Pick any category, or when logging a `Bill Settlement`, pick which Credit Card / Pay Later account you are settling.
-- **Field 4 — Date & Time (`OrvenDateTimePicker`):**
-  - Custom Orven calendar & time popover (`Now` shortcut, 3D pearl selected day, emerald today ring, and **AM / PM + Hour / Min** columns) that automatically flips upward or shifts horizontally to stay inside the workspace frame.
-- **Row 2 — Note, Recurring Rule, Clear & Add Entry:**
-  - **Note:** Optional context or `#tags` with inline `×` clear button.
-  - **`Recurring Rule` button:** Expands an inline bar to make this transaction repeat (`Weekly`, `Monthly`, `Quarterly`, `Yearly`, or `Every N days`), set its `Next due date` (`OrvenDatePicker`), and choose between **`Remind & confirm on dashboard`** or **`Auto-log silently on due date`**.
-  - **`Clear` button:** Appears whenever any field is typed, pre-filled, or modified—resetting the entire Quick-Add bar in one click.
+- **Collapsible Details Row (`Details` button — Date & Time, Note & Recurring Rule):**
+  - Collapsed by default so the Transactions Ledger stays above the fold; click **`Details`** to adjust **Date & Time (`OrvenDateTimePicker`)**, add an optional **Note**, or enable **`Recurring`** (`Weekly`, `Monthly`, `Quarterly`, `Yearly`, or `Custom day interval`, with `Remind & confirm on dashboard` or `Auto-log silently on due date`).
+  - If you submit without manually changing the Date & Time, FlowLedger automatically stamps the fresh current local timestamp.
+  - A compact reset icon button appears whenever any field is typed, pre-filled, or modified—resetting the entire Quick-Add bar in one click.
 
 #### 3. Multi-Filter Bar & Transactions Ledger
 - **Combinable Filters:** Instant search box (`Ctrl+F`) + dropdowns for `Type`, `Category`, `Source`, `Instrument`, and a `Recurring` filter button.
@@ -166,7 +163,7 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
 ### G. View 6: AI & Agents (Antigravity, Claude Code, Hermes)
 - **Start / Stop Local HTTP Bridge (`http://127.0.0.1:7420`) & Local Bearer Token Auth:**
   - Start or stop the local REST API server directly from the UI, change the port, or click **`Probe Health`** to verify connectivity.
-  - **Local Bearer Token (`fl_<hex>`):** FlowLedger automatically generates and persists a random local bearer token (`agent_api_token`) required on all non-`GET` HTTP mutation endpoints (`Authorization: Bearer <token>` or `X-Agent-Token`), preventing any unauthenticated local tab or process from mutating your vault.
+  - **Local Bearer Token (`fl_<hex>`):** FlowLedger automatically generates and persists a random local bearer token (`agent_api_token`) required on all data (`/api/context`, `/api/snapshot`) and mutation HTTP endpoints (`Authorization: Bearer <token>` or `X-Agent-Token`), with strict local-origin CORS allowlisting to prevent cross-origin browser access to your vault.
 - **Select Active Agent Instrument (`Antigravity`, `Claude Code`, `Hermes`):**
   - Displays official vector brand logos for **Google Antigravity**, **Anthropic Claude Code**, and **NousResearch (Hermes)** and tailors the generated `SKILL.md` and natural-language tester to your chosen AI assistant.
 - **Quick Natural-Language Multi-Item Entry Bar:**
@@ -186,13 +183,13 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
 ### H. View 7: Settings
 - **Local Storage Folder & Live Cloud-Safe Mirrors:**
   - Change where `expenses.db`, `expenses_mirror.json`, and `expenses_mirror.csv` are stored (e.g., move them into a Google Drive, OneDrive, or Dropbox folder).
-  - Clicking **`Browse Folder`** opens a native Windows folder dialog; clicking **`Migrate & Verify`** flushes SQLite WAL checkpoints, copies the database, runs `PRAGMA integrity_check`, and writes fresh mirrors.
+  - Clicking **`Browse`** opens a native Windows folder dialog; clicking **`Apply`** flushes SQLite WAL checkpoints, backs up any existing destination vault, copies the database cleanly, runs `PRAGMA integrity_check`, and writes fresh mirrors.
 - **Payment Instruments, Credit Cards & Pay Later Accounts:**
   - Add custom named cards or apps (e.g., `ICICI Sapphiro Card`, `Flipkart Pay Later`, `Simpl`) and classify them as `Credit Card`, `Pay Later Account`, or `Standard Method`.
 - **Currency, Budget Target, Theme, Density & Display Scale:**
-  - Configure default currency (`INR` with `1,00,000.00` grouping, `USD`, `EUR`, `GBP`, `AED`), overall monthly budget cap, theme, row density, and **UI Zoom & Display Scale (`75%–150%`)** via a clean dropdown.
+  - Configure default currency (`INR` with `1,00,000.00` grouping, `USD`, `EUR`, `GBP`, `AED`), overall monthly budget cap, theme (`Dark`, `Light`, or reactive `System Default`), row density, and **UI Zoom & Display Scale (`75%–150%`)** via a clean dropdown.
 - **Keyboard Shortcuts Reference & In-App Updates:**
-  - Quick reference for zoom and navigation shortcuts, plus **About & Updates** with in-app update download (live progress bar) and automatic installer launch without leaving FlowLedger.
+  - Quick reference for zoom and navigation shortcuts (including the global `Ctrl + Alt + E` desktop shortcut), plus **About & Updates** with in-app update download (live progress bar), mandatory SHA-256 checksum verification against `SHA256SUMS.txt`, and automatic installer launch without leaving FlowLedger.
 
 ---
 

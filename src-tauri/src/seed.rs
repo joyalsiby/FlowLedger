@@ -226,7 +226,7 @@ pub fn clear_sample_data(conn: &Connection) -> Result<()> {
     )?;
     conn.execute(
         "DELETE FROM sources WHERE id NOT IN (
-            SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL AND pending_delete = 0
+            SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL
          ) AND id NOT IN (
             SELECT DISTINCT source_id FROM subscriptions WHERE source_id IS NOT NULL
          )",

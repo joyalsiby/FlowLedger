@@ -304,6 +304,12 @@ export const DATE_RANGE_PRESET_OPTIONS: {
   },
 ];
 
+function parseLocalYmdToMs(ymd: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((ymd || "").trim());
+  if (!m) return Number.NaN;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+}
+
 export function computePeriodBudgetInfo(
   preset: DateRangePreset,
   monthlyBudget: number,
@@ -317,6 +323,11 @@ export function computePeriodBudgetInfo(
   periodBudgetCap: number;
 } {
   const now = new Date();
+  const todayLocalMs = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
   const baseMonthly = monthlyBudget > 0 ? monthlyBudget : 50000;
 
   if (preset === "today") {
@@ -358,8 +369,8 @@ export function computePeriodBudgetInfo(
   if (preset === "custom") {
     let days = 30;
     if (customStart && customEnd) {
-      const startMs = Date.parse(customStart);
-      const endMs = Date.parse(customEnd);
+      const startMs = parseLocalYmdToMs(customStart);
+      const endMs = parseLocalYmdToMs(customEnd);
       if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
         days = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
       }
@@ -386,11 +397,11 @@ export function computePeriodBudgetInfo(
   if (activeDates.length > 0) {
     const earliest = activeDates[0];
     sinceLabel = `Since ${earliest}`;
-    const earliestMs = Date.parse(earliest);
+    const earliestMs = parseLocalYmdToMs(earliest);
     if (Number.isFinite(earliestMs)) {
       const diffDays = Math.max(
         1,
-        Math.round((now.getTime() - earliestMs) / 86400000) + 1
+        Math.round((todayLocalMs - earliestMs) / 86400000) + 1
       );
       lifetimeMonths = Math.max(1, Math.ceil(diffDays / 30));
     }

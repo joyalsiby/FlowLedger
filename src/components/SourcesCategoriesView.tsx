@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Category, PaymentMethod, Source } from "../types";
-import { formatCurrency } from "../utils/formatters";
+import { CURRENCY_CONFIG, formatCurrency } from "../utils/formatters";
 import {
   ActionButton,
   ConfirmModal,
@@ -738,7 +738,9 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                 onChange={(e) => setCatBudget(e.target.value)}
                 onClear={() => setCatBudget("")}
                 clearTitle="Clear monthly target"
-                placeholder="Monthly target (₹)"
+                placeholder={`Monthly target (${
+                  CURRENCY_CONFIG[currency]?.symbol.trim() || currency
+                })`}
                 className="tabular-nums"
                 containerClassName="sm:w-40 shrink-0"
               />

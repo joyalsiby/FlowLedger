@@ -5,6 +5,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
+pub fn currency_symbol(code: &str) -> &'static str {
+    match code.trim().to_ascii_uppercase().as_str() {
+        "USD" => "$",
+        "EUR" => "€",
+        "GBP" => "£",
+        "AED" => "AED ",
+        _ => "₹",
+    }
+}
+
 fn migrate_legacy_appdata_if_needed(new_dir: &Path, legacy_dir: &Path) {
     if !legacy_dir.exists() || new_dir == legacy_dir {
         return;
@@ -96,6 +106,21 @@ pub fn open_db(storage_folder: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
+fn ensure_column_exists(conn: &Connection, table: &str, column: &str, col_def: &str) -> Result<()> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({})", table))?;
+    let existing: Vec<String> = stmt
+        .query_map([], |r| r.get::<_, String>(1))?
+        .filter_map(|r| r.ok())
+        .collect();
+    if !existing.iter().any(|c| c.eq_ignore_ascii_case(column)) {
+        conn.execute_batch(&format!(
+            "ALTER TABLE {} ADD COLUMN {} {};",
+            table, column, col_def
+        ))?;
+    }
+    Ok(())
+}
+
 pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
@@ -157,6 +182,8 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
             notes TEXT NOT NULL DEFAULT '',
             created_by TEXT NOT NULL DEFAULT 'user',
             pending_delete INTEGER NOT NULL DEFAULT 0,
+            source_fallback TEXT,
+            pm_fallback TEXT,
             FOREIGN KEY(source_id) REFERENCES sources(id) ON DELETE SET NULL,
             FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL,
             FOREIGN KEY(payment_method_id) REFERENCES payment_methods(id) ON DELETE SET NULL,
@@ -168,6 +195,8 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_tx_source ON transactions(source_id);
         CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);
         CREATE INDEX IF NOT EXISTS idx_tx_payment ON transactions(payment_method_id);
+        CREATE INDEX IF NOT EXISTS idx_tx_settles ON transactions(settles_method_id);
+        CREATE INDEX IF NOT EXISTS idx_tx_pending ON transactions(pending_delete);
 
         CREATE TABLE IF NOT EXISTS agent_audit_log (
             id TEXT PRIMARY KEY,
@@ -186,7 +215,13 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
         ",
     )?;
 
+    // Schema v1 migration: preserve original source/payment names if a source or instrument is later deleted
+    ensure_column_exists(conn, "transactions", "source_fallback", "TEXT")?;
+    ensure_column_exists(conn, "transactions", "pm_fallback", "TEXT")?;
+    conn.execute_batch("PRAGMA user_version = 1;")?;
+
     seed_defaults_if_empty(conn)?;
+    ensure_agent_api_token(conn);
     Ok(())
 }
 
@@ -266,7 +301,7 @@ pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<Fu
                 color: row.get(3)?,
                 icon: row.get(4)?,
                 monthly_budget: row.get(5)?,
-                current_month_spent: row.get(6)?,
+                current_month_spent: (row.get::<_, f64>(6)? * 100.0).round() / 100.0,
             })
         })?
         .collect::<Result<Vec<_>>>()?;
@@ -310,18 +345,18 @@ pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<Fu
                 last_payment_method_name: row.get(5)?,
                 is_archived: row.get::<_, i64>(6)? != 0,
                 tx_count: row.get(7)?,
-                total_spent: row.get(8)?,
-                total_income: row.get(9)?,
+                total_spent: (row.get::<_, f64>(8)? * 100.0).round() / 100.0,
+                total_income: (row.get::<_, f64>(9)? * 100.0).round() / 100.0,
             })
         })?
         .collect::<Result<Vec<_>>>()?;
 
-    // 4. Transactions
+    // 4. Transactions (preserves deleted source/instrument names via source_fallback / pm_fallback)
     let mut tx_stmt = conn.prepare(
         "SELECT t.id, t.timestamp, t.amount, t.raw_expression, t.currency, t.tx_type,
-                t.source_id, COALESCE(s.name, 'General'),
+                t.source_id, COALESCE(s.name, t.source_fallback, 'General'),
                 t.category_id, COALESCE(c.name, 'Uncategorized'), COALESCE(c.color, '#64748b'),
-                t.payment_method_id, COALESCE(pm.name, 'UPI'), COALESCE(pm.method_group, 'Standard'),
+                t.payment_method_id, COALESCE(pm.name, t.pm_fallback, 'Removed Instrument'), COALESCE(pm.method_group, 'Standard'),
                 t.settles_method_id, spm.name,
                 t.subscription_id, t.notes, t.created_by, t.pending_delete
          FROM transactions t
@@ -388,15 +423,14 @@ pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<Fu
                 }
             }
 
-            outstanding_due = (outstanding_due * 100.0).round() / 100.0;
             card_dues.push(CardDueSummary {
                 payment_method_id: pm.id.clone(),
                 payment_method_name: pm.name.clone(),
                 method_group: pm.method_group.clone(),
-                total_spent,
-                total_settled,
-                total_refunded,
-                outstanding_due,
+                total_spent: (total_spent * 100.0).round() / 100.0,
+                total_settled: (total_settled * 100.0).round() / 100.0,
+                total_refunded: (total_refunded * 100.0).round() / 100.0,
+                outstanding_due: (outstanding_due * 100.0).round() / 100.0,
             });
         }
     }
@@ -537,11 +571,64 @@ pub fn load_settings(conn: &Connection, storage_folder: &Path) -> Result<AppSett
     })
 }
 
+fn category_exists(conn: &Connection, id: &str) -> bool {
+    conn.query_row("SELECT 1 FROM categories WHERE id = ?1", params![id], |_| Ok(()))
+        .is_ok()
+}
+
+fn pm_exists(conn: &Connection, id: &str) -> bool {
+    conn.query_row(
+        "SELECT 1 FROM payment_methods WHERE id = ?1",
+        params![id],
+        |_| Ok(()),
+    )
+    .is_ok()
+}
+
+fn fallback_category_id(conn: &Connection) -> Option<String> {
+    if category_exists(conn, "cat-food") {
+        return Some("cat-food".to_string());
+    }
+    conn.query_row("SELECT id FROM categories ORDER BY name ASC LIMIT 1", [], |r| r.get(0))
+        .ok()
+}
+
+fn fallback_pm_id(conn: &Connection) -> Option<String> {
+    if pm_exists(conn, "pm-upi") {
+        return Some("pm-upi".to_string());
+    }
+    conn.query_row(
+        "SELECT id FROM payment_methods WHERE is_active = 1 ORDER BY name ASC LIMIT 1",
+        [],
+        |r| r.get(0),
+    )
+    .or_else(|_| {
+        conn.query_row(
+            "SELECT id FROM payment_methods ORDER BY name ASC LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+    })
+    .ok()
+}
+
 pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Result<String> {
-    // 1. Resolve or create Category
+    // Check if we are updating an existing transaction so edits don't overwrite Source auto-fill defaults
+    let is_existing_tx = input
+        .id
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|id| {
+            conn.query_row("SELECT 1 FROM transactions WHERE id = ?1", params![id], |_| Ok(()))
+                .is_ok()
+        })
+        .unwrap_or(false);
+
+    // 1. Resolve or create Category (FK-safe: verify explicit IDs exist)
     let resolved_category_id: Option<String> = if let Some(ref cid) = input.category_id {
-        if !cid.trim().is_empty() {
-            Some(cid.clone())
+        let t = cid.trim();
+        if !t.is_empty() && category_exists(conn, t) {
+            Some(t.to_string())
         } else {
             None
         }
@@ -570,17 +657,18 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
         None
     };
 
-    // 2. Resolve or create Payment Method
+    // 2. Resolve or create Payment Method (FK-safe: verify explicit IDs exist)
     let resolved_pm_id: Option<String> = if let Some(ref pid) = input.payment_method_id {
-        if !pid.trim().is_empty() {
-            Some(pid.clone())
+        let t = pid.trim();
+        if !t.is_empty() && pm_exists(conn, t) {
+            Some(t.to_string())
         } else {
             None
         }
     } else if let Some(ref pname) = input.payment_method_name {
         let trimmed = pname.trim();
         if trimmed.is_empty() {
-            Some("pm-upi".to_string())
+            fallback_pm_id(conn)
         } else {
             match conn.query_row(
                 "SELECT id FROM payment_methods WHERE name = ?1 COLLATE NOCASE",
@@ -591,9 +679,14 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
                 Err(_) => {
                     let new_id = format!("pm-{}", Uuid::new_v4());
                     let lower = trimmed.to_lowercase();
-                    let group = if lower.contains("credit") || lower.contains("card") && !lower.contains("debit") {
+                    let group = if lower.contains("credit")
+                        || (lower.contains("card") && !lower.contains("debit"))
+                    {
                         "CreditCard"
-                    } else if lower.contains("pay later") || lower.contains("simpl") || lower.contains("lazypay") {
+                    } else if lower.contains("pay later")
+                        || lower.contains("simpl")
+                        || lower.contains("lazypay")
+                    {
                         "PayLater"
                     } else {
                         "Standard"
@@ -607,10 +700,10 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
             }
         }
     } else {
-        Some("pm-upi".to_string())
+        None
     };
 
-    // 3. Resolve or create Source + inherit defaults if category wasn't explicitly specified
+    // 3. Resolve or create Source + inherit defaults if category/method wasn't explicitly specified
     let source_trimmed = input.source_name.trim();
     let source_label = if source_trimmed.is_empty() {
         "General"
@@ -627,36 +720,41 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
             Ok(tuple) => tuple,
             Err(_) => {
                 let new_src_id = format!("src-{}", Uuid::new_v4());
+                let init_cat = resolved_category_id.clone().or_else(|| fallback_category_id(conn));
+                let init_pm = resolved_pm_id.clone().or_else(|| fallback_pm_id(conn));
                 conn.execute(
                     "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
                      VALUES (?1, ?2, ?3, ?4, 0)",
-                    params![new_src_id, source_label, resolved_category_id, resolved_pm_id],
+                    params![new_src_id, source_label, init_cat, init_pm],
                 )?;
-                (new_src_id, resolved_category_id.clone(), resolved_pm_id.clone())
+                (new_src_id, init_cat, init_pm)
             }
         };
 
     let final_cat_id = resolved_category_id
         .or(saved_cat_id)
-        .or_else(|| Some("cat-food".to_string()));
+        .or_else(|| fallback_category_id(conn));
     let final_pm_id = resolved_pm_id
         .or(saved_pm_id)
-        .or_else(|| Some("pm-upi".to_string()));
+        .or_else(|| fallback_pm_id(conn));
 
-    // Update Source's default category and last payment method
-    conn.execute(
-        "UPDATE sources
-         SET default_category_id = COALESCE(?1, default_category_id),
-             last_payment_method_id = COALESCE(?2, last_payment_method_id),
-             is_archived = 0
-         WHERE id = ?3",
-        params![final_cat_id, final_pm_id, source_id],
-    )?;
+    // Only update Source's default category/method on newly logged transactions (not historical edits)
+    if !is_existing_tx {
+        conn.execute(
+            "UPDATE sources
+             SET default_category_id = COALESCE(?1, default_category_id),
+                 last_payment_method_id = COALESCE(?2, last_payment_method_id),
+                 is_archived = 0
+             WHERE id = ?3",
+            params![final_cat_id, final_pm_id, source_id],
+        )?;
+    }
 
-    // 4. Resolve optional settles_method_id (for BillSettlement)
+    // 4. Resolve optional settles_method_id (for BillSettlement, FK-safe)
     let final_settles_id: Option<String> = if let Some(ref sid) = input.settles_method_id {
-        if !sid.trim().is_empty() {
-            Some(sid.clone())
+        let t = sid.trim();
+        if !t.is_empty() && pm_exists(conn, t) {
+            Some(t.to_string())
         } else {
             None
         }
@@ -708,6 +806,8 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
     let currency = input
         .currency
         .clone()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| get_setting(conn, "default_currency"))
         .unwrap_or_else(|| "INR".to_string());
     let notes = input.notes.clone().unwrap_or_default();
     let created_by = input
@@ -751,4 +851,102 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
     )?;
 
     Ok(tx_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schema_creates_indexes_and_chronological_card_dues_work() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        init_schema(&conn).unwrap();
+
+        // Deleting cat-food must NOT break inserting new transactions without categoryId
+        conn.execute("DELETE FROM categories WHERE id = 'cat-food'", []).unwrap();
+
+        // Pre-app settlement should floor at 0 (never create negative credit buffer)
+        upsert_transaction(
+            &conn,
+            &SaveTransactionInput {
+                id: None,
+                timestamp: "2026-01-01T10:00".into(),
+                amount: 5000.0,
+                raw_expression: None,
+                currency: Some("INR".into()),
+                tx_type: "BillSettlement".into(),
+                source_name: "HDFC Bill".into(),
+                category_id: Some("cat-settlement".into()),
+                category_name: None,
+                payment_method_id: Some("pm-upi".into()),
+                payment_method_name: None,
+                settles_method_id: Some("pm-hdfc-cc".into()),
+                settles_method_name: None,
+                subscription_id: None,
+                notes: None,
+                created_by: None,
+                create_subscription: None,
+            },
+        )
+        .unwrap();
+
+        // Subsequent spend of 1200 on HDFC CC -> due must be 1200 (not 0)
+        upsert_transaction(
+            &conn,
+            &SaveTransactionInput {
+                id: None,
+                timestamp: "2026-01-05T12:00".into(),
+                amount: 1200.0,
+                raw_expression: None,
+                currency: Some("INR".into()),
+                tx_type: "Expense".into(),
+                source_name: "Swiggy".into(),
+                category_id: None,
+                category_name: None,
+                payment_method_id: Some("pm-hdfc-cc".into()),
+                payment_method_name: None,
+                settles_method_id: None,
+                settles_method_name: None,
+                subscription_id: None,
+                notes: None,
+                created_by: None,
+                create_subscription: None,
+            },
+        )
+        .unwrap();
+
+        // Refund of 200 on HDFC CC -> due must be 1000
+        upsert_transaction(
+            &conn,
+            &SaveTransactionInput {
+                id: None,
+                timestamp: "2026-01-06T12:00".into(),
+                amount: 200.0,
+                raw_expression: None,
+                currency: Some("INR".into()),
+                tx_type: "OtherIn".into(),
+                source_name: "Swiggy".into(),
+                category_id: None,
+                category_name: None,
+                payment_method_id: Some("pm-hdfc-cc".into()),
+                payment_method_name: None,
+                settles_method_id: None,
+                settles_method_name: None,
+                subscription_id: None,
+                notes: None,
+                created_by: None,
+                create_subscription: None,
+            },
+        )
+        .unwrap();
+
+        let snap = load_full_snapshot(&conn, Path::new(".")).unwrap();
+        let hdfc = snap
+            .card_dues
+            .iter()
+            .find(|d| d.payment_method_id == "pm-hdfc-cc")
+            .unwrap();
+        assert_eq!(hdfc.outstanding_due, 1000.0);
+    }
 }

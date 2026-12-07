@@ -171,18 +171,18 @@ export const ActionButton: React.FC<ButtonProps> = ({
   const hasCustomPx = /\b!?px-/.test(className);
   const sizeClass =
     size === "sm"
-      ? `h-7.5 py-1 ${hasCustomPx ? "" : "px-2.5"} text-xs rounded-lg gap-1.5`
+      ? `h-[30px] py-1 ${hasCustomPx ? "" : "px-2.5"} text-xs rounded-lg gap-1.5`
       : size === "lg"
       ? `fl-input ${hasCustomPx ? "" : "px-4"} font-medium rounded-xl gap-2`
-      : `h-8.5 py-1.5 ${hasCustomPx ? "" : "px-3"} text-xs font-medium rounded-lg gap-1.5`;
+      : `h-[34px] py-1.5 ${hasCustomPx ? "" : "px-3"} text-xs font-medium rounded-lg gap-1.5`;
 
   const variantClass =
     variant === "pearl"
       ? "orven-btn-pearl font-semibold"
       : variant === "emerald"
-      ? "bg-emerald-500/15 hover:bg-emerald-500/22 text-emerald-700 dark:bg-emerald-400/15 dark:hover:bg-emerald-400/22 dark:text-emerald-300 font-semibold"
+      ? "bg-emerald-500/15 hover:bg-emerald-500/[0.22] text-emerald-700 dark:bg-emerald-400/15 dark:hover:bg-emerald-400/[0.22] dark:text-emerald-300 font-semibold"
       : variant === "danger"
-      ? "bg-rose-500/12 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 font-medium"
+      ? "bg-rose-500/[0.12] hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 font-medium"
       : variant === "ghost"
       ? "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06]"
       : "orven-btn-glass";
@@ -222,17 +222,17 @@ export const IconActionButton: React.FC<IconActionButtonProps> = ({
       ? "w-6 h-6 rounded-md"
       : size === "sm"
       ? "w-7 h-7 rounded-lg"
-      : "w-7.5 h-7.5 p-1.5 rounded-lg";
+      : "w-[30px] h-[30px] p-1.5 rounded-lg";
 
   const variantClass =
     variant === "pearl"
       ? "bg-slate-900 text-white hover:bg-slate-800 dark:bg-white/[0.09] dark:hover:bg-white/[0.15] dark:text-zinc-100"
       : variant === "emerald"
-      ? "bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+      ? "bg-emerald-500/[0.12] hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
       : variant === "danger"
-      ? "text-slate-400 dark:text-zinc-500 hover:bg-rose-500/12 hover:text-rose-600 dark:hover:text-rose-400"
+      ? "text-slate-400 dark:text-zinc-500 hover:bg-rose-500/[0.12] hover:text-rose-600 dark:hover:text-rose-400"
       : variant === "amber"
-      ? "text-slate-400 dark:text-zinc-500 hover:bg-amber-500/12 hover:text-amber-600 dark:hover:text-amber-300"
+      ? "text-slate-400 dark:text-zinc-500 hover:bg-amber-500/[0.12] hover:text-amber-600 dark:hover:text-amber-300"
       : variant === "ghost"
       ? "text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.06]"
       : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07]";
@@ -329,7 +329,7 @@ export function SegmentedTabs<T extends string = string>({
             )}
             <span>{compact && opt.shortLabel ? opt.shortLabel : opt.label}</span>
             {opt.badge !== undefined && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] tabular-nums bg-black/5 dark:bg-white/[0.08]">
+              <span className="px-1.5 py-0.5 rounded text-[10px] leading-none tabular-nums bg-black/5 dark:bg-white/[0.08]">
                 {opt.badge}
               </span>
             )}
@@ -560,7 +560,7 @@ export const SegmentedMeter: React.FC<SegmentedMeterProps> = ({
         {Array.from({ length: segments }).map((_, idx) => (
           <div
             key={idx}
-            className={`h-2 flex-1 min-w-[2px] max-w-[4px] rounded-[1.5px] transition-colors ${getSegmentColor(
+            className={`h-2 flex-1 min-w-[2px] max-w-[10px] rounded-[1.5px] transition-colors ${getSegmentColor(
               idx
             )}`}
           />
@@ -652,12 +652,14 @@ interface StatusPillProps {
   tone: "emerald" | "amber" | "rose" | "sky" | "neutral";
   children: React.ReactNode;
   dot?: boolean;
+  title?: string;
 }
 
 export const StatusPill: React.FC<StatusPillProps> = ({
   tone,
   children,
   dot = false,
+  title,
 }) => {
   const styles =
     tone === "emerald"
@@ -683,6 +685,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
 
   return (
     <span
+      title={title}
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 ${styles}`}
     >
       {dot && <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />}
@@ -1649,9 +1652,52 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
   align = "left",
 }) => {
   const [open, setOpen] = useState(false);
+  const [highlightedIdx, setHighlightedIdx] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const selectedOption = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) {
+      setHighlightedIdx(-1);
+      return;
+    }
+    const selIdx = options.findIndex((o) => o.value === value);
+    setHighlightedIdx(selIdx >= 0 ? selIdx : 0);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!options.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHighlightedIdx((prev) => (prev + 1) % options.length);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHighlightedIdx((prev) =>
+          prev <= 0 ? options.length - 1 : prev - 1
+        );
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setHighlightedIdx(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setHighlightedIdx(options.length - 1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setHighlightedIdx((curr) => {
+          const picked = options[curr >= 0 ? curr : 0];
+          if (picked) {
+            onChange(picked.value);
+            setOpen(false);
+            triggerRef.current?.focus();
+          }
+          return curr;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, options, value, onChange]);
 
   const sizeCls =
     size === "sm"
@@ -1663,12 +1709,23 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (
+            !open &&
+            !disabled &&
+            (e.key === "ArrowDown" || e.key === "ArrowUp")
+          ) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         className={`w-full orven-input ${sizeCls} inline-flex items-center justify-between gap-2 text-left font-medium cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed ${
           open ? "orven-input-active" : ""
         } ${buttonClassName}`}
@@ -1707,21 +1764,26 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
         role="listbox"
         className="w-max max-w-[min(22rem,calc(100vw-24px))] overflow-y-auto rounded-xl p-1 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl"
       >
-        {options.map((opt) => {
+        {options.map((opt, idx) => {
           const isSelected = opt.value === value;
+          const isHighlighted = idx === highlightedIdx;
           return (
             <button
               key={opt.value}
               type="button"
               role="option"
               aria-selected={isSelected}
+              onMouseEnter={() => setHighlightedIdx(idx)}
               onClick={() => {
                 onChange(opt.value);
                 setOpen(false);
+                triggerRef.current?.focus();
               }}
               className={`w-full px-2.5 py-1.5 rounded-lg text-xs text-left flex items-center justify-between gap-2.5 cursor-pointer transition-colors ${
                 isSelected
-                  ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 font-semibold"
+                  ? "bg-emerald-500/[0.12] text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 font-semibold"
+                  : isHighlighted
+                  ? "bg-slate-100 dark:bg-white/[0.07] text-slate-950 dark:text-white"
                   : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-950 dark:hover:text-white"
               }`}
             >
@@ -1776,13 +1838,49 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const modalRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const modalEl = modalRef.current;
+    const timer = setTimeout(() => {
+      const firstFocusable = modalEl?.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
+    }, 10);
+
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCancel();
+        return;
+      }
+      if (e.key === "Tab" && modalEl) {
+        const focusables = Array.from(
+          modalEl.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", handler);
+      prevFocus?.focus?.();
+    };
   }, [open, onCancel]);
 
   if (!open) return null;
@@ -1793,6 +1891,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       onClick={onCancel}
     >
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -1802,8 +1901,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               tone === "danger"
-                ? "bg-rose-500/12 text-rose-600 dark:text-rose-400"
-                : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                ? "bg-rose-500/[0.12] text-rose-600 dark:text-rose-400"
+                : "bg-emerald-500/[0.12] text-emerald-600 dark:text-emerald-400"
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
@@ -2780,6 +2879,7 @@ export const OrvenContextMenuProvider: React.FC<{
     ready: boolean;
   }>({ left: 0, top: 0, ready: false });
   const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [submenuActiveIndex, setSubmenuActiveIndex] = useState<number>(-1);
   const [submenuState, setSubmenuState] = useState<{
     parentIdx: number;
     entries: OrvenContextMenuEntry[];
@@ -2806,6 +2906,7 @@ export const OrvenContextMenuProvider: React.FC<{
     clearSubCloseTimer();
     setMenu(null);
     setActiveIndex(-1);
+    setSubmenuActiveIndex(-1);
     setSubmenuState(null);
   }, [clearSubCloseTimer]);
 
@@ -2903,9 +3004,69 @@ export const OrvenContextMenuProvider: React.FC<{
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
-        closeContextMenu();
+        if (submenuState) {
+          setSubmenuState(null);
+          setSubmenuActiveIndex(-1);
+        } else {
+          closeContextMenu();
+        }
         return;
       }
+
+      if (submenuState) {
+        const subSelectable = submenuState.entries
+          .map((entry, idx) =>
+            entry.type !== "divider" && entry.type !== "header" && !entry.disabled
+              ? idx
+              : -1
+          )
+          .filter((idx) => idx >= 0);
+
+        if (ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          setSubmenuState(null);
+          setSubmenuActiveIndex(-1);
+          return;
+        }
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          if (!subSelectable.length) return;
+          const pos = subSelectable.indexOf(submenuActiveIndex);
+          const next =
+            pos < 0 || pos >= subSelectable.length - 1
+              ? subSelectable[0]
+              : subSelectable[pos + 1];
+          setSubmenuActiveIndex(next);
+          return;
+        }
+        if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          if (!subSelectable.length) return;
+          const pos = subSelectable.indexOf(submenuActiveIndex);
+          const prev =
+            pos <= 0
+              ? subSelectable[subSelectable.length - 1]
+              : subSelectable[pos - 1];
+          setSubmenuActiveIndex(prev);
+          return;
+        }
+        if (ev.key === "Enter" && submenuActiveIndex >= 0) {
+          const entry = submenuState.entries[submenuActiveIndex];
+          if (
+            entry &&
+            entry.type !== "divider" &&
+            entry.type !== "header" &&
+            !entry.disabled &&
+            entry.onSelect
+          ) {
+            ev.preventDefault();
+            closeContextMenu();
+            entry.onSelect();
+          }
+          return;
+        }
+      }
+
       if (ev.key === "ArrowDown") {
         ev.preventDefault();
         if (!selectableIndices.length) return;
@@ -2924,6 +3085,39 @@ export const OrvenContextMenuProvider: React.FC<{
             ? selectableIndices[selectableIndices.length - 1]
             : selectableIndices[pos - 1];
         setActiveIndex(prevIdx);
+      } else if (ev.key === "ArrowRight" && activeIndex >= 0) {
+        const entry = menu.entries[activeIndex];
+        if (
+          entry &&
+          entry.type !== "divider" &&
+          entry.type !== "header" &&
+          !entry.disabled &&
+          entry.children?.length
+        ) {
+          ev.preventDefault();
+          const btn = menuRef.current?.querySelectorAll<HTMLButtonElement>(
+            '[role="menuitem"]'
+          )[selectableIndices.indexOf(activeIndex)];
+          const rect =
+            btn?.getBoundingClientRect() ||
+            menuRef.current?.getBoundingClientRect();
+          if (rect) {
+            setSubmenuCoords({
+              left: rect.right + 4,
+              top: rect.top - 6,
+              ready: false,
+            });
+            setSubmenuState({
+              parentIdx: activeIndex,
+              entries: entry.children,
+              anchorRect: rect,
+            });
+            const firstSub = entry.children.findIndex(
+              (c) => c.type !== "divider" && c.type !== "header" && !c.disabled
+            );
+            setSubmenuActiveIndex(firstSub);
+          }
+        }
       } else if (ev.key === "Enter" && activeIndex >= 0) {
         const entry = menu.entries[activeIndex];
         if (
@@ -2956,7 +3150,7 @@ export const OrvenContextMenuProvider: React.FC<{
       window.removeEventListener("resize", onDismiss);
       window.removeEventListener("blur", onDismiss);
     };
-  }, [menu, activeIndex, closeContextMenu]);
+  }, [menu, activeIndex, submenuState, submenuActiveIndex, closeContextMenu]);
 
   const renderEntryRow = (
     entry: OrvenContextMenuEntry,
@@ -2990,7 +3184,7 @@ export const OrvenContextMenuProvider: React.FC<{
     const hasSubmenu = Boolean(entry.children && entry.children.length > 0);
     const isFocused = !isSubmenu
       ? activeIndex === idx || submenuState?.parentIdx === idx
-      : false;
+      : submenuActiveIndex === idx;
 
     return (
       <button
@@ -3059,7 +3253,7 @@ export const OrvenContextMenuProvider: React.FC<{
           entry.danger
             ? isFocused
               ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-              : "text-rose-600 dark:text-rose-400 hover:bg-rose-500/12"
+              : "text-rose-600 dark:text-rose-400 hover:bg-rose-500/[0.12]"
             : isFocused
             ? "bg-slate-100 dark:bg-white/[0.08] text-slate-900 dark:text-white"
             : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.07]"

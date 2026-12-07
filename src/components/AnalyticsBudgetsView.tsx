@@ -216,15 +216,34 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
     periodCap > 0 ? Math.round((metrics.totalExpenses / periodCap) * 100) : 0;
   const budgetHeadroom = periodCap - metrics.totalExpenses;
 
+  const parseLocalYmdMs = (ymd: string): number => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((ymd || "").trim());
+    if (!m) return Number.NaN;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  };
+
+  const distinctCurrencies = useMemo(() => {
+    const set = new Set<string>();
+    for (const tx of periodTxs) {
+      if (tx.currency) set.add(tx.currency);
+    }
+    return Array.from(set);
+  }, [periodTxs]);
+
   const effectiveElapsedDays = useMemo(() => {
     const now = new Date();
+    const todayLocalMs = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
     if (datePreset === "today") return 1;
     if (datePreset === "week") return 7;
     if (datePreset === "month") return 30;
     if (datePreset === "year") return 365;
     if (datePreset === "custom" && customStartDate && customEndDate) {
-      const s = Date.parse(customStartDate);
-      const e = Date.parse(customEndDate);
+      const s = parseLocalYmdMs(customStartDate);
+      const e = parseLocalYmdMs(customEndDate);
       if (Number.isFinite(s) && Number.isFinite(e) && e >= s) {
         return Math.max(1, Math.round((e - s) / 86400000) + 1);
       }
@@ -234,11 +253,11 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       .filter(Boolean)
       .sort();
     if (dates.length > 0) {
-      const firstMs = Date.parse(dates[0]);
+      const firstMs = parseLocalYmdMs(dates[0]);
       if (Number.isFinite(firstMs)) {
         return Math.max(
           1,
-          Math.round((now.getTime() - firstMs) / 86400000) + 1
+          Math.round((todayLocalMs - firstMs) / 86400000) + 1
         );
       }
     }
@@ -877,10 +896,31 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       baseMonthlyBudget > 0
         ? Math.round((projected30DayBurn / baseMonthlyBudget) * 100)
         : 0;
+    const remainingDaysForPacing = (() => {
+      const now = new Date();
+      const todayLocalMs = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate()
+      ).getTime();
+      if (datePreset === "custom" && customEndDate) {
+        const endMs = parseLocalYmdMs(customEndDate);
+        if (Number.isFinite(endMs) && endMs >= todayLocalMs) {
+          return Math.max(1, Math.round((endMs - todayLocalMs) / 86400000) + 1);
+        }
+      }
+      if (datePreset === "month") {
+        const daysInMonth = new Date(
+          now.getFullYear(),
+          now.getMonth() + 1,
+          0
+        ).getDate();
+        return Math.max(1, daysInMonth - now.getDate() + 1);
+      }
+      return Math.max(1, effectiveElapsedDays);
+    })();
     const safeDailyRemaining =
-      budgetHeadroom > 0
-        ? budgetHeadroom / Math.max(1, effectiveElapsedDays)
-        : 0;
+      budgetHeadroom > 0 ? budgetHeadroom / remainingDaysForPacing : 0;
 
     return {
       score,
@@ -889,6 +929,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       savingsRate,
       pacePct,
       safeDailyRemaining,
+      remainingDaysForPacing,
     };
   }, [
     budgetUsedPct,
@@ -899,6 +940,8 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
     projected30DayBurn,
     budgetHeadroom,
     effectiveElapsedDays,
+    datePreset,
+    customEndDate,
   ]);
 
   const hasDimensionFilter =
@@ -959,6 +1002,14 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
               {periodTxs.length === 1 ? "entry" : "entries"} in{" "}
               {periodInfo.periodDescription}
             </span>
+            {distinctCurrencies.length > 1 && (
+              <StatusPill
+                tone="amber"
+                title={`Mixed currencies (${distinctCurrencies.join(", ")}) are summed nominally without FX conversion`}
+              >
+                Mixed: {distinctCurrencies.join(" / ")}
+              </StatusPill>
+            )}
           </div>
 
           {datePreset === "custom" ? (
@@ -1061,9 +1112,16 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 ? `${formatCurrency(budgetHeadroom, currency, true)} left`
                 : `${formatCurrency(Math.abs(budgetHeadroom), currency, true)} over`}
             </div>
-            <div className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div
+              className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate"
+              title={
+                budgetHeadroom > 0
+                  ? `Remaining headroom spread across ${healthDiagnostics.remainingDaysForPacing} day(s)`
+                  : "Exceeded period cap"
+              }
+            >
               {budgetHeadroom > 0
-                ? `~${formatCurrency(healthDiagnostics.safeDailyRemaining, currency, true)}/d safe`
+                ? `~${formatCurrency(healthDiagnostics.safeDailyRemaining, currency, true)}/d (${healthDiagnostics.remainingDaysForPacing}d)`
                 : "Exceeded period cap"}
             </div>
           </div>
@@ -1628,7 +1686,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     <div className="fl-cat-col-5 flex flex-wrap items-center gap-1.5 tabular-nums whitespace-nowrap text-xs">
                       {isEditing ? (
                         <div className="flex items-center gap-1">
-                          <span className="text-[11px] text-zinc-400">
+                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
                             Monthly cap:
                           </span>
                           <input

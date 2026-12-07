@@ -114,15 +114,16 @@ const BASE_UI_SCALE_OPTIONS = [
 ];
 
 const KEYBOARD_SHORTCUTS: { label: string; keys: string }[] = [
-  { label: "Zoom In (+5%)", keys: "Ctrl + +" },
-  { label: "Zoom Out (-5%)", keys: "Ctrl + -" },
-  { label: "Reset Zoom (100%)", keys: "Ctrl + 0" },
-  { label: "Smooth Zoom", keys: "Ctrl + Scroll" },
+  { label: "Global Quick-Add (Desktop)", keys: "Ctrl + Alt + E" },
   { label: "Command Palette", keys: "Ctrl + K" },
   { label: "Quick-Add Entry", keys: "Ctrl + N or /" },
   { label: "Search Ledger", keys: "Ctrl + F" },
   { label: "Toggle Row Density", keys: "Ctrl + Shift + D" },
   { label: "Toggle Sidebar", keys: "Ctrl + B" },
+  { label: "Zoom In (+5%)", keys: "Ctrl + +" },
+  { label: "Zoom Out (-5%)", keys: "Ctrl + -" },
+  { label: "Reset Zoom (100%)", keys: "Ctrl + 0" },
+  { label: "Smooth Zoom", keys: "Ctrl + Scroll" },
 ];
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -173,6 +174,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setFolderInput(settings.storageFolder);
     }
   }, [settings.storageFolder, isFolderDirty]);
+
+  useEffect(() => {
+    setOverallBudgetInput(
+      settings.overallMonthlyBudget ? String(settings.overallMonthlyBudget) : ""
+    );
+  }, [settings.overallMonthlyBudget]);
 
   const handleBrowseFolder = async () => {
     setPickingFolder(true);
@@ -254,6 +261,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     null;
   const isUpdatingInApp =
     updateInstallState.phase === "downloading" ||
+    updateInstallState.phase === "verifying" ||
     updateInstallState.phase === "installing";
 
   const isBudgetDirty =
@@ -768,6 +776,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span>
                     {updateInstallState.phase === "downloading"
                       ? `Downloading ${updateInstallState.percent}%...`
+                      : updateInstallState.phase === "verifying"
+                      ? "Verifying SHA-256..."
                       : updateInstallState.phase === "installing"
                       ? "Installing..."
                       : updateInstallState.phase === "ready"
@@ -811,10 +821,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span className="font-medium text-slate-800 dark:text-zinc-200">
                 {updateInstallState.phase === "downloading"
                   ? `Downloading FlowLedger v${updateInstallState.version || ""}...`
+                  : updateInstallState.phase === "verifying"
+                  ? `Verifying SHA-256 checksum for FlowLedger v${updateInstallState.version || ""}...`
                   : updateInstallState.phase === "installing"
                   ? `Launching FlowLedger v${updateInstallState.version || ""} installer — closing app to finish update...`
                   : updateInstallState.phase === "ready"
-                  ? `FlowLedger v${updateInstallState.version || ""} is downloaded and ready to install.`
+                  ? `FlowLedger v${updateInstallState.version || ""} is verified and ready to install.`
                   : updateInstallState.errorMessage || "Update download failed."}
               </span>
               {updateInstallState.phase === "downloading" &&
@@ -842,6 +854,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
             </div>
             {(updateInstallState.phase === "downloading" ||
+              updateInstallState.phase === "verifying" ||
               updateInstallState.phase === "ready" ||
               updateInstallState.phase === "installing") && (
               <SegmentedMeter

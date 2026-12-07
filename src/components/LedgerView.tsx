@@ -18,6 +18,7 @@ import {
   Edit3,
   FileText,
   Filter,
+  MoreHorizontal,
   Plus,
   Repeat,
   RotateCcw,
@@ -1385,6 +1386,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             </div>
                           </div>
 
+                          <div className="flex items-start gap-1.5 shrink-0">
                           <div
                             className="text-right shrink-0"
                             onContextMenu={(e) =>
@@ -1415,6 +1417,19 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                                 <FormulaBadge expression={tx.rawExpression} />
                               </div>
                             )}
+                          </div>
+                          <IconActionButton
+                            size="xs"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCellContextMenu(e, tx, "source");
+                            }}
+                            title="Transaction actions"
+                            aria-label={`Actions for ${tx.sourceName}`}
+                          >
+                            <MoreHorizontal className="w-3.5 h-3.5" />
+                          </IconActionButton>
                           </div>
                         </div>
 

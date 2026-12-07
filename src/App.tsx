@@ -1,4 +1,6 @@
 import React, {
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useMemo,
@@ -73,16 +75,9 @@ import {
   useContextMenu,
 } from "./components/ui/OrvenUI";
 import { CommandPalette } from "./components/CommandPalette";
-import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
 import { QuickAddBar } from "./components/QuickAddBar";
 import { SummaryCards } from "./components/SummaryCards";
 import { LedgerView } from "./components/LedgerView";
-import { SubscriptionsView } from "./components/SubscriptionsView";
-import { SourcesCategoriesView } from "./components/SourcesCategoriesView";
-import { AnalyticsBudgetsView } from "./components/AnalyticsBudgetsView";
-import { ImportExportView } from "./components/ImportExportView";
-import { AiAgentsView } from "./components/AiAgentsView";
-import { SettingsView } from "./components/SettingsView";
 import {
   APP_VERSION,
   GithubReleaseAsset,
@@ -97,6 +92,42 @@ import {
   markCurrentVersionSeen,
 } from "./utils/releaseNotes";
 
+const ReleaseNotesModal = lazy(() =>
+  import("./components/ReleaseNotesModal").then((m) => ({
+    default: m.ReleaseNotesModal,
+  }))
+);
+const SubscriptionsView = lazy(() =>
+  import("./components/SubscriptionsView").then((m) => ({
+    default: m.SubscriptionsView,
+  }))
+);
+const SourcesCategoriesView = lazy(() =>
+  import("./components/SourcesCategoriesView").then((m) => ({
+    default: m.SourcesCategoriesView,
+  }))
+);
+const AnalyticsBudgetsView = lazy(() =>
+  import("./components/AnalyticsBudgetsView").then((m) => ({
+    default: m.AnalyticsBudgetsView,
+  }))
+);
+const ImportExportView = lazy(() =>
+  import("./components/ImportExportView").then((m) => ({
+    default: m.ImportExportView,
+  }))
+);
+const AiAgentsView = lazy(() =>
+  import("./components/AiAgentsView").then((m) => ({
+    default: m.AiAgentsView,
+  }))
+);
+const SettingsView = lazy(() =>
+  import("./components/SettingsView").then((m) => ({
+    default: m.SettingsView,
+  }))
+);
+
 export function App() {
   const { openContextMenu } = useContextMenu();
   const initialPrefs = loadUiPrefs();
@@ -107,7 +138,17 @@ export function App() {
   const [theme, setTheme] = useState<"dark" | "light" | "system">(
     initialPrefs.theme
   );
-  const [uiScale, setUiScale] = useState<number>(initialPrefs.uiScale || 105);
+  const [resolvedDark, setResolvedDark] = useState<boolean>(() => {
+    if (initialPrefs.theme === "dark") return true;
+    if (initialPrefs.theme === "light") return false;
+    return (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    );
+  });
+  const [uiScale, setUiScale] = useState<number>(
+    initialPrefs.uiScale || UI_SCALE_DEFAULT
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(initialPrefs.sidebarCollapsed)
   );
@@ -253,15 +294,24 @@ export function App() {
       });
 
       try {
-        const installerPath = await downloadAppUpdate(asset, (progress) => {
-          setUpdateInstallState((prev) => ({
-            ...prev,
-            phase: progress.phase === "ready" ? "ready" : "downloading",
-            downloadedBytes: progress.downloadedBytes,
-            totalBytes: progress.totalBytes || prev.totalBytes,
-            percent: progress.percent,
-          }));
-        });
+        const installerPath = await downloadAppUpdate(
+          asset,
+          (progress) => {
+            setUpdateInstallState((prev) => ({
+              ...prev,
+              phase:
+                progress.phase === "ready"
+                  ? "ready"
+                  : progress.phase === "verifying"
+                  ? "verifying"
+                  : "downloading",
+              downloadedBytes: progress.downloadedBytes,
+              totalBytes: progress.totalBytes || prev.totalBytes,
+              percent: progress.percent,
+            }));
+          },
+          updateState.latestRelease?.checksumAsset
+        );
 
         if (!installerPath) {
           setUpdateInstallState({
@@ -295,7 +345,7 @@ export function App() {
         showToast(msg);
       }
     },
-    [handleInstallReadyUpdate, showToast]
+    [handleInstallReadyUpdate, showToast, updateState.latestRelease]
   );
 
   // Passive background update check + upgraded-version notice
@@ -350,37 +400,48 @@ export function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    const isDark =
-      theme === "dark" ||
-      (theme === "system" &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
-    root.classList.toggle("dark", isDark);
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncDark = () => {
+      const isDark =
+        theme === "dark" || (theme === "system" && mq.matches);
+      root.classList.toggle("dark", isDark);
+      setResolvedDark(isDark);
+    };
+    syncDark();
+    if (theme === "system") {
+      mq.addEventListener("change", syncDark);
+      return () => mq.removeEventListener("change", syncDark);
+    }
   }, [theme]);
 
   const refreshAll = useCallback(async () => {
-    const data = await backendService.getSnapshot();
-    const prefs = loadUiPrefs();
-    data.settings.density = prefs.density;
-    data.settings.theme = prefs.theme;
-    setSnapshot(data);
+    try {
+      const data = await backendService.getSnapshot();
+      const prefs = loadUiPrefs();
+      data.settings.density = prefs.density;
+      data.settings.theme = prefs.theme;
+      setSnapshot(data);
 
-    const status = await backendService.getAgentBridgeStatus(
-      data.settings.agentApiPort || 7420
-    );
-    setBridgeStatus(status);
+      const status = await backendService.getAgentBridgeStatus(
+        data.settings.agentApiPort || 7420
+      );
+      setBridgeStatus(status);
 
-    if (
-      !autoStartAttemptedRef.current &&
-      data.settings.agentApiEnabled &&
-      !status.running
-    ) {
-      autoStartAttemptedRef.current = true;
-      try {
-        const started = await backendService.startAgentBridge(
-          data.settings.agentApiPort || 7420
-        );
-        setBridgeStatus(started);
-      } catch {}
+      if (
+        !autoStartAttemptedRef.current &&
+        data.settings.agentApiEnabled &&
+        !status.running
+      ) {
+        autoStartAttemptedRef.current = true;
+        try {
+          const started = await backendService.startAgentBridge(
+            data.settings.agentApiPort || 7420
+          );
+          setBridgeStatus(started);
+        } catch {}
+      }
+    } catch (err) {
+      console.error("[FlowLedger refreshAll]", err);
     }
   }, []);
 
@@ -389,8 +450,11 @@ export function App() {
   }, [refreshAll]);
 
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    if (isTauriRuntime()) {
+    let cancelled = false;
+    const unlisteners: (() => void)[] = [];
+    const inTauri = isTauriRuntime();
+
+    if (inTauri) {
       import("@tauri-apps/api/event").then(({ listen }) => {
         listen<string>("agent-data-changed", (event) => {
           refreshAll();
@@ -398,20 +462,62 @@ export function App() {
             showToast(event.payload);
           }
         }).then((fn) => {
-          unlisten = fn;
+          if (cancelled) fn();
+          else unlisteners.push(fn);
+        });
+
+        listen("focus-quick-add", () => {
+          setActiveTab("dashboard");
+          setTimeout(() => quickAddAmountRef.current?.focus(), 60);
+        }).then((fn) => {
+          if (cancelled) fn();
+          else unlisteners.push(fn);
         });
       });
     }
 
+    const pollMs = inTauri ? 15000 : 5000;
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       refreshAll();
-    }, 5000);
+    }, pollMs);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) refreshAll();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      unlisten?.();
+      cancelled = true;
+      for (const fn of unlisteners) fn();
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [refreshAll, showToast]);
+
+  const runMutation = useCallback(
+    async <T,>(
+      op: () => Promise<T>,
+      successMsg?: string | ((result: T) => string | void)
+    ): Promise<T | undefined> => {
+      try {
+        const res = await op();
+        if (typeof successMsg === "function") {
+          const msg = successMsg(res);
+          if (msg) showToast(msg);
+        } else if (successMsg) {
+          showToast(successMsg);
+        }
+        return res;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : String(err || "Operation failed.");
+        showToast(`Error: ${msg}`);
+        return undefined;
+      }
+    },
+    [showToast]
+  );
 
   const handleToggleDensity = useCallback(async () => {
     const nextDensity = density === "comfortable" ? "compact" : "comfortable";
@@ -440,7 +546,7 @@ export function App() {
   }, [density, snapshot, showToast]);
 
   const handleToggleTheme = useCallback(async () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
+    const nextTheme = resolvedDark ? "light" : "dark";
     setTheme(nextTheme);
     saveUiPrefs({ theme: nextTheme });
     setSnapshot((prev) =>
@@ -458,7 +564,7 @@ export function App() {
         setSnapshot(updated);
       } catch {}
     }
-  }, [theme, snapshot]);
+  }, [resolvedDark, snapshot]);
 
   const handleSetUiScale = useCallback(
     (nextScale: number, silent = false) => {
@@ -681,12 +787,16 @@ export function App() {
       ) ||
       activePms.find((pm) => pm.id !== due.paymentMethodId) ||
       activePms[0];
+    const settleCat =
+      snapshot.categories.find((c) => c.id === "cat-settlement") ||
+      snapshot.categories.find((c) => c.kind === "Both") ||
+      snapshot.categories[0];
     setPrefillQuickAdd({
       txType: "BillSettlement",
       amount: due.outstandingDue,
       sourceName: `${due.paymentMethodName} Bill`,
-      categoryId: "cat-settlement",
-      paymentMethodId: defaultPayer ? defaultPayer.id : "pm-upi",
+      categoryId: settleCat ? settleCat.id : undefined,
+      paymentMethodId: defaultPayer ? defaultPayer.id : undefined,
       settlesMethodId: due.paymentMethodId,
       notes: `Bill settlement for ${due.paymentMethodName}`,
     });
@@ -708,43 +818,52 @@ export function App() {
   };
 
   const handleDeleteWithUndo = async (tx: Transaction) => {
-    const updated = await backendService.deleteTransaction(tx.id);
-    setSnapshot(updated);
-    setDeletedUndoTx(tx);
+    await runMutation(async () => {
+      const updated = await backendService.deleteTransaction(tx.id);
+      setSnapshot(updated);
+      setDeletedUndoTx(tx);
+    });
   };
 
   const handleUndoDelete = async () => {
     if (!deletedUndoTx) return;
-    const updated = await backendService.saveTransaction({
-      id: deletedUndoTx.id,
-      timestamp: deletedUndoTx.timestamp,
-      amount: deletedUndoTx.amount,
-      rawExpression: deletedUndoTx.rawExpression,
-      currency: deletedUndoTx.currency,
-      txType: deletedUndoTx.txType,
-      sourceName: deletedUndoTx.sourceName,
-      categoryId: deletedUndoTx.categoryId,
-      paymentMethodId: deletedUndoTx.paymentMethodId,
-      settlesMethodId: deletedUndoTx.settlesMethodId,
-      subscriptionId: deletedUndoTx.subscriptionId,
-      notes: deletedUndoTx.notes,
-      createdBy: deletedUndoTx.createdBy,
-    });
-    setSnapshot(updated);
-    setDeletedUndoTx(null);
-    showToast("Transaction restored.");
+    await runMutation(async () => {
+      const updated = await backendService.saveTransaction({
+        id: deletedUndoTx.id,
+        timestamp: deletedUndoTx.timestamp,
+        amount: deletedUndoTx.amount,
+        rawExpression: deletedUndoTx.rawExpression,
+        currency: deletedUndoTx.currency,
+        txType: deletedUndoTx.txType,
+        sourceName: deletedUndoTx.sourceName,
+        categoryId: deletedUndoTx.categoryId,
+        paymentMethodId: deletedUndoTx.paymentMethodId,
+        settlesMethodId: deletedUndoTx.settlesMethodId,
+        subscriptionId: deletedUndoTx.subscriptionId,
+        notes: deletedUndoTx.notes,
+        createdBy: deletedUndoTx.createdBy,
+      });
+      setSnapshot(updated);
+      setDeletedUndoTx(null);
+    }, "Transaction restored.");
   };
 
   const handleStartBridge = async (port: number) => {
-    const status = await backendService.startAgentBridge(port);
-    setBridgeStatus(status);
-    showToast(`AI Agent Bridge started on ${status.url}`);
+    await runMutation(
+      async () => {
+        const status = await backendService.startAgentBridge(port);
+        setBridgeStatus(status);
+        return status;
+      },
+      (status) => `AI Agent Bridge started on ${status.url}`
+    );
   };
 
   const handleStopBridge = async () => {
-    const status = await backendService.stopAgentBridge();
-    setBridgeStatus(status);
-    showToast("AI Agent Bridge stopped.");
+    await runMutation(async () => {
+      const status = await backendService.stopAgentBridge();
+      setBridgeStatus(status);
+    }, "AI Agent Bridge stopped.");
   };
 
   const handleUpdateSettings = async (newSettings: AppSettings) => {
@@ -754,9 +873,10 @@ export function App() {
       density: newSettings.density,
       theme: newSettings.theme,
     });
-    const s = await backendService.updateSettings(newSettings);
-    setSnapshot(s);
-    showToast("Settings saved.");
+    await runMutation(async () => {
+      const s = await backendService.updateSettings(newSettings);
+      setSnapshot(s);
+    }, "Settings saved.");
   };
 
   const navItems: {
@@ -986,13 +1106,12 @@ export function App() {
           },
           {
             id: "ws-theme",
-            label: theme === "dark" ? "Light Theme" : "Dark Theme",
-            icon:
-              theme === "dark" ? (
-                <Sun className="w-3.5 h-3.5" />
-              ) : (
-                <Moon className="w-3.5 h-3.5" />
-              ),
+            label: resolvedDark ? "Light Theme" : "Dark Theme",
+            icon: resolvedDark ? (
+              <Sun className="w-3.5 h-3.5" />
+            ) : (
+              <Moon className="w-3.5 h-3.5" />
+            ),
             onSelect: handleToggleTheme,
           },
           { type: "divider" },
@@ -1233,12 +1352,12 @@ export function App() {
                   <span
                     className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium shrink-0 ${
                       item.badge === "Live" || item.badge === "Update"
-                        ? "bg-emerald-500/15 text-emerald-400"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                         : String(item.badge).endsWith("!")
-                        ? "bg-rose-500/15 text-rose-400 font-semibold"
+                        ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold"
                         : active
                         ? "bg-white/15 text-white"
-                        : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400"
+                        : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-600 dark:text-zinc-400"
                     }`}
                   >
                     {item.badge}
@@ -1357,8 +1476,8 @@ export function App() {
               }
               className={`h-7 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 bridgeStatus.running
-                  ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
-                  : "orven-btn-glass text-zinc-400 hover:text-white"
+                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                  : "orven-btn-glass text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <Power className="w-3.5 h-3.5" />
@@ -1397,7 +1516,7 @@ export function App() {
                     "AI Agent Bridge — type a natural-language entry or manage MCP below."
                   );
                 }}
-                className="flex-1 h-7.5 py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
+                className="flex-1 h-[30px] py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
               >
                 Ask Agent
               </button>
@@ -1413,10 +1532,10 @@ export function App() {
                     ? "Stop AI Agent HTTP Bridge"
                     : "Start AI Agent HTTP Bridge"
                 }
-                className={`h-7.5 w-7.5 p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                className={`h-[30px] w-[30px] p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                   bridgeStatus.running
-                    ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
-                    : "orven-btn-glass text-zinc-400 hover:text-white"
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                    : "orven-btn-glass text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 <Power className="w-3.5 h-3.5" />
@@ -1612,7 +1731,7 @@ export function App() {
                 aria-label="Toggle Dark / Light Theme"
                 className="h-8 w-8 !p-0"
               >
-                {theme === "dark" ? (
+                {resolvedDark ? (
                   <Sun className="w-3.5 h-3.5 shrink-0 text-amber-400" />
                 ) : (
                   <Moon className="w-3.5 h-3.5 shrink-0 text-slate-700 dark:text-zinc-300" />
@@ -1716,23 +1835,28 @@ export function App() {
                 onValidationMessage={showToast}
                 inputRef={quickAddAmountRef}
                 onCreatePaymentMethod={async ({ name, methodGroup }) => {
-                  const s = await backendService.savePaymentMethod({
-                    id: null,
-                    name,
-                    methodGroup,
-                    isActive: true,
-                  });
-                  setSnapshot(s);
-                  const created = s.paymentMethods.find(
-                    (p) => p.name.toLowerCase() === name.toLowerCase()
+                  return runMutation(
+                    async () => {
+                      const s = await backendService.savePaymentMethod({
+                        id: null,
+                        name,
+                        methodGroup,
+                        isActive: true,
+                      });
+                      setSnapshot(s);
+                      return s.paymentMethods.find(
+                        (p) => p.name.toLowerCase() === name.toLowerCase()
+                      );
+                    },
+                    `Added instrument "${name}".`
                   );
-                  showToast(`Added instrument "${name}".`);
-                  return created;
                 }}
                 onSave={async (input) => {
-                  const s = await backendService.saveTransaction(input);
-                  setSnapshot(s);
-                  showToast(
+                  await runMutation(
+                    async () => {
+                      const s = await backendService.saveTransaction(input);
+                      setSnapshot(s);
+                    },
                     `Saved ${formatCurrency(
                       input.amount,
                       input.currency || currency
@@ -1754,42 +1878,55 @@ export function App() {
                 defaultCurrency={currency}
                 searchInputRef={searchInputRef}
                 onUpdateTransaction={async (input) => {
-                  const s = await backendService.saveTransaction(input);
-                  setSnapshot(s);
-                  showToast("Transaction updated.");
+                  await runMutation(async () => {
+                    const s = await backendService.saveTransaction(input);
+                    setSnapshot(s);
+                  }, "Transaction updated.");
                 }}
                 onDeleteTransaction={handleDeleteWithUndo}
                 onBatchDeleteTransactions={async (ids) => {
-                  const s = await backendService.batchDeleteTransactions(ids);
-                  setSnapshot(s);
-                  showToast(`Deleted ${ids.length} selected transaction(s).`);
+                  await runMutation(async () => {
+                    const s = await backendService.batchDeleteTransactions(ids);
+                    setSnapshot(s);
+                  }, `Deleted ${ids.length} selected transaction(s).`);
                 }}
                 onBatchUpdateTransactions={async (params) => {
-                  const s = await backendService.batchUpdateTransactions(params);
-                  setSnapshot(s);
-                  showToast(`Updated ${params.ids.length} selected transaction(s).`);
+                  await runMutation(async () => {
+                    const s = await backendService.batchUpdateTransactions(params);
+                    setSnapshot(s);
+                  }, `Updated ${params.ids.length} selected transaction(s).`);
                 }}
                 onDuplicateToQuickAdd={handleDuplicateTransaction}
                 onTriggerSubscriptionNow={async (subId) => {
-                  const s = await backendService.triggerSubscriptionNow(subId);
-                  setSnapshot(s);
-                  showToast("Recurring subscription payment logged.");
+                  await runMutation(async () => {
+                    const s = await backendService.triggerSubscriptionNow(subId);
+                    setSnapshot(s);
+                  }, "Recurring subscription payment logged.");
                 }}
                 onApproveAgentDelete={async (id) => {
-                  const s = await backendService.approveAgentDelete(id);
-                  setSnapshot(s);
-                  showToast("Approved agent deletion.");
+                  await runMutation(async () => {
+                    const s = await backendService.approveAgentDelete(id);
+                    setSnapshot(s);
+                  }, "Approved agent deletion.");
                 }}
                 onRejectAgentDelete={async (id) => {
-                  const s = await backendService.rejectAgentDelete(id);
-                  setSnapshot(s);
-                  showToast("Kept transaction.");
+                  await runMutation(async () => {
+                    const s = await backendService.rejectAgentDelete(id);
+                    setSnapshot(s);
+                  }, "Kept transaction.");
                 }}
                 onNotify={showToast}
               />
             </>
           )}
 
+          <Suspense
+            fallback={
+              <div className="py-12 flex items-center justify-center text-xs text-slate-500 dark:text-zinc-400">
+                Loading view...
+              </div>
+            }
+          >
           {activeTab === "subscriptions" && (
             <SubscriptionsView
               subscriptions={snapshot.subscriptions}
@@ -1798,19 +1935,22 @@ export function App() {
               paymentMethods={snapshot.paymentMethods}
               currency={currency}
               onSaveSubscription={async (sub) => {
-                const s = await backendService.saveSubscription(sub);
-                setSnapshot(s);
-                showToast("Recurring rule saved.");
+                await runMutation(async () => {
+                  const s = await backendService.saveSubscription(sub);
+                  setSnapshot(s);
+                }, "Recurring rule saved.");
               }}
               onDeleteSubscription={async (id) => {
-                const s = await backendService.deleteSubscription(id);
-                setSnapshot(s);
-                showToast("Recurring rule deleted.");
+                await runMutation(async () => {
+                  const s = await backendService.deleteSubscription(id);
+                  setSnapshot(s);
+                }, "Recurring rule deleted.");
               }}
               onTriggerNow={async (id) => {
-                const s = await backendService.triggerSubscriptionNow(id);
-                setSnapshot(s);
-                showToast("Logged occurrence & advanced due date.");
+                await runMutation(async () => {
+                  const s = await backendService.triggerSubscriptionNow(id);
+                  setSnapshot(s);
+                }, "Logged occurrence & advanced due date.");
               }}
               onNotify={showToast}
             />
@@ -1823,45 +1963,54 @@ export function App() {
               paymentMethods={snapshot.paymentMethods}
               currency={currency}
               onRenameSource={async (id, newName, catId, pmId) => {
-                const s = await backendService.renameSource(
-                  id,
-                  newName,
-                  catId,
-                  pmId
-                );
-                setSnapshot(s);
-                showToast(`Updated source "${newName}".`);
+                await runMutation(async () => {
+                  const s = await backendService.renameSource(
+                    id,
+                    newName,
+                    catId,
+                    pmId
+                  );
+                  setSnapshot(s);
+                }, `Updated source "${newName}".`);
               }}
               onMergeSources={async (fromId, intoId) => {
-                const s = await backendService.mergeSources(fromId, intoId);
-                setSnapshot(s);
-                showToast("Merged duplicate sources.");
+                await runMutation(async () => {
+                  const s = await backendService.mergeSources(fromId, intoId);
+                  setSnapshot(s);
+                }, "Merged duplicate sources.");
               }}
               onToggleArchiveSource={async (id, isArchived) => {
-                const s = await backendService.toggleArchiveSource(
-                  id,
-                  isArchived
-                );
-                setSnapshot(s);
+                await runMutation(async () => {
+                  const s = await backendService.toggleArchiveSource(
+                    id,
+                    isArchived
+                  );
+                  setSnapshot(s);
+                });
               }}
               onDeleteSource={async (id) => {
-                const s = await backendService.deleteSource(id);
-                setSnapshot(s);
-                showToast("Source removed.");
+                await runMutation(async () => {
+                  const s = await backendService.deleteSource(id);
+                  setSnapshot(s);
+                }, "Source removed.");
               }}
               onDeleteUnusedSources={async () => {
-                const s = await backendService.deleteUnusedSources();
-                setSnapshot(s);
-                showToast("Removed all unused (0-entry) sources.");
+                await runMutation(async () => {
+                  const s = await backendService.deleteUnusedSources();
+                  setSnapshot(s);
+                }, "Removed all unused (0-entry) sources.");
               }}
               onSaveCategory={async (params) => {
-                const s = await backendService.saveCategory(params);
-                setSnapshot(s);
-                showToast(`Saved category "${params.name}".`);
+                await runMutation(async () => {
+                  const s = await backendService.saveCategory(params);
+                  setSnapshot(s);
+                }, `Saved category "${params.name}".`);
               }}
               onDeleteCategory={async (id) => {
-                const s = await backendService.deleteCategory(id);
-                setSnapshot(s);
+                await runMutation(async () => {
+                  const s = await backendService.deleteCategory(id);
+                  setSnapshot(s);
+                }, "Category deleted.");
               }}
               onFilterLedgerBySource={(sourceName) => {
                 setFilters((prev) => ({ ...prev, sourceName }));
@@ -1901,24 +2050,26 @@ export function App() {
                 }))
               }
               onSaveCategoryBudget={async (cat, monthlyBudget) => {
-                const s = await backendService.saveCategory({
-                  id: cat.id,
-                  name: cat.name,
-                  kind: cat.kind,
-                  color: cat.color,
-                  icon: cat.icon,
-                  monthlyBudget,
-                });
-                setSnapshot(s);
-                showToast(`Updated monthly budget for "${cat.name}".`);
+                await runMutation(async () => {
+                  const s = await backendService.saveCategory({
+                    id: cat.id,
+                    name: cat.name,
+                    kind: cat.kind,
+                    color: cat.color,
+                    icon: cat.icon,
+                    monthlyBudget,
+                  });
+                  setSnapshot(s);
+                }, `Updated monthly budget for "${cat.name}".`);
               }}
               onSaveOverallBudget={async (monthlyBudget) => {
-                const s = await backendService.updateSettings({
-                  ...snapshot.settings,
-                  overallMonthlyBudget: monthlyBudget,
-                });
-                setSnapshot(s);
-                showToast("Updated overall monthly budget target.");
+                await runMutation(async () => {
+                  const s = await backendService.updateSettings({
+                    ...snapshot.settings,
+                    overallMonthlyBudget: monthlyBudget,
+                  });
+                  setSnapshot(s);
+                }, "Updated overall monthly budget target.");
               }}
             />
           )}
@@ -1927,17 +2078,19 @@ export function App() {
             <ImportExportView
               snapshot={snapshot}
               onBatchImportTransactions={async (items) => {
-                const s = await backendService.batchSaveTransactions(items);
-                setSnapshot(s);
-                showToast(`Imported ${items.length} transactions.`);
+                await runMutation(async () => {
+                  const s = await backendService.batchSaveTransactions(items);
+                  setSnapshot(s);
+                }, `Imported ${items.length} transactions.`);
               }}
               onRestoreBackup={async (jsonContent, mode) => {
-                const s = await backendService.restoreJsonBackup(
-                  jsonContent,
-                  mode
-                );
-                setSnapshot(s);
-                showToast(`Database restored (${mode} mode).`);
+                await runMutation(async () => {
+                  const s = await backendService.restoreJsonBackup(
+                    jsonContent,
+                    mode
+                  );
+                  setSnapshot(s);
+                }, `Database restored (${mode} mode).`);
               }}
             />
           )}
@@ -1961,34 +2114,40 @@ export function App() {
                 } transactions, ${snapshot.categories.length} categories).`;
               }}
               onToggleAutoStartBridge={async (enabled) => {
-                const s = await backendService.updateSettings({
-                  ...snapshot.settings,
-                  agentApiEnabled: enabled,
+                await runMutation(async () => {
+                  const s = await backendService.updateSettings({
+                    ...snapshot.settings,
+                    agentApiEnabled: enabled,
+                  });
+                  setSnapshot(s);
                 });
-                setSnapshot(s);
               }}
               onBatchSaveFromAgentSimulator={async (agentName, items) => {
-                const s = await backendService.batchSaveTransactions(
-                  items,
-                  agentName
-                );
-                setSnapshot(s);
-                showToast(`Logged ${items.length} entry(s) via ${agentName}.`);
+                await runMutation(async () => {
+                  const s = await backendService.batchSaveTransactions(
+                    items,
+                    agentName
+                  );
+                  setSnapshot(s);
+                }, `Logged ${items.length} entry(s) via ${agentName}.`);
               }}
               onRevertAudit={async (auditId) => {
-                const s = await backendService.revertAgentAudit(auditId);
-                setSnapshot(s);
-                showToast("Reverted AI agent action.");
+                await runMutation(async () => {
+                  const s = await backendService.revertAgentAudit(auditId);
+                  setSnapshot(s);
+                }, "Reverted AI agent action.");
               }}
               onApproveDelete={async (id) => {
-                const s = await backendService.approveAgentDelete(id);
-                setSnapshot(s);
-                showToast("Approved agent deletion.");
+                await runMutation(async () => {
+                  const s = await backendService.approveAgentDelete(id);
+                  setSnapshot(s);
+                }, "Approved agent deletion.");
               }}
               onRejectDelete={async (id) => {
-                const s = await backendService.rejectAgentDelete(id);
-                setSnapshot(s);
-                showToast("Rejected agent deletion.");
+                await runMutation(async () => {
+                  const s = await backendService.rejectAgentDelete(id);
+                  setSnapshot(s);
+                }, "Rejected agent deletion.");
               }}
               onExportSkillFile={(dir, md) =>
                 backendService.exportSkillToPath(dir, md)
@@ -2010,24 +2169,29 @@ export function App() {
               onCheckForUpdates={() => checkForUpdates(false)}
               onUpdateSettings={handleUpdateSettings}
               onMigrateStorageFolder={async (newPath) => {
-                const s = await backendService.migrateStorageFolder(newPath);
-                setSnapshot(s);
-                showToast(`Migrated storage folder to ${newPath}`);
+                await runMutation(async () => {
+                  const s = await backendService.migrateStorageFolder(newPath);
+                  setSnapshot(s);
+                }, `Migrated storage folder to ${newPath}`);
               }}
               onSavePaymentMethod={async (params) => {
-                const s = await backendService.savePaymentMethod(params);
-                setSnapshot(s);
-                showToast(`Saved payment method "${params.name}".`);
+                await runMutation(async () => {
+                  const s = await backendService.savePaymentMethod(params);
+                  setSnapshot(s);
+                }, `Saved payment method "${params.name}".`);
               }}
               onDeletePaymentMethod={async (id) => {
-                const s = await backendService.deletePaymentMethod(id);
-                setSnapshot(s);
-                showToast("Payment instrument deleted.");
+                await runMutation(async () => {
+                  const s = await backendService.deletePaymentMethod(id);
+                  setSnapshot(s);
+                }, "Payment instrument deleted.");
               }}
               onToggleSampleData={async (enable) => {
-                const s = await backendService.toggleSampleData(enable);
-                setSnapshot(s);
-                showToast(
+                await runMutation(
+                  async () => {
+                    const s = await backendService.toggleSampleData(enable);
+                    setSnapshot(s);
+                  },
                   enable
                     ? "Loaded 9 sample transactions & card dues."
                     : "Cleared sample transactions."
@@ -2035,6 +2199,7 @@ export function App() {
               }}
             />
           )}
+          </Suspense>
           </WorkspaceLayoutProvider>
         </main>
       </div>
@@ -2101,15 +2266,19 @@ export function App() {
       />
 
       {/* Release Notes & Update Checker Modal */}
-      <ReleaseNotesModal
-        open={releaseNotesOpen}
-        onClose={() => setReleaseNotesOpen(false)}
-        updateState={updateState}
-        updateInstallState={updateInstallState}
-        onDownloadAndInstallUpdate={handleDownloadAndInstallUpdate}
-        onInstallReadyUpdate={handleInstallReadyUpdate}
-        onCheckForUpdates={() => checkForUpdates(false)}
-      />
+      {releaseNotesOpen && (
+        <Suspense fallback={null}>
+          <ReleaseNotesModal
+            open={releaseNotesOpen}
+            onClose={() => setReleaseNotesOpen(false)}
+            updateState={updateState}
+            updateInstallState={updateInstallState}
+            onDownloadAndInstallUpdate={handleDownloadAndInstallUpdate}
+            onInstallReadyUpdate={handleInstallReadyUpdate}
+            onCheckForUpdates={() => checkForUpdates(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Floating Toast Notification */}
       {(deletedUndoTx || toastMessage) && (

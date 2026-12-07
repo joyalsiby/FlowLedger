@@ -1,6 +1,32 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.200 App-Wide Responsive Overhaul, In-App Updater & UI Zoom Dropdown**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.300 Security Hardening, Data Integrity, UI Audit Polish & Automated Test Suite**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.300] — 2026-12-08: Security Hardening, Data Integrity, UI Audit Polish & Automated Test Suite
+
+- **Security Hardening (`src-tauri/src/agent_api.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/mirror.rs`, `src-tauri/tauri.conf.json`, `agent-bridge/http-bridge.mjs`, `vite.config.ts`, `src/utils/exporters.ts`)**:
+  - Removed wildcard `Access-Control-Allow-Origin: *` across both Rust and Node HTTP bridges; replaced with an exact local-origin allowlist + `Vary: Origin`, fail-closed constant-time Bearer token authentication on `/api/context`, `/api/snapshot`, and all mutations, minimal unauthenticated `/api/health`, 5 MB request size cap (HTTP 413), and restricted `/api/rpc` to safe ledger commands.
+  - Enforced strict Tauri WebView CSP in `src-tauri/tauri.conf.json`.
+  - Added pure-Rust FIPS 180-4 SHA-256 checksum verification against `SHA256SUMS.txt`, HTTPS-only redirects (`--proto =https --proto-redir =https`), and System32 `curl.exe` execution in `download_app_update`, plus hardened `open_external_url`.
+  - Replaced `Function(...)` in `agent-bridge/http-bridge.mjs`'s `evalMathExpression` with a deterministic recursive-descent math parser.
+  - Neutralized CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) across Rust mirrors, Node mirrors, and frontend CSV exports, and redacted `agentApiToken` from `expenses_mirror.json`, HTTP snapshots, and exported JSON backups.
+- **Data Integrity & Rust–Node Backend Parity (`src-tauri/src/db.rs`, `src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/mirror.rs`, `src-tauri/src/seed.rs`, `agent-bridge/http-bridge.mjs`, `agent-bridge/mcp-server.mjs`)**:
+  - Synchronized all 7 SQLite indexes (`idx_tx_timestamp`, `idx_tx_type`, `idx_tx_source`, `idx_tx_category`, `idx_tx_payment`, `idx_tx_settles`, `idx_tx_pending`), schema v1 migration (`source_fallback`, `pm_fallback`, `PRAGMA user_version = 1`), default category palette, and `pm-autodebit` naming between Rust and Node.
+  - Preserved historical source and payment instrument names when deleting a source or payment method (`COALESCE(s.name, t.source_fallback, 'General')`).
+  - Made `upsert_transaction` FK-safe if default categories/methods are deleted, stopped overwriting source defaults on edits of existing transactions, and wrapped all multi-statement mutations in explicit SQLite transactions.
+  - Upgraded `restore_json_backup` to checkpoint WAL before taking a safety backup and atomically restore all 7 tables (`categories`, `payment_methods`, `sources`, `subscriptions`, `transactions`, `agent_audit_log`, and safe `app_settings`).
+  - Hardened `migrate_storage_folder` to back up any existing target vault and clear stale `-wal`/`-shm` sidecars before copy, added Windows cloud-sync rename retries, wired the `Ctrl+Alt+E` global desktop shortcut and graceful exit flush, and added `AutoLog` due-subscription processing + calendar-aware month advancement in both Rust and Node.
+  - Updated `agent-bridge/mcp-server.mjs` to flush mirrors on delete-request, preserve JSON-RPC error `id`, use currency-aware audit summaries, and notify the live desktop HTTP bridge (`/api/agent/notify`).
+- **Frontend Stability, Performance & UI Integrity (`src/App.tsx`, `src/services/backend.ts`, `src/components/ErrorBoundary.tsx`, `src/components/ui/OrvenUI.tsx`, `src/components/*.tsx`, `src/utils/*.ts`)**:
+  - Fixed `rpcCall` to throw real backend application errors instead of silently falling back to `localStorage`, wrapped mutations in centralized error handling with toast feedback, and added a top-level React `ErrorBoundary`.
+  - Code-split non-Dashboard views with `React.lazy` + `Suspense` and dynamically loaded `xlsx`, `jspdf`, and `jspdf-autotable` on demand.
+  - Fixed Quick-Add stale timestamps, dynamic MCP script path in `AiAgentsView`, reactive `system` theme listener, local-timezone export filenames & custom date math, PDF Card Dues table rendering, budget pacing remaining-days calculation, and mixed-currency indicators.
+  - Fixed all 23 invalid Tailwind v3 utility classes (`h-7.5`, `w-7.5`, `h-8.5`, `py-0.2`, `/12`, `/22`) so buttons, badges, and focus rings render as designed; added keyboard navigation to `OrvenSelect` and context submenus, focus trapping to dialogs, and a touch/keyboard action menu button on narrow-mode ledger cards.
+- **Testing, Strict TS, CI & Docs (`tests/flowledger.test.mjs`, `tsconfig.json`, `package.json`, `.github/workflows/build-release.yml`, `docs/USER_GUIDE.md`, `agent-bridge/SKILL.md`)**:
+  - Enabled `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`.
+  - Added automated Node SQLite/HTTP test suite (`npm test`) and Rust `#[cfg(test)]` unit tests, wired both + Git tag mismatch validation into `.github/workflows/build-release.yml`, and refreshed documentation.
 
 ---
 

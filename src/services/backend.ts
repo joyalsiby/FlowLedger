@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   AppSettings,
   DateRangePreset,
@@ -5,6 +6,7 @@ import {
   SaveTransactionInput,
   SubscriptionRule,
 } from "../types";
+import { getNowIsoLocal, getTodayDateString } from "../utils/formatters";
 
 export interface AgentBridgeStatus {
   running: boolean;
@@ -13,6 +15,7 @@ export interface AgentBridgeStatus {
   startedAt?: string | null;
   storageFolder: string;
   token?: string;
+  mcpServerPath?: string;
 }
 
 const LOCAL_STORAGE_KEY = "flowledger_offline_snapshot_v3";
@@ -67,7 +70,7 @@ export function loadUiPrefs(): UiPrefs {
         uiScale:
           parsed.uiScale !== undefined
             ? clampUiScale(Number(parsed.uiScale))
-            : 105,
+            : UI_SCALE_DEFAULT,
         sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
         storageFolder: parsed.storageFolder || undefined,
         datePreset: validPresets.includes(parsed.datePreset)
@@ -79,7 +82,7 @@ export function loadUiPrefs(): UiPrefs {
   return {
     density: "comfortable",
     theme: "dark",
-    uiScale: 105,
+    uiScale: UI_SCALE_DEFAULT,
     sidebarCollapsed: false,
     datePreset: "month",
   };
@@ -103,8 +106,14 @@ async function tauriInvoke<T>(
   cmd: string,
   args?: Record<string, unknown>
 ): Promise<T> {
-  const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
+}
+
+class BackendApplicationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BackendApplicationError";
+  }
 }
 
 async function fetchWithTimeout(
@@ -143,13 +152,25 @@ async function rpcCall<T>(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cmd, args: args || {} }),
     });
-    if (res.ok) {
-      const json = await res.json();
-      if (json.ok) {
+    if (res.status !== 404 && res.status !== 502 && res.status !== 503) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         return applyUiPrefsToSnapshot(json.data) as T;
       }
+      if (json && json.ok === false) {
+        throw new BackendApplicationError(
+          json.message || `Command '${cmd}' failed.`
+        );
+      }
+      if (res.status >= 400) {
+        throw new BackendApplicationError(
+          `Backend error (HTTP ${res.status}) running '${cmd}'.`
+        );
+      }
     }
-  } catch {}
+  } catch (err) {
+    if (err instanceof BackendApplicationError) throw err;
+  }
 
   // Tier 3: Try standalone HTTP bridge on 127.0.0.1:7420/api/rpc
   try {
@@ -172,13 +193,20 @@ async function rpcCall<T>(
       headers,
       body: JSON.stringify({ cmd, args: args || {} }),
     });
-    if (res.ok) {
-      const json = await res.json();
-      if (json.ok) {
+    if (res.status !== 404 && res.status !== 502 && res.status !== 503) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         return applyUiPrefsToSnapshot(json.data) as T;
       }
+      if (json && json.ok === false) {
+        throw new BackendApplicationError(
+          json.message || `Bridge command '${cmd}' failed.`
+        );
+      }
     }
-  } catch {}
+  } catch (err) {
+    if (err instanceof BackendApplicationError) throw err;
+  }
 
   // Tier 4: Execute directly against persistent local snapshot
   return executeLocalFallbackCommand(cmd, args || {}) as unknown as T;
@@ -794,7 +822,7 @@ function executeLocalFallbackCommand(
       const sub = snap.subscriptions.find((s) => s.id === args.id);
       if (sub) {
         upsertLocalTx(snap, {
-          timestamp: new Date().toISOString().slice(0, 16),
+          timestamp: getNowIsoLocal(),
           amount: sub.amount,
           txType: "Expense",
           sourceName: sub.sourceName,
@@ -803,9 +831,30 @@ function executeLocalFallbackCommand(
           subscriptionId: sub.id,
           notes: sub.notes || `Recurring ${sub.frequency} payment`,
         });
-        const next = new Date(sub.nextDueDate);
-        next.setDate(next.getDate() + (sub.frequency === "Weekly" ? 7 : 30));
-        sub.nextDueDate = next.toISOString().slice(0, 10);
+        const [y, m, d] = (sub.nextDueDate || getTodayDateString())
+          .split("-")
+          .map(Number);
+        const base = new Date(y || 2026, (m || 1) - 1, d || 1);
+        if (sub.frequency === "Weekly") {
+          base.setDate(base.getDate() + 7);
+        } else if (sub.frequency === "CustomDays") {
+          base.setDate(base.getDate() + Math.max(1, sub.customIntervalDays || 30));
+        } else {
+          const addMonths =
+            sub.frequency === "Quarterly"
+              ? 3
+              : sub.frequency === "Yearly"
+              ? 12
+              : 1;
+          const totalM = base.getFullYear() * 12 + base.getMonth() + addMonths;
+          const ty = Math.floor(totalM / 12);
+          const tm = ((totalM % 12) + 12) % 12;
+          const maxD = new Date(ty, tm + 1, 0).getDate();
+          base.setFullYear(ty, tm, Math.min(base.getDate(), maxD));
+        }
+        sub.nextDueDate = `${base.getFullYear()}-${String(
+          base.getMonth() + 1
+        ).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`;
       }
       return saveAndReturn(snap);
     }
@@ -1017,8 +1066,17 @@ function getOrInitLocalSnapshot(): FullDatabaseSnapshot {
         id: "cat-salary",
         name: "Salary & Freelance",
         kind: "Income",
-        color: "#16a34a",
+        color: "#22c55e",
         icon: "Briefcase",
+        monthlyBudget: null,
+        currentMonthSpent: 0,
+      },
+      {
+        id: "cat-invest",
+        name: "Interest & Returns",
+        kind: "Income",
+        color: "#16a34a",
+        icon: "TrendingUp",
         monthlyBudget: null,
         currentMonthSpent: 0,
       },
@@ -1035,7 +1093,7 @@ function getOrInitLocalSnapshot(): FullDatabaseSnapshot {
         id: "cat-settlement",
         name: "Bill Settlement",
         kind: "Both",
-        color: "#0284c7",
+        color: "#3b82f6",
         icon: "CreditCard",
         monthlyBudget: null,
         currentMonthSpent: 0,
@@ -1095,13 +1153,11 @@ function getOrInitLocalSnapshot(): FullDatabaseSnapshot {
       defaultCurrency: "INR",
       theme: prefs.theme,
       density: prefs.density,
-      overallMonthlyBudget: 50000,
+      overallMonthlyBudget: null,
       globalHotkey: "CommandOrControl+Alt+E",
       agentApiEnabled: true,
       agentApiPort: 7420,
-      agentApiToken: `fl_${Math.random().toString(36).slice(2, 14)}${Math.random()
-        .toString(36)
-        .slice(2, 14)}`,
+      agentApiToken: generateSecureFallbackToken(),
       requireDeleteConfirmation: true,
       sampleDataLoaded: false,
     },
@@ -1109,6 +1165,19 @@ function getOrInitLocalSnapshot(): FullDatabaseSnapshot {
   recomputeDerived(initial);
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initial));
   return initial;
+}
+
+function generateSecureFallbackToken(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  }
+  return (
+    "fl_" +
+    Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+  );
 }
 
 function upsertLocalTx(

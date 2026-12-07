@@ -8,10 +8,10 @@ This document catalogs every dependency, runtime requirement, port, and file pat
 
 | Component | Version / Engine | Purpose |
 | :--- | :--- | :--- |
-| **Node.js** | `v26.13.1` (or `>= 22.5.0`) | Runs Vite build tool and built-in `node:sqlite` (`DatabaseSync`) WAL driver for `agent-bridge/` |
-| **TypeScript** | `~5.6.2` | Strict static typechecking across `src/` |
-| **Vite** | `^5.4.11` | Frontend bundler + dev server on `http://localhost:1420` + embedded `/__flowledger/*` SQLite WAL middleware |
-| **Rust / Cargo** | `edition = "2021"` (`rustc >= 1.77`) | Compiles native Windows Tauri v2 binary and `.msi` / NSIS `.exe` installer |
+| **Node.js** | `v26.14.0` (or `>= 22.5.0`) | Runs Vite build tool, built-in `node:sqlite` (`DatabaseSync`) WAL driver for `agent-bridge/`, and `node:test` automated test suite |
+| **TypeScript** | `~5.6.2` | Strict static typechecking (`strict`, `noUnusedLocals`, `noUnusedParameters`) across `src/` |
+| **Vite** | `^5.4.11` | Frontend bundler (with lazy view & exporter chunks) + dev server on `http://localhost:1420` + origin-checked `/__flowledger/*` SQLite WAL middleware |
+| **Rust / Cargo** | `edition = "2021"` (`rustc >= 1.77`, locked via `src-tauri/Cargo.lock`) | Compiles native Windows Tauri v2 binary, runs `cargo test --locked` unit tests, and packages `.msi` / NSIS `.exe` installers |
 | **Windows WebView2** | Native OS WebView2 | Renders UI natively on Windows 10/11 without bundling Chromium (keeps installer ~5–12 MB) |
 
 ---
@@ -27,8 +27,8 @@ This document catalogs every dependency, runtime requirement, port, and file pat
 | `@tauri-apps/plugin-dialog` | `^2.0.3` | Native Windows folder picker dialog for changing Storage Folder |
 | `@tauri-apps/plugin-fs` | `^2.0.3` | Native filesystem permissions in Tauri v2 |
 | `@tauri-apps/plugin-global-shortcut` | `^2.0.3` | Global Windows hotkey (`Ctrl+Alt+E`) registration |
-| `xlsx` | `^0.18.5` | Parses `.csv`/`.xlsx` files in the Bulk Statement Importer and generates formatted `.xlsx` workbooks with Summary Totals and Card Dues sheets |
-| `jspdf` & `jspdf-autotable` | `^2.5.2` / `^3.8.4` | Generates printable A4 `.pdf` financial statements with summary cards and paginated transaction tables |
+| `xlsx` | `^0.18.5` | Dynamically imported on demand to parse `.csv`/`.xlsx` files in the Bulk Statement Importer and generate formatted `.xlsx` workbooks with Summary Totals and Card Dues sheets |
+| `jspdf` & `jspdf-autotable` | `^2.5.2` / `^3.8.4` | Dynamically imported on demand to generate printable A4 `.pdf` financial statements with summary cards, card dues tables, and paginated transaction tables |
 
 ### Development Dependencies (`devDependencies`)
 | Package | Version | Why It Is Used |
@@ -59,11 +59,12 @@ This document catalogs every dependency, runtime requirement, port, and file pat
 
 ## 4. Built-in Node.js Modules Used by `agent-bridge/`
 
-Both `agent-bridge/http-bridge.mjs` and `agent-bridge/mcp-server.mjs` have **zero external npm dependencies** and use only Node.js built-ins:
-- `node:sqlite` (`DatabaseSync` with `PRAGMA journal_mode = WAL;`)
-- `node:http` (Local REST API server on `127.0.0.1:7420`)
+Both `agent-bridge/http-bridge.mjs`, `agent-bridge/mcp-server.mjs`, and `tests/flowledger.test.mjs` have **zero external npm dependencies** and use only Node.js built-ins:
+- `node:sqlite` (`DatabaseSync` with `PRAGMA journal_mode = WAL;` and 7 transaction indexes)
+- `node:http` (Local REST API server on `127.0.0.1:7420` with exact local-origin CORS allowlist and constant-time Bearer token auth)
 - `node:readline` (JSON-RPC 2.0 stdio transport for the MCP Server)
-- `node:fs`, `node:path`, `node:os`, `node:crypto`, `node:child_process`
+- `node:test` & `node:assert/strict` (Automated Node test suite via `npm test`)
+- `node:fs`, `node:path`, `node:os`, `node:crypto`, `node:child_process`, `node:events`
 
 ---
 
@@ -72,10 +73,10 @@ Both `agent-bridge/http-bridge.mjs` and `agent-bridge/mcp-server.mjs` have **zer
 | Resource | Default Value / Location | Notes |
 | :--- | :--- | :--- |
 | **Vite Dev Server** | `http://localhost:1420` | Includes `/__flowledger/rpc` and `/__flowledger/bridge/*` middleware |
-| **AI Agent HTTP Bridge** | `http://127.0.0.1:7420` | Startable/stoppable from inside the app UI; port configurable in **AI & Agents**; protected by local Bearer token (`agent_api_token` in `app_settings`) |
+| **AI Agent HTTP Bridge** | `http://127.0.0.1:7420` | Startable/stoppable from inside the app UI; port configurable in **AI & Agents**; exact local-origin CORS allowlist; fail-closed constant-time Bearer token (`agent_api_token` in `app_settings`) required on `/api/context`, `/api/snapshot`, and all mutations |
 | **Bootstrap Config** | `%APPDATA%\FlowLedger\bootstrap_config.json` | Stores the active `storageFolder` path (falls back to `./data/bootstrap_config.json` if `%APPDATA%` is restricted) |
-| **Primary SQLite DB** | `<storageFolder>\expenses.db` | Runs in `WAL` mode with `busy_timeout = 5000` |
-| **Live JSON Mirror** | `<storageFolder>\expenses_mirror.json` | Written atomically (`.tmp` → rename) 1.5s after any database change |
-| **Live CSV Mirror** | `<storageFolder>\expenses_mirror.csv` | UTF-8 with BOM (`\uFEFF`) written atomically 1.5s after any database change |
+| **Primary SQLite DB** | `<storageFolder>\expenses.db` | Runs in `WAL` mode with `busy_timeout = 5000`, `PRAGMA user_version = 1`, and 7 transaction indexes |
+| **Live JSON Mirror** | `<storageFolder>\expenses_mirror.json` | Written atomically (`.tmp` → retry rename) 1.5s after any database change; `agentApiToken` is redacted |
+| **Live CSV Mirror** | `<storageFolder>\expenses_mirror.csv` | UTF-8 with BOM (`\uFEFF`) written atomically 1.5s after any database change with CSV formula-injection guards |
 | **Reusable UI Library** | `src/components/ui/OrvenUI.tsx` | Exports `SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `SectionHeader`, `EmptyStateBox`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `KpiCardHeader`, `OrvenTrajectoryChart`, `OrvenDonutRing`, `OrvenRhythmMatrix`, `FloatingPortalPopover`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `ConfirmModal`, `OrvenContextMenuProvider`, `WorkspaceLayoutProvider`, `useWorkspaceLayout` |
-| **In-App Updater Staging** | `%TEMP%\FlowLedger-Updates\` | Stores verified `.exe`/`.msi` installers downloaded in-app via `download_app_update` before launching `install_downloaded_update` |
+| **In-App Updater Staging** | `%TEMP%\FlowLedger-Updates\` | Stores SHA-256 verified `.exe`/`.msi` installers downloaded in-app via `download_app_update` (checked against `SHA256SUMS.txt` using pure-Rust FIPS 180-4 SHA-256) before launching `install_downloaded_update` |

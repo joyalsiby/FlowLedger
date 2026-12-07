@@ -107,13 +107,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
     setQuery("");
     setActiveIdx(0);
     const t = setTimeout(() => inputRef.current?.focus(), 15);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      prevFocus?.focus?.();
+    };
   }, [open]);
 
   // Parse inline quick-log syntax like "340 swiggy upi" or "> 250 + 50 coffee"
@@ -490,6 +495,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         setActiveIdx((i) =>
           commands.length ? (i - 1 + commands.length) % commands.length : 0
         );
+      } else if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       } else if (e.key === "Enter" && commands[activeIdx]) {
         e.preventDefault();
         const chosen = commands[activeIdx];
@@ -511,6 +532,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"

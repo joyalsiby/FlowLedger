@@ -171,6 +171,13 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
     openContextMenu(e, entries);
   };
   const metrics = computeSummaryMetrics(periodTransactions);
+  const distinctCurrencies = Array.from(
+    new Set(
+      periodTransactions
+        .filter((t) => !t.pendingDelete && t.currency)
+        .map((t) => t.currency)
+    )
+  );
   const totalUnsettledDues = cardDues.reduce(
     (sum, d) => sum + d.outstandingDue,
     0
@@ -238,6 +245,16 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
         </div>
       )}
 
+      {distinctCurrencies.length > 1 && (
+        <div className="px-3 py-1.5 rounded-xl bg-amber-500/[0.09] text-amber-700 dark:text-amber-300 text-[11px] flex items-center justify-between gap-2">
+          <span>
+            Mixed currencies in view ({distinctCurrencies.join(", ")}) — KPI
+            totals are summed nominally in {currency} without live FX
+            conversion.
+          </span>
+        </div>
+      )}
+
       {/* Balanced 4-Card KPI Strip (Health diagnostics live in Analytics & Budgets) */}
       <div className="fl-grid-kpi-4 fl-grid-gap">
         {/* 1. Period Income */}
@@ -272,7 +289,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "Income"
-                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
+                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/[0.12] dark:ring-white/[0.16]"
                 : ""
             }`}
           >
@@ -329,7 +346,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "Expense"
-                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
+                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/[0.12] dark:ring-white/[0.16]"
                 : ""
             }`}
           >
@@ -463,7 +480,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "OtherIn"
-                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
+                ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/[0.12] dark:ring-white/[0.16]"
                 : ""
             }`}
           >

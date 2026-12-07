@@ -21,37 +21,74 @@ impl MirrorCoordinator {
     pub fn schedule_mirror(&self, storage_folder: PathBuf) {
         let now = Instant::now();
         {
-            let mut lock = self.last_trigger.lock().unwrap();
+            let mut lock = self.last_trigger.lock().unwrap_or_else(|e| e.into_inner());
             *lock = Some(now);
         }
         let trigger_ref = self.last_trigger.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(1500));
             let should_run = {
-                let lock = trigger_ref.lock().unwrap();
+                let lock = trigger_ref.lock().unwrap_or_else(|e| e.into_inner());
                 lock.map(|t| t == now).unwrap_or(false)
             };
             if should_run {
-                let _ = write_mirrors_now(&storage_folder);
+                if let Err(err) = write_mirrors_now(&storage_folder) {
+                    eprintln!("[FlowLedger] Mirror write failed: {}", err);
+                }
             }
         });
     }
+
+    pub fn cancel_pending(&self) {
+        let mut lock = self.last_trigger.lock().unwrap_or_else(|e| e.into_inner());
+        *lock = None;
+    }
+}
+
+fn atomic_replace_file(tmp_path: &Path, final_path: &Path, bytes: &[u8]) -> Result<(), String> {
+    {
+        let mut f = fs::File::create(tmp_path).map_err(|e| e.to_string())?;
+        f.write_all(bytes).map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| e.to_string())?;
+    }
+
+    // Retry rename briefly for Windows cloud-sync (OneDrive / Google Drive) transient locks
+    let mut last_err = None;
+    for attempt in 0..3 {
+        match fs::rename(tmp_path, final_path) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last_err = Some(e);
+                if attempt < 2 {
+                    std::thread::sleep(Duration::from_millis(120));
+                }
+            }
+        }
+    }
+
+    // Fallback: direct overwrite if rename was blocked on Windows, then clean up .tmp
+    if fs::write(final_path, bytes).is_ok() {
+        let _ = fs::remove_file(tmp_path);
+        return Ok(());
+    }
+
+    Err(last_err
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| "Failed to replace mirror file".to_string()))
 }
 
 pub fn write_mirrors_now(storage_folder: &Path) -> Result<(), String> {
     let conn = open_db(storage_folder).map_err(|e| e.to_string())?;
-    let snapshot = load_full_snapshot(&conn, storage_folder).map_err(|e| e.to_string())?;
+    let mut snapshot = load_full_snapshot(&conn, storage_folder).map_err(|e| e.to_string())?;
+
+    // Never persist the local HTTP Bearer token into cloud-synced JSON mirror files
+    snapshot.settings.agent_api_token = None;
 
     // 1. Atomic write for expenses_mirror.json
     let json_tmp = storage_folder.join("expenses_mirror.json.tmp");
     let json_final = storage_folder.join("expenses_mirror.json");
     let json_bytes = serde_json::to_vec_pretty(&snapshot).map_err(|e| e.to_string())?;
-    {
-        let mut f = fs::File::create(&json_tmp).map_err(|e| e.to_string())?;
-        f.write_all(&json_bytes).map_err(|e| e.to_string())?;
-        f.sync_all().map_err(|e| e.to_string())?;
-    }
-    fs::rename(&json_tmp, &json_final).map_err(|e| e.to_string())?;
+    atomic_replace_file(&json_tmp, &json_final, &json_bytes)?;
 
     // 2. Atomic write for expenses_mirror.csv (UTF-8 with BOM for Excel ₹ compatibility)
     let csv_tmp = storage_folder.join("expenses_mirror.csv.tmp");
@@ -87,20 +124,47 @@ pub fn write_mirrors_now(storage_folder: &Path) -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    {
-        let mut f = fs::File::create(&csv_tmp).map_err(|e| e.to_string())?;
-        f.write_all(&csv_buf).map_err(|e| e.to_string())?;
-        f.sync_all().map_err(|e| e.to_string())?;
-    }
-    fs::rename(&csv_tmp, &csv_final).map_err(|e| e.to_string())?;
+    atomic_replace_file(&csv_tmp, &csv_final, &csv_buf)?;
 
     Ok(())
 }
 
-fn escape_csv(val: &str) -> String {
-    if val.contains(',') || val.contains('"') || val.contains('\n') || val.contains('\r') {
-        format!("\"{}\"", val.replace('"', "\"\""))
+/// Neutralizes CSV formula injection (Excel DDE/formula execution) and quotes special characters.
+pub fn escape_csv(val: &str) -> String {
+    let trimmed_start = val.trim_start_matches(' ');
+    let needs_formula_guard = trimmed_start
+        .chars()
+        .next()
+        .map(|c| matches!(c, '=' | '+' | '-' | '@' | '\t' | '\r'))
+        .unwrap_or(false);
+
+    let guarded = if needs_formula_guard {
+        format!("'{}", val)
     } else {
         val.to_string()
+    };
+
+    if guarded.contains(',')
+        || guarded.contains('"')
+        || guarded.contains('\n')
+        || guarded.contains('\r')
+    {
+        format!("\"{}\"", guarded.replace('"', "\"\""))
+    } else {
+        guarded
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::escape_csv;
+
+    #[test]
+    fn guards_formula_injection_and_quotes() {
+        assert_eq!(escape_csv("=SUM(A1:A2)"), "'=SUM(A1:A2)");
+        assert_eq!(escape_csv("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0");
+        assert_eq!(escape_csv("@HYPERLINK(\"http://x\")"), "\"'@HYPERLINK(\"\"http://x\"\")\"");
+        assert_eq!(escape_csv("Swiggy, India"), "\"Swiggy, India\"");
+        assert_eq!(escape_csv("Plain Merchant"), "Plain Merchant");
     }
 }

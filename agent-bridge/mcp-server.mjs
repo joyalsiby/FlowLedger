@@ -9,6 +9,7 @@
 
 import readline from "node:readline";
 import crypto from "node:crypto";
+import http from "node:http";
 import {
   getStorageFolder,
   openDb,
@@ -17,7 +18,34 @@ import {
   evalMathExpression,
   writeMirrorsNow,
   getLocalIsoNow,
+  currencySymbol,
+  ensureAgentApiToken,
 } from "./http-bridge.mjs";
+
+function notifyDesktopBridge(port, token) {
+  if (!token) return;
+  try {
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: Number(port) || 7420,
+        path: "/api/agent/notify",
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        timeout: 400,
+      },
+      (res) => {
+        res.resume();
+      }
+    );
+    req.on("error", () => {});
+    req.on("timeout", () => req.destroy());
+    req.end("{}");
+  } catch {}
+}
 
 const TOOLS = [
   {
@@ -99,51 +127,66 @@ function handleToolCall(name, args = {}) {
       const items = Array.isArray(args.transactions) ? args.transactions : [];
       const createdIds = [];
       const descs = [];
+      const defaultCurRow = db
+        .prepare("SELECT value FROM app_settings WHERE key = 'default_currency'")
+        .get();
+      const defaultCur = defaultCurRow?.value || "INR";
 
-      for (const item of items) {
-        const amt =
-          typeof item.amount === "number"
-            ? item.amount
-            : evalMathExpression(item.rawExpression || "0");
-        const id = upsertTransaction(db, {
-          ...item,
-          amount: amt,
-          createdBy: `agent:${agentName}`,
-        });
-        createdIds.push(id);
-        descs.push(`₹${amt.toFixed(2)} at ${item.sourceName}`);
+      db.exec("BEGIN IMMEDIATE;");
+      try {
+        for (const item of items) {
+          const amt =
+            typeof item.amount === "number"
+              ? item.amount
+              : evalMathExpression(item.rawExpression || "0");
+          const id = upsertTransaction(db, {
+            ...item,
+            amount: amt,
+            createdBy: `agent:${agentName}`,
+          });
+          createdIds.push(id);
+          const sym = currencySymbol(item.currency || defaultCur);
+          descs.push(`${sym}${amt.toFixed(2)} at ${item.sourceName}`);
+        }
+
+        const summary = `[${agentName}] Logged ${createdIds.length} transaction(s): ${descs.join(", ")}`;
+        db.prepare(
+          `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+           VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
+        ).run(
+          `audit-${crypto.randomUUID()}`,
+          getLocalIsoNow(true),
+          agentName,
+          summary,
+          JSON.stringify({ createdIds })
+        );
+        db.exec("COMMIT;");
+
+        writeMirrorsNow(storageFolder);
+        const snap = loadSnapshot(db, storageFolder);
+        notifyDesktopBridge(snap.settings.agentApiPort, ensureAgentApiToken(db));
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  summary,
+                  createdIds,
+                  cardDues: snap.cardDues,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      } catch (err) {
+        try {
+          db.exec("ROLLBACK;");
+        } catch {}
+        throw err;
       }
-
-      const summary = `[${agentName}] Logged ${createdIds.length} transaction(s): ${descs.join(", ")}`;
-      db.prepare(
-        `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-         VALUES (?, ?, ?, 'batch_create', ?, ?, 0)`
-      ).run(
-        `audit-${crypto.randomUUID()}`,
-        getLocalIsoNow(true),
-        agentName,
-        summary,
-        JSON.stringify({ createdIds })
-      );
-
-      writeMirrorsNow(storageFolder);
-      const snap = loadSnapshot(db, storageFolder);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(
-              {
-                summary,
-                createdIds,
-                cardDues: snap.cardDues,
-              },
-              null,
-              2
-            ),
-          },
-        ],
-      };
     }
 
     if (name === "get_financial_summary") {
@@ -183,21 +226,38 @@ function handleToolCall(name, args = {}) {
 
     if (name === "request_delete_transactions") {
       const agentName = args.agentName || "mcp-agent";
-      const ids = args.transactionIds || [];
-      const stmt = db.prepare("UPDATE transactions SET pending_delete = 1 WHERE id = ?");
-      for (const id of ids) stmt.run(id);
+      const ids = Array.isArray(args.transactionIds) ? args.transactionIds : [];
+      let summary = "";
 
-      const summary = `[${agentName}] Flagged ${ids.length} transaction(s) for deletion confirmation (${args.reason || "requested in chat"})`;
-      db.prepare(
-        `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-         VALUES (?, ?, ?, 'request_delete', ?, ?, 0)`
-      ).run(
-        `audit-${crypto.randomUUID()}`,
-        getLocalIsoNow(true),
-        agentName,
-        summary,
-        JSON.stringify({ flaggedDeleteIds: ids })
-      );
+      db.exec("BEGIN IMMEDIATE;");
+      try {
+        const stmt = db.prepare("UPDATE transactions SET pending_delete = 1 WHERE id = ?");
+        for (const id of ids) stmt.run(id);
+
+        summary = `[${agentName}] Flagged ${ids.length} transaction(s) for deletion confirmation (${args.reason || "requested in chat"})`;
+        db.prepare(
+          `INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+           VALUES (?, ?, ?, 'request_delete', ?, ?, 0)`
+        ).run(
+          `audit-${crypto.randomUUID()}`,
+          getLocalIsoNow(true),
+          agentName,
+          summary,
+          JSON.stringify({ flaggedDeleteIds: ids })
+        );
+        db.exec("COMMIT;");
+      } catch (err) {
+        try {
+          db.exec("ROLLBACK;");
+        } catch {}
+        throw err;
+      }
+
+      writeMirrorsNow(storageFolder);
+      const portRow = db
+        .prepare("SELECT value FROM app_settings WHERE key = 'agent_api_port'")
+        .get();
+      notifyDesktopBridge(portRow?.value || 7420, ensureAgentApiToken(db));
 
       return {
         content: [{ type: "text", text: summary }],
@@ -213,8 +273,10 @@ function handleToolCall(name, args = {}) {
 const rl = readline.createInterface({ input: process.stdin, terminal: false });
 rl.on("line", (line) => {
   if (!line.trim()) return;
+  let parsedId = null;
   try {
     const msg = JSON.parse(line);
+    parsedId = msg.id ?? null;
     if (msg.method === "initialize") {
       process.stdout.write(
         JSON.stringify({
@@ -253,7 +315,7 @@ rl.on("line", (line) => {
     process.stdout.write(
       JSON.stringify({
         jsonrpc: "2.0",
-        id: null,
+        id: parsedId,
         error: { code: -32603, message: String(err.message || err) },
       }) + "\n"
     );

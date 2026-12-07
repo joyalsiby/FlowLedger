@@ -120,7 +120,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | :--- | :--- |
 | ⬇️ **Windows Installer (`.exe` / `.msi`)** | Download `FlowLedger-v*-x64-setup.exe` (or `.msi`) from the [latest GitHub Release](https://github.com/joyalsiby/FlowLedger/releases/latest) and run it. |
 | 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and launch **[scripts/launch-flowledger.vbs](scripts/launch-flowledger.vbs)** (or run `scripts/create-shortcut.ps1` to generate a local `FlowLedger.lnk`) for a chromeless Windows 11 window. |
-| 🔄 **In-App Updates & Release Notes** | Built in: open **Settings → About & Updates** or press `Ctrl+K` → **Release Notes** to download and install new releases directly inside FlowLedger with live progress. |
+| 🔄 **In-App Updates & Release Notes** | Built in: open **Settings → About & Updates** or press `Ctrl+K` → **Release Notes** to download, SHA-256 verify, and install new releases directly inside FlowLedger with live progress. |
 
 > [!TIP]
 > Want to preview all charts, card dues, budgets, and AI audit timelines right away? Open **Settings → Sample Personal Finance Dataset** and click **Load Sample Data** (removable in one click anytime).
@@ -132,16 +132,20 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 npm install
 npm run dev
 
-# Build frontend & native Tauri v2 Windows installers locally (requires Rust)
+# Run automated Node SQLite/HTTP tests & build frontend (strict TS + Vite)
+npm test
 npm run build
+
+# Run Rust unit tests & build native Tauri v2 Windows installers locally (requires Rust)
+cargo test --manifest-path src-tauri/Cargo.toml --locked
 npm run tauri build
 
 # Prepare a new GitHub Release using X.X.XXX importance-based versioning:
 #   1s (+001 fix) | 10s (+010 polish) | 100s (+100 feature) | minor (+0.1.000) | major (+1.0.000)
 npm run version:bump -- 1s
 # Edit release/v<version>.md & CHANGELOG.md, commit, then push tag:
-git tag -a v1.0.200 -m "FlowLedger v1.0.200"
-git push origin main dev v1.0.200
+git tag -a v1.0.300 -m "FlowLedger v1.0.300"
+git push origin main dev v1.0.300
 ```
 
 ---
@@ -167,6 +171,7 @@ FlowLedger/
 ├── src/
 │   ├── components/
 │   │   ├── ui/OrvenUI.tsx              # Reusable Orven Component & Chart Library (ALWAYS reuse)
+│   │   ├── ErrorBoundary.tsx           # Top-level crash recovery boundary with UI cache reset
 │   │   ├── CommandPalette.tsx          # Spotlight Ctrl+K quick-log & workspace command palette
 │   │   ├── ReleaseNotesModal.tsx       # Offline changelog viewer & GitHub Releases update checker
 │   │   ├── QuickAddBar.tsx             # Keyboard-first entry bar with inline math & auto-fill
@@ -197,9 +202,11 @@ FlowLedger/
 ├── docs/
 │   ├── USER_GUIDE.md                   # Complete feature, calculation & shortcut reference
 │   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
+├── tests/
+│   └── flowledger.test.mjs             # Automated Node SQLite, math, mirror & HTTP bridge test suite
 ├── release/                            # X.X.XXX version.json, per-version release notes & builds/
 ├── scripts/                            # sync-version, generate-release-notes & Windows launchers
-└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.200)
+└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.300)
 ```
 
 </details>
@@ -211,7 +218,7 @@ FlowLedger/
 
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
-2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.200`).
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.300`).
 3. **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
 4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.

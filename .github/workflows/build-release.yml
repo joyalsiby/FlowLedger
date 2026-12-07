@@ -56,7 +56,11 @@ jobs:
           $ver = $meta.version.Trim()
           $tag = if ($meta.tag) { $meta.tag.Trim() } else { "v$ver" }
           if ($env:GITHUB_REF -like "refs/tags/v*") {
-            $tag = $env:GITHUB_REF -replace "^refs/tags/", ""
+            $gitTag = $env:GITHUB_REF -replace "^refs/tags/", ""
+            if ($gitTag -ne $tag) {
+              throw "Git tag '$gitTag' does not match release/version.json tag '$tag'. Run 'npm run version:sync' first."
+            }
+            $tag = $gitTag
           }
 
           Write-Output "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -71,8 +75,15 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Run automated Node & SQLite bridge tests
+        run: npm test
+
       - name: Type-check & build frontend bundle
         run: npm run build
+
+      - name: Run Rust backend unit tests
+        working-directory: src-tauri
+        run: cargo test --locked
 
       - name: Build Tauri v2 Windows installers (NSIS .exe & WiX .msi)
         run: npm run tauri build

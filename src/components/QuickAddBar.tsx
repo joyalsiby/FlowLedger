@@ -111,10 +111,14 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
   const [amountError, setAmountError] = useState(false);
 
   const [timestamp, setTimestamp] = useState<string>(getNowIsoLocal());
+  const [timestampManuallyEdited, setTimestampManuallyEdited] =
+    useState<boolean>(false);
   const [amountInput, setAmountInput] = useState<string>("");
   const [txType, setTxType] = useState<TransactionType>("Expense");
   const [sourceName, setSourceName] = useState<string>("");
-  const [categoryId, setCategoryId] = useState<string>("cat-food");
+  const [categoryId, setCategoryId] = useState<string>(
+    () => categories.find((c) => c.id === "cat-food")?.id || categories[0]?.id || ""
+  );
   const [paymentMethodId, setPaymentMethodId] = useState<string>("pm-upi");
   const [settlesMethodId, setSettlesMethodId] = useState<string>("");
   const [currency, setCurrency] = useState<string>(defaultCurrency || "INR");
@@ -194,8 +198,18 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
       if (prefillData.notes) setShowDetails(true);
     }
     setTimestamp(getNowIsoLocal());
+    setTimestampManuallyEdited(false);
     amountRef.current?.focus();
   }, [prefillData, amountRef]);
+
+  useEffect(() => {
+    if (categories.length === 0) return;
+    if (!categories.some((c) => c.id === categoryId)) {
+      const preferred =
+        categories.find((c) => c.id === "cat-food") || categories[0];
+      if (preferred) setCategoryId(preferred.id);
+    }
+  }, [categories, categoryId]);
 
   useEffect(() => {
     setCurrency(defaultCurrency || "INR");
@@ -233,21 +247,35 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
     }
   }, [activeMethods, paymentMethodId]);
 
+  const resolveCategoryId = (
+    preferredId: string,
+    fallbackKind?: "Expense" | "Income" | "Both"
+  ): string => {
+    const exact = categories.find((c) => c.id === preferredId);
+    if (exact) return exact.id;
+    if (fallbackKind) {
+      const byKind = categories.find((c) => c.kind === fallbackKind);
+      if (byKind) return byKind.id;
+    }
+    return categories[0]?.id || "";
+  };
+
   const handleResetEntry = () => {
     setAmountInput("");
     setSourceName("");
     setNotes("");
     setTxType("Expense");
-    setCategoryId("cat-food");
+    setCategoryId(resolveCategoryId("cat-food", "Expense"));
     const defaultPm =
       activeMethods.find((pm) => pm.id === "pm-upi") ||
       activeMethods.find((pm) => pm.methodGroup === "Standard") ||
       activeMethods[0];
-    setPaymentMethodId(defaultPm ? defaultPm.id : "pm-upi");
+    setPaymentMethodId(defaultPm ? defaultPm.id : "");
     setSettlesMethodId("");
     setIsRecurring(false);
     setShowDetails(false);
     setTimestamp(getNowIsoLocal());
+    setTimestampManuallyEdited(false);
     setAmountError(false);
     setAutoFilledHint(null);
     onClearPrefill?.();
@@ -295,7 +323,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
   const handleTxTypeChange = (newType: TransactionType) => {
     setTxType(newType);
     if (newType === "BillSettlement") {
-      setCategoryId("cat-settlement");
+      setCategoryId(resolveCategoryId("cat-settlement", "Both"));
       let targetCardId = settlesMethodId;
       if (!targetCardId && creditOrPayLaterMethods.length > 0) {
         const firstCard = creditOrPayLaterMethods[0];
@@ -318,9 +346,11 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
         if (defaultPayer) setPaymentMethodId(defaultPayer.id);
       }
     } else if (newType === "Income") {
-      setCategoryId("cat-salary");
+      setCategoryId(resolveCategoryId("cat-salary", "Income"));
     } else if (newType === "OtherIn" || newType === "OtherOut") {
-      setCategoryId("cat-transfer");
+      setCategoryId(resolveCategoryId("cat-transfer", "Both"));
+    } else if (newType === "Expense") {
+      setCategoryId(resolveCategoryId("cat-food", "Expense"));
     }
   };
 
@@ -342,8 +372,12 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
         sourceName.trim() ||
         (txType === "BillSettlement" ? "Card Bill Settlement" : "General");
 
+      const submitTimestamp = timestampManuallyEdited
+        ? timestamp || getNowIsoLocal()
+        : getNowIsoLocal();
+
       await onSave({
-        timestamp: timestamp || getNowIsoLocal(),
+        timestamp: submitTimestamp,
         amount: mathResult.value,
         rawExpression: mathResult.hasOperators
           ? mathResult.normalizedExpr
@@ -373,6 +407,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
       setNotes("");
       setIsRecurring(false);
       setTimestamp(getNowIsoLocal());
+      setTimestampManuallyEdited(false);
       onClearPrefill?.();
       amountRef.current?.focus();
     } finally {
@@ -551,7 +586,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                         }}
                         className={`w-full px-2.5 py-1.5 rounded-lg text-xs text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           isSelected
-                            ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 font-semibold"
+                            ? "bg-emerald-500/[0.12] text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300 font-semibold"
                             : "text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-950 dark:hover:text-white"
                         }`}
                       >
@@ -629,7 +664,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                         }
                       }}
                       placeholder="e.g. Steam Wallet, HDFC Card..."
-                      className="h-8 w-full px-2.5 rounded-lg orven-input text-xs placeholder:text-zinc-500"
+                      className="h-8 w-full px-2.5 rounded-lg orven-input text-xs placeholder:text-slate-400 dark:placeholder:text-zinc-500"
                     />
 
                     <SegmentedTabs
@@ -877,7 +912,10 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-2.5">
             <OrvenDateTimePicker
               value={timestamp}
-              onChange={setTimestamp}
+              onChange={(val) => {
+                setTimestamp(val);
+                setTimestampManuallyEdited(true);
+              }}
               align="left"
               ariaLabel="Date & time"
               className="w-full sm:w-56 shrink-0"

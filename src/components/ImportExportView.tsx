@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import * as XLSX from "xlsx";
 import {
   Database,
   Download,
@@ -145,37 +144,44 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const data = await file.arrayBuffer();
-    const workbook = XLSX.read(data, { type: "array" });
-    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-    const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
-      firstSheet,
-      { defval: "" }
-    );
-    if (jsonRows.length === 0) {
-      setImportStatus("No rows found in file.");
-      return;
+    try {
+      const XLSX = await import("xlsx");
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: "array" });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+        firstSheet,
+        { defval: "" }
+      );
+      if (jsonRows.length === 0) {
+        setImportStatus("No rows found in file.");
+        return;
+      }
+
+      const headers = Object.keys(jsonRows[0]);
+      setImportHeaders(headers);
+      setImportRows(jsonRows);
+
+      const findHeader = (keywords: string[]) =>
+        headers.find((h) =>
+          keywords.some((k) => h.toLowerCase().includes(k))
+        ) || "";
+
+      setColDate(findHeader(["date", "time", "timestamp"]));
+      setColAmount(findHeader(["amount", "inr", "value", "debit", "price"]));
+      setColSource(
+        findHeader(["source", "merchant", "description", "narration", "payee"])
+      );
+      setColCategory(findHeader(["category", "group"]));
+      setColType(findHeader(["type", "dr/cr"]));
+      setColMethod(findHeader(["method", "payment", "mode", "card"]));
+      setColNotes(findHeader(["note", "remark", "tag"]));
+      setImportStatus(`Loaded ${jsonRows.length} rows. Verify column mapping.`);
+    } catch (err) {
+      setImportStatus(
+        `Could not read spreadsheet: ${err instanceof Error ? err.message : String(err)}`
+      );
     }
-
-    const headers = Object.keys(jsonRows[0]);
-    setImportHeaders(headers);
-    setImportRows(jsonRows);
-
-    const findHeader = (keywords: string[]) =>
-      headers.find((h) =>
-        keywords.some((k) => h.toLowerCase().includes(k))
-      ) || "";
-
-    setColDate(findHeader(["date", "time", "timestamp"]));
-    setColAmount(findHeader(["amount", "inr", "value", "debit", "price"]));
-    setColSource(
-      findHeader(["source", "merchant", "description", "narration", "payee"])
-    );
-    setColCategory(findHeader(["category", "group"]));
-    setColType(findHeader(["type", "dr/cr"]));
-    setColMethod(findHeader(["method", "payment", "mode", "card"]));
-    setColNotes(findHeader(["note", "remark", "tag"]));
-    setImportStatus(`Loaded ${jsonRows.length} rows. Verify column mapping.`);
   };
 
   const handleRunBulkImport = async () => {
@@ -632,7 +638,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             />
           </div>
 
-          <label className="h-8.5 px-3 py-1.5 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+          <label className="h-[34px] px-3 py-1.5 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Restore from Backup JSON</span>
             <input

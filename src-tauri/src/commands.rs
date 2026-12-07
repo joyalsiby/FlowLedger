@@ -6,10 +6,11 @@ use crate::db::*;
 use crate::mirror::{write_mirrors_now, MirrorCoordinator};
 use crate::models::*;
 use crate::seed::{clear_sample_data, load_sample_data};
-use chrono::{Duration, Local, NaiveDate};
+use chrono::{Datelike, Duration, Local, NaiveDate};
 use rusqlite::params;
 use std::fs;
-use std::path::PathBuf;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
@@ -22,7 +23,10 @@ pub struct AppState {
 
 impl AppState {
     pub fn current_folder(&self) -> PathBuf {
-        self.storage_folder.lock().unwrap().clone()
+        self.storage_folder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn trigger_mirror(&self) {
@@ -34,8 +38,11 @@ impl AppState {
 #[tauri::command]
 pub fn get_app_snapshot(state: State<'_, AppState>) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    let _ = process_due_auto_subscriptions(&conn);
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    let logged = process_due_auto_subscriptions(&mut conn).unwrap_or(0);
+    if logged > 0 {
+        state.trigger_mirror();
+    }
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
 
@@ -59,6 +66,7 @@ pub fn batch_save_transactions(
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
     let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    let default_curr = get_setting(&conn, "default_currency").unwrap_or_else(|| "INR".into());
     {
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let mut created_ids = Vec::new();
@@ -67,9 +75,10 @@ pub fn batch_save_transactions(
             if let Some(ref agent) = agent_name {
                 item.created_by = Some(format!("agent:{}", agent));
             }
+            let sym = currency_symbol(item.currency.as_deref().unwrap_or(&default_curr));
             let id = upsert_transaction(&tx, item).map_err(|e| e.to_string())?;
             created_ids.push(id);
-            descs.push(format!("₹{:.2} ({})", item.amount, item.source_name));
+            descs.push(format!("{}{:.2} ({})", sym, item.amount, item.source_name));
         }
         if let Some(ref agent) = agent_name {
             let summary = format!(
@@ -81,11 +90,12 @@ pub fn batch_save_transactions(
             let undo_json = serde_json::json!({ "createdIds": created_ids }).to_string();
             let audit_id = format!("audit-{}", Uuid::new_v4());
             let now_ts = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
-            let _ = tx.execute(
+            tx.execute(
                 "INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
                  VALUES (?1, ?2, ?3, 'batch_create', ?4, ?5, 0)",
                 params![audit_id, now_ts, agent, summary, undo_json],
-            );
+            )
+            .map_err(|e| e.to_string())?;
         }
         tx.commit().map_err(|e| e.to_string())?;
     }
@@ -112,10 +122,14 @@ pub fn batch_delete_transactions(
     ids: Vec<String>,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    for id in ids {
-        conn.execute("DELETE FROM transactions WHERE id = ?1", params![id])
-            .map_err(|e| e.to_string())?;
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        for id in ids {
+            tx.execute("DELETE FROM transactions WHERE id = ?1", params![id])
+                .map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
     }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
@@ -129,22 +143,26 @@ pub fn batch_update_transactions(
     payment_method_id: Option<String>,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    for id in &ids {
-        if let Some(ref cid) = category_id {
-            conn.execute(
-                "UPDATE transactions SET category_id = ?1 WHERE id = ?2",
-                params![cid, id],
-            )
-            .map_err(|e| e.to_string())?;
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        for id in &ids {
+            if let Some(ref cid) = category_id {
+                tx.execute(
+                    "UPDATE transactions SET category_id = ?1 WHERE id = ?2",
+                    params![cid, id],
+                )
+                .map_err(|e| e.to_string())?;
+            }
+            if let Some(ref pmid) = payment_method_id {
+                tx.execute(
+                    "UPDATE transactions SET payment_method_id = ?1 WHERE id = ?2",
+                    params![pmid, id],
+                )
+                .map_err(|e| e.to_string())?;
+            }
         }
-        if let Some(ref pmid) = payment_method_id {
-            conn.execute(
-                "UPDATE transactions SET payment_method_id = ?1 WHERE id = ?2",
-                params![pmid, id],
-            )
-            .map_err(|e| e.to_string())?;
-        }
+        tx.commit().map_err(|e| e.to_string())?;
     }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
@@ -187,11 +205,15 @@ pub fn rename_source(
     default_category_id: Option<String>,
     last_payment_method_id: Option<String>,
 ) -> Result<FullDatabaseSnapshot, String> {
+    let trimmed = new_name.trim();
+    if trimmed.is_empty() {
+        return Err("Source name cannot be empty.".into());
+    }
     let folder = state.current_folder();
     let conn = open_db(&folder).map_err(|e| e.to_string())?;
     conn.execute(
         "UPDATE sources SET name = ?1, default_category_id = ?2, last_payment_method_id = ?3 WHERE id = ?4",
-        params![new_name.trim(), default_category_id, last_payment_method_id, id],
+        params![trimmed, default_category_id, last_payment_method_id, id],
     )
     .map_err(|e| e.to_string())?;
     state.trigger_mirror();
@@ -208,19 +230,23 @@ pub fn merge_sources(
         return Err("Cannot merge a source into itself".into());
     }
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    conn.execute(
-        "UPDATE transactions SET source_id = ?1 WHERE source_id = ?2",
-        params![into_id, from_id],
-    )
-    .map_err(|e| e.to_string())?;
-    conn.execute(
-        "UPDATE subscriptions SET source_id = ?1 WHERE source_id = ?2",
-        params![into_id, from_id],
-    )
-    .map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM sources WHERE id = ?1", params![from_id])
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "UPDATE transactions SET source_id = ?1 WHERE source_id = ?2",
+            params![into_id, from_id],
+        )
         .map_err(|e| e.to_string())?;
+        tx.execute(
+            "UPDATE subscriptions SET source_id = ?1 WHERE source_id = ?2",
+            params![into_id, from_id],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM sources WHERE id = ?1", params![from_id])
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
@@ -248,9 +274,21 @@ pub fn delete_source(
     id: String,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM sources WHERE id = ?1", params![id])
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        // Preserve original source name on historical transactions before ON DELETE SET NULL
+        tx.execute(
+            "UPDATE transactions
+             SET source_fallback = COALESCE(source_fallback, (SELECT name FROM sources WHERE id = ?1))
+             WHERE source_id = ?1",
+            params![id],
+        )
         .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM sources WHERE id = ?1", params![id])
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
@@ -261,9 +299,10 @@ pub fn delete_unused_sources(
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
     let conn = open_db(&folder).map_err(|e| e.to_string())?;
+    // Include pending_delete rows so rejecting a pending agent delete never orphans its source
     conn.execute(
         "DELETE FROM sources WHERE id NOT IN (
-            SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL AND pending_delete = 0
+            SELECT DISTINCT source_id FROM transactions WHERE source_id IS NOT NULL
          ) AND id NOT IN (
             SELECT DISTINCT source_id FROM subscriptions WHERE source_id IS NOT NULL
          )",
@@ -284,6 +323,10 @@ pub fn save_category(
     icon: String,
     monthly_budget: Option<f64>,
 ) -> Result<FullDatabaseSnapshot, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Category name cannot be empty.".into());
+    }
     let folder = state.current_folder();
     let conn = open_db(&folder).map_err(|e| e.to_string())?;
     let cat_id = id.unwrap_or_else(|| format!("cat-{}", Uuid::new_v4()));
@@ -296,7 +339,7 @@ pub fn save_category(
             color = excluded.color,
             icon = excluded.icon,
             monthly_budget = excluded.monthly_budget",
-        params![cat_id, name.trim(), kind, color, icon, monthly_budget],
+        params![cat_id, trimmed, kind, color, icon, monthly_budget],
     )
     .map_err(|e| e.to_string())?;
     state.trigger_mirror();
@@ -322,9 +365,21 @@ pub fn delete_payment_method(
     id: String,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM payment_methods WHERE id = ?1", params![id])
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        // Preserve original instrument name on historical transactions before ON DELETE SET NULL
+        tx.execute(
+            "UPDATE transactions
+             SET pm_fallback = COALESCE(pm_fallback, (SELECT name FROM payment_methods WHERE id = ?1))
+             WHERE payment_method_id = ?1",
+            params![id],
+        )
         .map_err(|e| e.to_string())?;
+        tx.execute("DELETE FROM payment_methods WHERE id = ?1", params![id])
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
@@ -337,6 +392,10 @@ pub fn save_payment_method(
     method_group: String,
     is_active: bool,
 ) -> Result<FullDatabaseSnapshot, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Payment instrument name cannot be empty.".into());
+    }
     let folder = state.current_folder();
     let conn = open_db(&folder).map_err(|e| e.to_string())?;
     let pm_id = id.unwrap_or_else(|| format!("pm-{}", Uuid::new_v4()));
@@ -347,12 +406,7 @@ pub fn save_payment_method(
             name = excluded.name,
             method_group = excluded.method_group,
             is_active = excluded.is_active",
-        params![
-            pm_id,
-            name.trim(),
-            method_group,
-            if is_active { 1 } else { 0 }
-        ],
+        params![pm_id, trimmed, method_group, if is_active { 1 } else { 0 }],
     )
     .map_err(|e| e.to_string())?;
     state.trigger_mirror();
@@ -389,7 +443,8 @@ pub fn save_subscription(
                 conn.execute(
                     "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived) VALUES (?1, ?2, ?3, ?4, 0)",
                     params![nid, sname, sub.category_id, sub.payment_method_id],
-                ).map_err(|e| e.to_string())?;
+                )
+                .map_err(|e| e.to_string())?;
                 Some(nid)
             }
         }
@@ -450,10 +505,34 @@ pub fn trigger_subscription_now(
     id: String,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    log_subscription_occurrence(&conn, &id).map_err(|e| e.to_string())?;
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        log_subscription_occurrence(&tx, &id).map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
+}
+
+fn days_in_month(year: i32, month: u32) -> u32 {
+    let next_month = if month == 12 {
+        NaiveDate::from_ymd_opt(year + 1, 1, 1)
+    } else {
+        NaiveDate::from_ymd_opt(year, month + 1, 1)
+    };
+    next_month
+        .and_then(|d| d.pred_opt())
+        .map(|d| d.day())
+        .unwrap_or(28)
+}
+
+fn add_calendar_months(date: NaiveDate, add_months: i32) -> NaiveDate {
+    let total_months = (date.year() * 12 + (date.month() as i32 - 1)) + add_months;
+    let target_year = total_months.div_euclid(12);
+    let target_month = (total_months.rem_euclid(12) + 1) as u32;
+    let clamped_day = date.day().min(days_in_month(target_year, target_month));
+    NaiveDate::from_ymd_opt(target_year, target_month, clamped_day).unwrap_or(date)
 }
 
 pub fn advance_due_date(current_due: &str, frequency: &str, custom_days: Option<i64>) -> String {
@@ -461,15 +540,18 @@ pub fn advance_due_date(current_due: &str, frequency: &str, custom_days: Option<
         .unwrap_or_else(|_| Local::now().date_naive());
     let next = match frequency {
         "Weekly" => base + Duration::days(7),
-        "Quarterly" => base + Duration::days(90),
-        "Yearly" => base + Duration::days(365),
+        "Quarterly" => add_calendar_months(base, 3),
+        "Yearly" => add_calendar_months(base, 12),
         "CustomDays" => base + Duration::days(custom_days.unwrap_or(30).max(1)),
-        _ => base + Duration::days(30), // Monthly
+        _ => add_calendar_months(base, 1), // Monthly (exact calendar month, clamped for 28/29/30/31)
     };
     next.format("%Y-%m-%d").to_string()
 }
 
-pub fn log_subscription_occurrence(conn: &rusqlite::Connection, sub_id: &str) -> rusqlite::Result<()> {
+pub fn log_subscription_occurrence(
+    conn: &rusqlite::Connection,
+    sub_id: &str,
+) -> rusqlite::Result<()> {
     let (source_id, category_id, pm_id, amount, freq, custom_days, next_due, notes): (
         Option<String>,
         Option<String>,
@@ -499,6 +581,7 @@ pub fn log_subscription_occurrence(conn: &rusqlite::Connection, sub_id: &str) ->
 
     let tx_id = format!("tx-{}", Uuid::new_v4());
     let now_ts = Local::now().format("%Y-%m-%dT%H:%M").to_string();
+    let currency = get_setting(conn, "default_currency").unwrap_or_else(|| "INR".into());
     let tx_note = if notes.is_empty() {
         format!("Recurring subscription ({})", freq)
     } else {
@@ -509,8 +592,10 @@ pub fn log_subscription_occurrence(conn: &rusqlite::Connection, sub_id: &str) ->
         "INSERT INTO transactions (
             id, timestamp, amount, currency, tx_type, source_id, category_id,
             payment_method_id, subscription_id, notes, created_by, pending_delete
-        ) VALUES (?1, ?2, ?3, 'INR', 'Expense', ?4, ?5, ?6, ?7, ?8, 'subscription', 0)",
-        params![tx_id, now_ts, amount, source_id, category_id, pm_id, sub_id, tx_note],
+        ) VALUES (?1, ?2, ?3, ?4, 'Expense', ?5, ?6, ?7, ?8, ?9, 'subscription', 0)",
+        params![
+            tx_id, now_ts, amount, currency, source_id, category_id, pm_id, sub_id, tx_note
+        ],
     )?;
 
     let updated_due = advance_due_date(&next_due, &freq, custom_days);
@@ -522,20 +607,31 @@ pub fn log_subscription_occurrence(conn: &rusqlite::Connection, sub_id: &str) ->
     Ok(())
 }
 
-pub fn process_due_auto_subscriptions(conn: &rusqlite::Connection) -> rusqlite::Result<usize> {
+pub fn process_due_auto_subscriptions(
+    conn: &mut rusqlite::Connection,
+) -> rusqlite::Result<usize> {
     let today = Local::now().format("%Y-%m-%d").to_string();
-    let mut stmt = conn.prepare(
-        "SELECT id FROM subscriptions
-         WHERE is_active = 1 AND mode = 'AutoLog' AND next_due_date <= ?1",
-    )?;
-    let due_ids: Vec<String> = stmt
-        .query_map(params![today], |r| r.get(0))?
-        .filter_map(|r| r.ok())
-        .collect();
+    let due_ids: Vec<String> = {
+        let mut stmt = conn.prepare(
+            "SELECT id FROM subscriptions
+             WHERE is_active = 1 AND mode = 'AutoLog' AND next_due_date <= ?1",
+        )?;
+        let ids: Vec<String> = stmt
+            .query_map(params![today], |r| r.get(0))?
+            .filter_map(|r| r.ok())
+            .collect();
+        ids
+    };
 
-    for sub_id in &due_ids {
-        let _ = log_subscription_occurrence(conn, sub_id);
+    if due_ids.is_empty() {
+        return Ok(0);
     }
+
+    let tx = conn.transaction()?;
+    for sub_id in &due_ids {
+        log_subscription_occurrence(&tx, sub_id)?;
+    }
+    tx.commit()?;
     Ok(due_ids.len())
 }
 
@@ -545,45 +641,48 @@ pub fn update_settings(
     settings: AppSettings,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    set_setting(&conn, "default_currency", &settings.default_currency).map_err(|e| e.to_string())?;
-    set_setting(&conn, "theme", &settings.theme).map_err(|e| e.to_string())?;
-    set_setting(&conn, "density", &settings.density).map_err(|e| e.to_string())?;
-    if let Some(b) = settings.overall_monthly_budget {
-        set_setting(&conn, "overall_monthly_budget", &b.to_string()).map_err(|e| e.to_string())?;
-    } else {
-        let _ = conn.execute(
-            "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'",
-            [],
-        );
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        set_setting(&tx, "default_currency", &settings.default_currency)
+            .map_err(|e| e.to_string())?;
+        set_setting(&tx, "theme", &settings.theme).map_err(|e| e.to_string())?;
+        set_setting(&tx, "density", &settings.density).map_err(|e| e.to_string())?;
+        if let Some(b) = settings.overall_monthly_budget {
+            set_setting(&tx, "overall_monthly_budget", &b.to_string())
+                .map_err(|e| e.to_string())?;
+        } else {
+            tx.execute(
+                "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'",
+                [],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        set_setting(&tx, "global_hotkey", &settings.global_hotkey).map_err(|e| e.to_string())?;
+        set_setting(
+            &tx,
+            "agent_api_enabled",
+            if settings.agent_api_enabled {
+                "true"
+            } else {
+                "false"
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        set_setting(&tx, "agent_api_port", &settings.agent_api_port.to_string())
+            .map_err(|e| e.to_string())?;
+        set_setting(
+            &tx,
+            "require_delete_confirmation",
+            if settings.require_delete_confirmation {
+                "true"
+            } else {
+                "false"
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
     }
-    set_setting(&conn, "global_hotkey", &settings.global_hotkey).map_err(|e| e.to_string())?;
-    set_setting(
-        &conn,
-        "agent_api_enabled",
-        if settings.agent_api_enabled {
-            "true"
-        } else {
-            "false"
-        },
-    )
-    .map_err(|e| e.to_string())?;
-    set_setting(
-        &conn,
-        "agent_api_port",
-        &settings.agent_api_port.to_string(),
-    )
-    .map_err(|e| e.to_string())?;
-    set_setting(
-        &conn,
-        "require_delete_confirmation",
-        if settings.require_delete_confirmation {
-            "true"
-        } else {
-            "false"
-        },
-    )
-    .map_err(|e| e.to_string())?;
 
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
@@ -595,12 +694,20 @@ pub fn migrate_storage_folder(
     new_folder_path: String,
 ) -> Result<FullDatabaseSnapshot, String> {
     let old_folder = state.current_folder();
-    let new_folder = PathBuf::from(new_folder_path.trim());
+    let trimmed = new_folder_path
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim();
+    if trimmed.is_empty() {
+        return Err("Target storage folder path cannot be empty.".into());
+    }
+    let new_folder = PathBuf::from(trimmed);
     if new_folder == old_folder {
         let conn = open_db(&old_folder).map_err(|e| e.to_string())?;
         return load_full_snapshot(&conn, &old_folder).map_err(|e| e.to_string());
     }
 
+    state.mirror.cancel_pending();
     fs::create_dir_all(&new_folder).map_err(|e| e.to_string())?;
 
     // 1. Flush WAL checkpoint on existing DB
@@ -611,10 +718,19 @@ pub fn migrate_storage_folder(
             .map_err(|e| e.to_string())?;
     }
 
-    // 2. Copy database and mirror files
+    // 2. Preserve any existing DB at target folder + clear stale destination WAL/SHM before copying
     let old_db = old_folder.join("expenses.db");
     let new_db = new_folder.join("expenses.db");
     if old_db.exists() {
+        if new_db.exists() {
+            let backup_name = format!(
+                "pre_migration_backup_{}.db",
+                Local::now().format("%Y%m%d_%H%M%S")
+            );
+            let _ = fs::copy(&new_db, new_folder.join(backup_name));
+        }
+        let _ = fs::remove_file(new_folder.join("expenses.db-wal"));
+        let _ = fs::remove_file(new_folder.join("expenses.db-shm"));
         fs::copy(&old_db, &new_db).map_err(|e| e.to_string())?;
     }
 
@@ -630,7 +746,10 @@ pub fn migrate_storage_folder(
     // 4. Persist new bootstrap config & write mirrors immediately
     set_configured_storage_folder(&new_folder).map_err(|e| e.to_string())?;
     {
-        let mut lock = state.storage_folder.lock().unwrap();
+        let mut lock = state
+            .storage_folder
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         *lock = new_folder.clone();
     }
     let _ = write_mirrors_now(&new_folder);
@@ -644,11 +763,15 @@ pub fn toggle_sample_data(
     enable: bool,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
-    if enable {
-        load_sample_data(&conn).map_err(|e| e.to_string())?;
-    } else {
-        clear_sample_data(&conn).map_err(|e| e.to_string())?;
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        if enable {
+            load_sample_data(&tx).map_err(|e| e.to_string())?;
+        } else {
+            clear_sample_data(&tx).map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())?;
     }
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
@@ -660,7 +783,7 @@ pub fn revert_agent_audit(
     audit_id: String,
 ) -> Result<FullDatabaseSnapshot, String> {
     let folder = state.current_folder();
-    let conn = open_db(&folder).map_err(|e| e.to_string())?;
+    let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
     let (undo_json, is_reverted): (String, i64) = conn
         .query_row(
             "SELECT undo_payload_json, is_reverted FROM agent_audit_log WHERE id = ?1",
@@ -673,34 +796,275 @@ pub fn revert_agent_audit(
         return Err("This agent action has already been reverted.".into());
     }
 
-    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&undo_json) {
-        if let Some(ids) = parsed.get("createdIds").and_then(|v| v.as_array()) {
-            for id_val in ids {
-                if let Some(tx_id) = id_val.as_str() {
-                    let _ = conn.execute("DELETE FROM transactions WHERE id = ?1", params![tx_id]);
+    {
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&undo_json) {
+            if let Some(ids) = parsed.get("createdIds").and_then(|v| v.as_array()) {
+                for id_val in ids {
+                    if let Some(tx_id) = id_val.as_str() {
+                        tx.execute("DELETE FROM transactions WHERE id = ?1", params![tx_id])
+                            .map_err(|e| e.to_string())?;
+                    }
+                }
+            }
+            if let Some(flagged_ids) = parsed.get("flaggedDeleteIds").and_then(|v| v.as_array()) {
+                for id_val in flagged_ids {
+                    if let Some(tx_id) = id_val.as_str() {
+                        tx.execute(
+                            "UPDATE transactions SET pending_delete = 0 WHERE id = ?1",
+                            params![tx_id],
+                        )
+                        .map_err(|e| e.to_string())?;
+                    }
                 }
             }
         }
-        if let Some(flagged_ids) = parsed.get("flaggedDeleteIds").and_then(|v| v.as_array()) {
-            for id_val in flagged_ids {
-                if let Some(tx_id) = id_val.as_str() {
-                    let _ = conn.execute(
-                        "UPDATE transactions SET pending_delete = 0 WHERE id = ?1",
-                        params![tx_id],
-                    );
-                }
-            }
-        }
-    }
 
-    conn.execute(
-        "UPDATE agent_audit_log SET is_reverted = 1 WHERE id = ?1",
-        params![audit_id],
-    )
-    .map_err(|e| e.to_string())?;
+        tx.execute(
+            "UPDATE agent_audit_log SET is_reverted = 1 WHERE id = ?1",
+            params![audit_id],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+    }
 
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
+}
+
+pub fn restore_snapshot_into_conn(
+    conn: &mut rusqlite::Connection,
+    snapshot: &FullDatabaseSnapshot,
+    mode: &str,
+) -> Result<(), String> {
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    if mode == "replace" {
+        tx.execute_batch(
+            "DELETE FROM transactions;
+             DELETE FROM subscriptions;
+             DELETE FROM sources;
+             DELETE FROM agent_audit_log;",
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 1. Categories
+    for cat in &snapshot.categories {
+        tx.execute(
+            "INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                kind = excluded.kind,
+                color = excluded.color,
+                icon = excluded.icon,
+                monthly_budget = excluded.monthly_budget",
+            params![
+                cat.id,
+                cat.name,
+                cat.kind,
+                cat.color,
+                cat.icon,
+                cat.monthly_budget
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 2. Payment Methods
+    for pm in &snapshot.payment_methods {
+        tx.execute(
+            "INSERT INTO payment_methods (id, name, method_group, is_active)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                method_group = excluded.method_group,
+                is_active = excluded.is_active",
+            params![
+                pm.id,
+                pm.name,
+                pm.method_group,
+                if pm.is_active { 1 } else { 0 }
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 3. Sources (preserve archived state and defaults)
+    for src in &snapshot.sources {
+        let valid_cat = src.default_category_id.as_deref().filter(|cid| {
+            tx.query_row("SELECT 1 FROM categories WHERE id = ?1", params![cid], |_| Ok(()))
+                .is_ok()
+        });
+        let valid_pm = src.last_payment_method_id.as_deref().filter(|pid| {
+            tx.query_row(
+                "SELECT 1 FROM payment_methods WHERE id = ?1",
+                params![pid],
+                |_| Ok(()),
+            )
+            .is_ok()
+        });
+        tx.execute(
+            "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                default_category_id = excluded.default_category_id,
+                last_payment_method_id = excluded.last_payment_method_id,
+                is_archived = excluded.is_archived",
+            params![
+                src.id,
+                src.name,
+                valid_cat,
+                valid_pm,
+                if src.is_archived { 1 } else { 0 }
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 4. Subscriptions
+    for sub in &snapshot.subscriptions {
+        let valid_src = sub.source_id.as_deref().filter(|sid| {
+            tx.query_row("SELECT 1 FROM sources WHERE id = ?1", params![sid], |_| Ok(()))
+                .is_ok()
+        });
+        let valid_cat = sub.category_id.as_deref().filter(|cid| {
+            tx.query_row("SELECT 1 FROM categories WHERE id = ?1", params![cid], |_| Ok(()))
+                .is_ok()
+        });
+        let valid_pm = sub.payment_method_id.as_deref().filter(|pid| {
+            tx.query_row(
+                "SELECT 1 FROM payment_methods WHERE id = ?1",
+                params![pid],
+                |_| Ok(()),
+            )
+            .is_ok()
+        });
+        tx.execute(
+            "INSERT INTO subscriptions (
+                id, source_id, category_id, payment_method_id, amount,
+                frequency, custom_interval_days, next_due_date, mode, is_active, notes
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+            ON CONFLICT(id) DO UPDATE SET
+                source_id = excluded.source_id,
+                category_id = excluded.category_id,
+                payment_method_id = excluded.payment_method_id,
+                amount = excluded.amount,
+                frequency = excluded.frequency,
+                custom_interval_days = excluded.custom_interval_days,
+                next_due_date = excluded.next_due_date,
+                mode = excluded.mode,
+                is_active = excluded.is_active,
+                notes = excluded.notes",
+            params![
+                sub.id,
+                valid_src,
+                valid_cat,
+                valid_pm,
+                sub.amount,
+                sub.frequency,
+                sub.custom_interval_days,
+                sub.next_due_date,
+                sub.mode,
+                if sub.is_active { 1 } else { 0 },
+                sub.notes
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 5. Transactions
+    for item in &snapshot.transactions {
+        let input = SaveTransactionInput {
+            id: Some(item.id.clone()),
+            timestamp: item.timestamp.clone(),
+            amount: item.amount,
+            raw_expression: item.raw_expression.clone(),
+            currency: Some(item.currency.clone()),
+            tx_type: item.tx_type.clone(),
+            source_name: item.source_name.clone(),
+            category_id: item.category_id.clone(),
+            category_name: Some(item.category_name.clone()),
+            payment_method_id: item.payment_method_id.clone(),
+            payment_method_name: Some(item.payment_method_name.clone()),
+            settles_method_id: item.settles_method_id.clone(),
+            settles_method_name: item.settles_method_name.clone(),
+            subscription_id: item.subscription_id.clone(),
+            notes: Some(item.notes.clone()),
+            created_by: Some(item.created_by.clone()),
+            create_subscription: None,
+        };
+        upsert_transaction(&tx, &input).map_err(|e| e.to_string())?;
+        if item.pending_delete {
+            tx.execute(
+                "UPDATE transactions SET pending_delete = 1 WHERE id = ?1",
+                params![item.id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+
+    // Re-apply archived flags from backup sources (since upsert_transaction on new txs unarchives sources)
+    for src in &snapshot.sources {
+        if src.is_archived {
+            let _ = tx.execute(
+                "UPDATE sources SET is_archived = 1 WHERE id = ?1",
+                params![src.id],
+            );
+        }
+    }
+
+    // 6. Agent Audit Log
+    for entry in &snapshot.audit_log {
+        tx.execute(
+            "INSERT INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET
+                timestamp = excluded.timestamp,
+                agent_name = excluded.agent_name,
+                action_type = excluded.action_type,
+                summary = excluded.summary,
+                undo_payload_json = excluded.undo_payload_json,
+                is_reverted = excluded.is_reverted",
+            params![
+                entry.id,
+                entry.timestamp,
+                entry.agent_name,
+                entry.action_type,
+                entry.summary,
+                entry.undo_payload_json,
+                if entry.is_reverted { 1 } else { 0 }
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    // 7. Safe App Settings (never overwrite local storage_folder or agent_api_token)
+    if mode == "replace" {
+        let s = &snapshot.settings;
+        set_setting(&tx, "default_currency", &s.default_currency).map_err(|e| e.to_string())?;
+        set_setting(&tx, "theme", &s.theme).map_err(|e| e.to_string())?;
+        set_setting(&tx, "density", &s.density).map_err(|e| e.to_string())?;
+        if let Some(b) = s.overall_monthly_budget {
+            set_setting(&tx, "overall_monthly_budget", &b.to_string())
+                .map_err(|e| e.to_string())?;
+        } else {
+            let _ = tx.execute(
+                "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'",
+                [],
+            );
+        }
+        set_setting(
+            &tx,
+            "sample_data_loaded",
+            if s.sample_data_loaded { "true" } else { "false" },
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -713,93 +1077,22 @@ pub fn restore_json_backup(
     let snapshot: FullDatabaseSnapshot =
         serde_json::from_str(&backup_json).map_err(|e| format!("Invalid backup JSON: {}", e))?;
 
-    // Automatic safety snapshot before restore
+    // Flush WAL before taking safety snapshot so pre_restore_backup_*.db includes all recent writes
     let db_file = folder.join("expenses.db");
     if db_file.exists() {
+        {
+            let pre_conn = open_db(&folder).map_err(|e| e.to_string())?;
+            let _ = pre_conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
         let safety_name = format!(
             "pre_restore_backup_{}.db",
             Local::now().format("%Y%m%d_%H%M%S")
         );
-        let _ = fs::copy(&db_file, folder.join(safety_name));
+        fs::copy(&db_file, folder.join(safety_name)).map_err(|e| e.to_string())?;
     }
 
     let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
-    {
-        let tx = conn.transaction().map_err(|e| e.to_string())?;
-        if mode == "replace" {
-            tx.execute_batch(
-                "DELETE FROM transactions;
-                 DELETE FROM subscriptions;
-                 DELETE FROM sources;",
-            )
-            .map_err(|e| e.to_string())?;
-        }
-
-        for cat in &snapshot.categories {
-            tx.execute(
-                "INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT(id) DO UPDATE SET
-                    name = excluded.name,
-                    kind = excluded.kind,
-                    color = excluded.color,
-                    icon = excluded.icon,
-                    monthly_budget = excluded.monthly_budget",
-                params![
-                    cat.id,
-                    cat.name,
-                    cat.kind,
-                    cat.color,
-                    cat.icon,
-                    cat.monthly_budget
-                ],
-            )
-            .map_err(|e| e.to_string())?;
-        }
-
-        for pm in &snapshot.payment_methods {
-            tx.execute(
-                "INSERT INTO payment_methods (id, name, method_group, is_active)
-                 VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT(id) DO UPDATE SET
-                    name = excluded.name,
-                    method_group = excluded.method_group,
-                    is_active = excluded.is_active",
-                params![
-                    pm.id,
-                    pm.name,
-                    pm.method_group,
-                    if pm.is_active { 1 } else { 0 }
-                ],
-            )
-            .map_err(|e| e.to_string())?;
-        }
-
-        for item in &snapshot.transactions {
-            let input = SaveTransactionInput {
-                id: Some(item.id.clone()),
-                timestamp: item.timestamp.clone(),
-                amount: item.amount,
-                raw_expression: item.raw_expression.clone(),
-                currency: Some(item.currency.clone()),
-                tx_type: item.tx_type.clone(),
-                source_name: item.source_name.clone(),
-                category_id: item.category_id.clone(),
-                category_name: Some(item.category_name.clone()),
-                payment_method_id: item.payment_method_id.clone(),
-                payment_method_name: Some(item.payment_method_name.clone()),
-                settles_method_id: item.settles_method_id.clone(),
-                settles_method_name: item.settles_method_name.clone(),
-                subscription_id: item.subscription_id.clone(),
-                notes: Some(item.notes.clone()),
-                created_by: Some(item.created_by.clone()),
-                create_subscription: None,
-            };
-            upsert_transaction(&tx, &input).map_err(|e| e.to_string())?;
-        }
-
-        tx.commit().map_err(|e| e.to_string())?;
-    }
+    restore_snapshot_into_conn(&mut conn, &snapshot, &mode)?;
 
     state.trigger_mirror();
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
@@ -834,7 +1127,13 @@ pub fn start_agent_bridge(
     state: State<'_, AppState>,
     port: Option<u16>,
 ) -> Result<AgentBridgeStatus, String> {
-    let target_port = port.unwrap_or_else(|| *state.agent_controller.port.lock().unwrap());
+    let target_port = port.unwrap_or_else(|| {
+        *state
+            .agent_controller
+            .port
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    });
     start_controllable_agent_server(
         state.agent_controller.clone(),
         app,
@@ -856,8 +1155,12 @@ pub fn stop_agent_bridge(state: State<'_, AppState>) -> Result<AgentBridgeStatus
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://") {
-        return Err("Only https:// URLs can be opened externally.".into());
+    if !trimmed.starts_with("https://")
+        || trimmed
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
+    {
+        return Err("Only clean https:// URLs can be opened externally.".into());
     }
     #[cfg(target_os = "windows")]
     {
@@ -894,7 +1197,9 @@ pub struct UpdateDownloadProgress {
 
 fn is_allowed_update_url(url: &str) -> bool {
     url.starts_with("https://github.com/joyalsiby/FlowLedger/releases/download/")
-        || url.starts_with("https://objects.githubusercontent.com/")
+        && !url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
 }
 
 fn sanitize_installer_filename(name: &str) -> Result<String, String> {
@@ -917,17 +1222,202 @@ fn sanitize_installer_filename(name: &str) -> Result<String, String> {
     Ok(clean)
 }
 
+fn resolve_curl_executable() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(sys_root) = std::env::var("SystemRoot") {
+            let candidate = PathBuf::from(sys_root).join("System32").join("curl.exe");
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+        PathBuf::from("curl.exe")
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        PathBuf::from("curl")
+    }
+}
+
+/// Pure-Rust FIPS 180-4 SHA-256 implementation (zero external crate dependency) for installer verification.
+fn sha256_bytes(data: &[u8]) -> [u8; 32] {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut msg = Vec::with_capacity(((data.len() + 9 + 63) / 64) * 64);
+    msg.extend_from_slice(data);
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0x00);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let temp1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let temp2 = s0.wrapping_add(maj);
+
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(temp1);
+            d = c;
+            c = b;
+            b = a;
+            a = temp1.wrapping_add(temp2);
+        }
+        h[0] = h[0].wrapping_add(a);
+        h[1] = h[1].wrapping_add(b);
+        h[2] = h[2].wrapping_add(c);
+        h[3] = h[3].wrapping_add(d);
+        h[4] = h[4].wrapping_add(e);
+        h[5] = h[5].wrapping_add(f);
+        h[6] = h[6].wrapping_add(g);
+        h[7] = h[7].wrapping_add(hh);
+    }
+
+    let mut out = [0u8; 32];
+    for (i, word) in h.iter().enumerate() {
+        out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    out
+}
+
+fn sha256_file_hex(path: &Path) -> Result<String, String> {
+    let bytes = fs::read(path).map_err(|e| format!("Failed to read installer for checksum: {}", e))?;
+    let digest = sha256_bytes(&bytes);
+    let mut hex = String::with_capacity(64);
+    for b in digest {
+        hex.push_str(&format!("{:02x}", b));
+    }
+    Ok(hex)
+}
+
+fn parse_expected_sha256(checksums_text: &str, target_filename: &str) -> Option<String> {
+    let target_lower = target_filename.to_ascii_lowercase();
+    for line in checksums_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let hash = parts.next()?;
+        let fname = parts.next()?.trim_start_matches('*');
+        if fname.to_ascii_lowercase() == target_lower
+            && hash.len() == 64
+            && hash.chars().all(|c| c.is_ascii_hexdigit())
+        {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+    None
+}
+
+fn derive_checksum_url(asset_url: &str) -> Option<String> {
+    let idx = asset_url.rfind('/')?;
+    Some(format!("{}/SHA256SUMS.txt", &asset_url[..idx]))
+}
+
+fn fetch_text_https(url: &str) -> Result<String, String> {
+    let curl = resolve_curl_executable();
+    let mut cmd = std::process::Command::new(curl);
+    cmd.args([
+        "-fL",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--max-redirs",
+        "5",
+        "--retry",
+        "2",
+        "--connect-timeout",
+        "15",
+        "-sS",
+        url,
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to fetch SHA256SUMS.txt: {}", e))?;
+    if !out.status.success() {
+        return Err(format!(
+            "Could not download SHA256SUMS.txt: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
 #[tauri::command]
 pub async fn download_app_update(
     app: AppHandle,
     url: String,
     file_name: String,
     expected_size: Option<u64>,
+    checksum_url: Option<String>,
 ) -> Result<String, String> {
     let trimmed_url = url.trim().to_string();
     if !is_allowed_update_url(&trimmed_url) {
         return Err("Update URL must point to an official FlowLedger GitHub Release asset.".into());
     }
+    let resolved_checksum_url = checksum_url
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| derive_checksum_url(&trimmed_url));
+
+    if let Some(ref c_url) = resolved_checksum_url {
+        if !is_allowed_update_url(c_url) {
+            return Err("Checksum URL must point to an official FlowLedger GitHub Release asset.".into());
+        }
+    }
+
     let safe_name = sanitize_installer_filename(&file_name)?;
     let total_bytes = expected_size.unwrap_or(0);
 
@@ -949,9 +1439,16 @@ pub async fn download_app_update(
             },
         );
 
-        let mut cmd = std::process::Command::new("curl.exe");
+        let curl = resolve_curl_executable();
+        let mut cmd = std::process::Command::new(curl);
         cmd.args([
             "-fL",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--max-redirs",
+            "5",
             "--retry",
             "2",
             "--connect-timeout",
@@ -982,7 +1479,6 @@ pub async fn download_app_update(
                         let _ = fs::remove_file(&part_path);
                         let mut err_text = String::new();
                         if let Some(mut stderr) = child.stderr.take() {
-                            use std::io::Read;
                             let _ = stderr.read_to_string(&mut err_text);
                         }
                         let msg = err_text.trim();
@@ -997,7 +1493,7 @@ pub async fn download_app_update(
                 Ok(None) => {
                     let downloaded = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
                     let pct = if total_bytes > 0 {
-                        ((downloaded.saturating_mul(100)) / total_bytes).min(99) as u8
+                        ((downloaded.saturating_mul(100)) / total_bytes).min(98) as u8
                     } else {
                         0
                     };
@@ -1023,6 +1519,41 @@ pub async fn download_app_update(
         if final_size < 65_536 {
             let _ = fs::remove_file(&part_path);
             return Err("Downloaded update package appears incomplete. Please retry.".into());
+        }
+
+        // Verify SHA-256 checksum against official release SHA256SUMS.txt
+        let _ = app.emit(
+            "update-download-progress",
+            UpdateDownloadProgress {
+                downloaded_bytes: final_size,
+                total_bytes: final_size.max(total_bytes),
+                percent: 99,
+                phase: "verifying".into(),
+            },
+        );
+
+        let checksum_url_str = resolved_checksum_url
+            .ok_or_else(|| "Missing SHA256SUMS.txt URL for integrity verification.".to_string())?;
+        let checksum_body = fetch_text_https(&checksum_url_str).inspect_err(|_| {
+            let _ = fs::remove_file(&part_path);
+        })?;
+        let expected_hash = parse_expected_sha256(&checksum_body, &safe_name).ok_or_else(|| {
+            let _ = fs::remove_file(&part_path);
+            format!(
+                "SHA256SUMS.txt does not contain a checksum entry for {}.",
+                safe_name
+            )
+        })?;
+        let actual_hash = sha256_file_hex(&part_path).inspect_err(|_| {
+            let _ = fs::remove_file(&part_path);
+        })?;
+
+        if actual_hash != expected_hash {
+            let _ = fs::remove_file(&part_path);
+            return Err(format!(
+                "Installer SHA-256 verification failed (expected {}, got {}). Refusing to install.",
+                expected_hash, actual_hash
+            ));
         }
 
         let _ = fs::remove_file(&final_path);
@@ -1097,4 +1628,105 @@ pub fn install_downloaded_update(
     });
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha256_matches_nist_vectors() {
+        let hex = |b: &[u8]| {
+            sha256_bytes(b)
+                .iter()
+                .map(|x| format!("{:02x}", x))
+                .collect::<String>()
+        };
+        assert_eq!(
+            hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn advance_due_date_uses_calendar_months_and_clamps() {
+        assert_eq!(advance_due_date("2026-01-31", "Monthly", None), "2026-02-28");
+        assert_eq!(advance_due_date("2024-01-31", "Monthly", None), "2024-02-29");
+        assert_eq!(advance_due_date("2026-01-15", "Quarterly", None), "2026-04-15");
+        assert_eq!(advance_due_date("2024-02-29", "Yearly", None), "2025-02-28");
+        assert_eq!(advance_due_date("2026-03-01", "Weekly", None), "2026-03-08");
+        assert_eq!(advance_due_date("2026-03-01", "CustomDays", Some(10)), "2026-03-11");
+    }
+
+    #[test]
+    fn update_url_allowlist_and_checksum_parsing() {
+        assert!(is_allowed_update_url(
+            "https://github.com/joyalsiby/FlowLedger/releases/download/v1.0.200/FlowLedger-v1.0.200-x64-setup.exe"
+        ));
+        assert!(!is_allowed_update_url(
+            "https://objects.githubusercontent.com/some-other-repo/evil.exe"
+        ));
+        let sums = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  FlowLedger-v1.0.200-x64-setup.exe\n";
+        assert_eq!(
+            parse_expected_sha256(sums, "FlowLedger-v1.0.200-x64-setup.exe").as_deref(),
+            Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+    }
+
+    #[test]
+    fn restore_json_backup_replace_preserves_subscriptions_and_sources() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        init_schema(&conn).unwrap();
+
+        let original = FullDatabaseSnapshot {
+            transactions: vec![],
+            sources: vec![Source {
+                id: "src-1".into(),
+                name: "Netflix".into(),
+                default_category_id: Some("cat-subs".into()),
+                default_category_name: Some("Subscriptions".into()),
+                last_payment_method_id: Some("pm-hdfc-cc".into()),
+                last_payment_method_name: Some("HDFC Credit Card".into()),
+                is_archived: true,
+                tx_count: 0,
+                total_spent: 0.0,
+                total_income: 0.0,
+            }],
+            categories: load_full_snapshot(&conn, Path::new(".")).unwrap().categories,
+            payment_methods: load_full_snapshot(&conn, Path::new("."))
+                .unwrap()
+                .payment_methods,
+            card_dues: vec![],
+            subscriptions: vec![SubscriptionRule {
+                id: "sub-1".into(),
+                source_id: Some("src-1".into()),
+                source_name: "Netflix".into(),
+                category_id: Some("cat-subs".into()),
+                category_name: "Subscriptions".into(),
+                payment_method_id: Some("pm-hdfc-cc".into()),
+                payment_method_name: "HDFC Credit Card".into(),
+                amount: 649.0,
+                frequency: "Monthly".into(),
+                custom_interval_days: None,
+                next_due_date: "2026-12-20".into(),
+                mode: "AutoLog".into(),
+                is_active: true,
+                notes: "4K Plan".into(),
+            }],
+            audit_log: vec![],
+            settings: load_settings(&conn, Path::new(".")).unwrap(),
+        };
+
+        restore_snapshot_into_conn(&mut conn, &original, "replace").unwrap();
+        let restored = load_full_snapshot(&conn, Path::new(".")).unwrap();
+        assert_eq!(restored.subscriptions.len(), 1);
+        assert_eq!(restored.subscriptions[0].id, "sub-1");
+        assert_eq!(restored.sources.len(), 1);
+        assert!(restored.sources[0].is_archived);
+    }
 }

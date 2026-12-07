@@ -17,12 +17,14 @@ FlowLedger provides two synchronized entry points operating on the same SQLite W
 ### Quick HTTP Examples
 
 #### 1. Fetch Live Context (Categories, Saved Sources, Payment Methods & Unsettled Card Dues)
+> Note: All local HTTP data and mutation endpoints require the local Bearer token shown in the **AI & Agents** tab (`Authorization: Bearer <token>` or `X-Agent-Token`).
+
 ```bash
-curl -s http://127.0.0.1:7420/api/context
+curl -s http://127.0.0.1:7420/api/context \
+  -H "Authorization: Bearer $FLOWLEDGER_TOKEN"
 ```
 
 #### 2. Log One or Multiple Transactions from Natural Chat
-> Note: Local HTTP mutations require the local Bearer token shown in the **AI & Agents** tab (auto-injected into your dynamic `SKILL.md` and MCP configuration).
 
 ```bash
 curl -X POST http://127.0.0.1:7420/api/agent/log \

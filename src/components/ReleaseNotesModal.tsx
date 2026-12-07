@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
@@ -210,17 +210,49 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
   const [selectedHistoryVersion, setSelectedHistoryVersion] = useState<string>(
     LOCAL_RELEASES[0]?.version || APP_VERSION
   );
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const dialogEl = dialogRef.current;
+    const focusTimer = setTimeout(() => {
+      const firstFocusable = dialogEl?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
+    }, 10);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (e.key === "Tab" && dialogEl) {
+        const focusables = Array.from(
+          dialogEl.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocus?.focus?.();
+    };
   }, [open, onClose]);
 
   if (!open || typeof document === "undefined") return null;
@@ -251,6 +283,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="FlowLedger Release Notes & Updates"
@@ -374,6 +407,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         size="sm"
                         disabled={
                           updateInstallState.phase === "downloading" ||
+                          updateInstallState.phase === "verifying" ||
                           updateInstallState.phase === "installing"
                         }
                         onClick={() => {
@@ -394,6 +428,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         }}
                       >
                         {updateInstallState.phase === "downloading" ||
+                        updateInstallState.phase === "verifying" ||
                         updateInstallState.phase === "installing" ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                         ) : (
@@ -402,6 +437,8 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         <span>
                           {updateInstallState.phase === "downloading"
                             ? `Downloading ${updateInstallState.percent}%...`
+                            : updateInstallState.phase === "verifying"
+                            ? "Verifying SHA-256..."
                             : updateInstallState.phase === "installing"
                             ? "Installing..."
                             : updateInstallState.phase === "ready"
@@ -420,6 +457,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         size="sm"
                         disabled={
                           updateInstallState.phase === "downloading" ||
+                          updateInstallState.phase === "verifying" ||
                           updateInstallState.phase === "installing"
                         }
                         onClick={() =>
@@ -454,10 +492,12 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         <span className="font-medium text-slate-800 dark:text-zinc-200">
                           {updateInstallState.phase === "downloading"
                             ? `Downloading ${updateInstallState.assetName || "update"}...`
+                            : updateInstallState.phase === "verifying"
+                            ? "Verifying SHA-256 checksum against SHA256SUMS.txt..."
                             : updateInstallState.phase === "installing"
                             ? "Launching installer — FlowLedger will close to finish updating..."
                             : updateInstallState.phase === "ready"
-                            ? "Download complete. Ready to install."
+                            ? "Checksum verified. Ready to install."
                             : updateInstallState.errorMessage ||
                               "Update download failed."}
                         </span>
@@ -470,6 +510,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                           )}
                       </div>
                       {(updateInstallState.phase === "downloading" ||
+                        updateInstallState.phase === "verifying" ||
                         updateInstallState.phase === "ready" ||
                         updateInstallState.phase === "installing") && (
                         <SegmentedMeter
