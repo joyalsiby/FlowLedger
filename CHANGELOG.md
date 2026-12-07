@@ -1,6 +1,20 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.12 Anti-Slop Visual Polish, Edge-to-Edge Desktop Shell, Ledger Date Grouping & Ctrl+K Command Palette**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.13 In-App Release Notes, GitHub Update Checker & Automated Windows Release Pipeline**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.13] — 2026-12-07: In-App Release Notes, GitHub Update Checker & Automated Windows Release Pipeline
+
+- **In-App Release Notes & Update Checker (`src/components/ReleaseNotesModal.tsx`, `src/utils/releaseNotes.ts`, `src/components/SettingsView.tsx`, `src/components/CommandPalette.tsx`, `src/App.tsx`)**:
+  - Added a built-in **Release Notes & Updates** modal (accessible from **Settings → About & Updates**, the `Ctrl+K` Command Palette, and the global workspace context menu) that bundles offline version history parsed directly from `CHANGELOG.md` and checks GitHub Releases (`joyalsiby/FlowLedger`) for newer desktop builds.
+  - Shows live update availability (`Update` pill on **Settings** and **Download Installer `.exe` / `.msi`** buttons with file sizes), renders GitHub Release notes inline, and notifies once on launch after upgrading to a newer version.
+  - Added a safe `open_external_url` Tauri command (`src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`) so download and GitHub links open directly in the user's default Windows browser.
+- **GitHub Actions Windows Desktop Build & Release Automation (`.github/workflows/build-release.yml`, `scripts/generate-release-notes.mjs`, `scripts/sync-version.mjs`)**:
+  - Added automated `windows-latest` CI workflow to type-check, build native Tauri v2 Windows installers (`FlowLedger-vX.Y.Z-x64-setup.exe` NSIS & `FlowLedger-vX.Y.Z-x64.msi` WiX), compute `SHA256SUMS.txt`, extract release notes directly from `CHANGELOG.md`, upload artifacts, and publish/update GitHub Releases on `v*` tag pushes or manual `workflow_dispatch`.
+  - Synchronized version manifests across `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` (`npm run version:sync`), updated `productName` to `FlowLedger`, and fixed a missing `std::io::Read` import in `src-tauri/src/agent_api.rs` for clean Rust release compilation.
+- **Professional Visual README (`README.md`)**:
+  - Redesigned `README.md` with a centered Fluent wallet hero header, GitHub Release & Build badges, 3-column How It Works strip, 2×3 Highlights grid, comparison table, and collapsible architecture/handoff reference.
 
 ---
 

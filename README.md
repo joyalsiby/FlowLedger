@@ -1,100 +1,242 @@
-# FlowLedger — Personal Expense & Cash-Flow Calculator
+<div align="center">
 
-Offline-first Windows desktop **Personal Expense & Cash-Flow Calculator** built with **Tauri v2 (Rust + SQLite WAL) + React 18 + TypeScript + Tailwind CSS**, featuring the **Orven Dark Obsidian Design System**, a reusable UI Component Library, and a built-in **AI Agent Bridge** for **Antigravity, Claude Code, and Hermes**.
+<a href="https://github.com/joyalsiby/FlowLedger">
+  <img src="public/logo.svg" width="120" height="120" alt="FlowLedger logo" />
+</a>
+
+# FlowLedger
+
+### Personal cash flow. Zero double-counting.
+
+**An offline-first Windows desktop expense & cash-flow calculator with inline math, smart card dues, and a built-in AI Agent Bridge.**<br />
+Local SQLite WAL · Instant Quick-Add · Credit Card & Pay Later tracking · MCP + HTTP Bridge
+
+<br />
+
+[![Download Windows Installer](https://img.shields.io/github/v/release/joyalsiby/FlowLedger?style=for-the-badge&logo=windows11&logoColor=white&label=Download%20Windows&color=10B981)](https://github.com/joyalsiby/FlowLedger/releases/latest)
+&nbsp;
+[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](USER_GUIDE.md)
+
+<br />
+
+[![Build](https://img.shields.io/github/actions/workflow/status/joyalsiby/FlowLedger/build-release.yml?style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/joyalsiby/FlowLedger/actions)
+[![Downloads](https://img.shields.io/github/downloads/joyalsiby/FlowLedger/total?style=flat-square&logo=github&label=downloads&color=111111)](https://github.com/joyalsiby/FlowLedger/releases)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/joyalsiby/FlowLedger/releases/latest)
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](DEPENDENCIES.md)
+[![AI Bridge](https://img.shields.io/badge/AI%20Bridge-MCP%20%2B%20HTTP-0EA5E9?style=flat-square)](agent-bridge/SKILL.md)
+
+[**📖 User Guide**](USER_GUIDE.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
+
+</div>
 
 ---
 
-## Documentation Map (For Developers & AI Agents in Fresh Sessions)
+## 💡 How It Works
 
-If you are opening this project in a new session or handing it off to another AI agent, read these files in order:
-1. **[README.md](file:///d:/Expense%20Calculator%20Project/README.md)** — Architecture overview, directory map, and build/run commands.
-2. **[CHANGELOG.md](file:///d:/Expense%20Calculator%20Project/CHANGELOG.md)** — Complete chronological log of all past and current changes (`v0.1.0` → `v1.0.12`).
-3. **[USER_GUIDE.md](file:///d:/Expense%20Calculator%20Project/USER_GUIDE.md)** — Exhaustive breakdown of every screen, field, financial rule, keyboard shortcut, and AI Agent workflow.
-4. **[DEPENDENCIES.md](file:///d:/Expense%20Calculator%20Project/DEPENDENCIES.md)** — Complete record of npm packages, Rust Cargo crates, Node built-ins, ports, and storage paths.
-5. **[src/components/ui/OrvenUI.tsx](file:///d:/Expense%20Calculator%20Project/src/components/ui/OrvenUI.tsx)** — Reusable UI Component & Element Library (`SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `SectionHeader`, `EmptyStateBox`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `KpiCardHeader`, `OrvenTrajectoryChart`, `OrvenDonutRing`, `OrvenRhythmMatrix`, `FloatingPortalPopover`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `ConfirmModal`).
+Most expense trackers force clunky double-entry accounting or double-count your spending the moment you pay off a credit card bill. **FlowLedger keeps a flat, honest ledger — fast to enter, completely offline, and always accurate.**
+
+<table>
+<tr>
+<td align="center" width="33%">
+<h3>⚡</h3>
+<b>Log in seconds</b><br />
+<sub>Type inline math like <code>250 + 120 * 2</code>, hit <code>Ctrl+K</code>, and let <code>Source → Category</code> auto-fill the rest.</sub>
+</td>
+<td align="center" width="33%">
+<h3>💳</h3>
+<b>Zero double-counting</b><br />
+<sub>Purchases count on the day you spend. <code>Bill Settlement</code> clears Card &amp; Pay Later dues without recounting.</sub>
+</td>
+<td align="center" width="33%">
+<h3>🤖</h3>
+<b>Local vault, AI-ready</b><br />
+<sub>Stored in local SQLite WAL with live JSON/CSV mirrors — plus an MCP &amp; HTTP bridge for your AI assistants.</sub>
+</td>
+</tr>
+</table>
 
 ---
 
-## Project Structure
+## ✨ Highlights
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+#### 🧮 Inline Math & Command Palette
+Evaluate expressions directly in the Amount box (`(450 + 180) * 1.05`) with live formula previews, or press `Ctrl+K` to quick-log (`340 swiggy upi`), jump views, or settle cards.
+
+</td>
+<td width="50%" valign="top">
+
+#### 💳 Smart Card & Pay Later Dues
+Track HDFC Credit Card, Amazon Pay Later, or any custom card with a chronological running balance. Refunds automatically reduce dues, and **Settle** pre-fills exact payoff amounts.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+#### 📊 Rolling Analytics & Pacing Health
+Slice your cash flow across `1D`, `7D`, `1M`, `1Y`, `Lifetime`, or `Custom` windows with trajectory charts, distribution rings, a 7-day spending rhythm equalizer, and prorated budget health.
+
+</td>
+<td width="50%" valign="top">
+
+#### 🗂️ Power Ledger & Native Desktop UX
+Date-grouped ledger rows, double-click & right-click single-cell editing, on-demand bulk selection with live sum, recurring subscriptions (`Auto-log` or `Remind`), and Dark/Light Orven themes.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+#### 🤖 Built-In AI Agent Bridge
+Connect **Antigravity**, **Claude Code**, or **Hermes** via stdio MCP or the Bearer-protected local HTTP server (`127.0.0.1:7420`). Includes an audit timeline, 1-click Undo, and deletion approval guardrails.
+
+</td>
+<td width="50%" valign="top">
+
+#### 💾 Cloud-Safe Mirrors & Clean Exports
+Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or OneDrive sync. Bulk import bank CSV/XLSX sheets and export formatted CSV, Excel, A4 PDF, or full JSON backups.
+
+</td>
+</tr>
+</table>
+
+<p align="center"><a href="USER_GUIDE.md"><b>Explore every screen, rule, and shortcut →</b></a></p>
+
+---
+
+## ⚖️ FlowLedger vs. Spreadsheets & Cloud Trackers
+
+| | Spreadsheets / Cloud Trackers | <img src="public/logo.svg" width="16" height="16" align="top" /> **FlowLedger** |
+| :--- | :---: | :---: |
+| Credit card & Pay Later bills | ❌ Easy to double-count or manual formulas | ✅ **`Bill Settlement` + chronological running dues** |
+| Data privacy & ownership | ❌ Cloud accounts & lock-in | ✅ **100% local SQLite WAL + live JSON/CSV mirrors** |
+| Entry speed & math | ❌ Slow forms or manual cells | ✅ **Inline math, `Source → Category` auto-fill & `Ctrl+K`** |
+| AI assistant logging | ❌ None or third-party cloud APIs | ✅ **Local MCP + Bearer HTTP bridge with Undo & guardrails** |
+| Exports & backups | 💰 Paywalled or raw CSVs | ✅ **Formatted Excel, A4 PDF, UTF-8 CSV & full JSON backups** |
+| Desktop footprint | ❌ Heavy Electron (~150 MB+) | ✅ **Native Tauri v2 (~5–12 MB) or 1-click app window** |
+
+---
+
+## 📦 Install & Quick Start
+
+| Method | How |
+| :--- | :--- |
+| ⬇️ **Windows Installer (`.exe` / `.msi`)** | Download `FlowLedger-v*-x64-setup.exe` (or `.msi`) from the [latest GitHub Release](https://github.com/joyalsiby/FlowLedger/releases/latest) and run it. |
+| 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and double-click **[FlowLedger.lnk](FlowLedger.lnk)** (or **[Launch FlowLedger.vbs](Launch%20FlowLedger.vbs)**) for a chromeless Windows 11 window. |
+| 🔄 **Release Notes & Updates** | Built in: open **Settings → Release Notes / Check for Updates** or press `Ctrl+K` → **Release Notes**. |
+
+> [!TIP]
+> Want to preview all charts, card dues, budgets, and AI audit timelines right away? Open **Settings → Sample Personal Finance Dataset** and click **Load Sample Data** (removable in one click anytime).
+
+### Run Locally & Release Workflow
+
+```powershell
+# Run locally (Vite + SQLite WAL on http://localhost:1420)
+npm install
+npm run dev
+
+# Build frontend & native Tauri v2 Windows installers locally (requires Rust)
+npm run build
+npm run tauri build
+
+# Prepare a new GitHub Release (syncs package.json, Cargo.toml & tauri.conf.json)
+npm run version:sync -- 1.0.14
+# Add a "## [v1.0.14] — YYYY-MM-DD: ..." section to CHANGELOG.md, commit, then tag:
+git tag v1.0.14
+git push origin main v1.0.14
+```
+
+---
+
+## 🛠️ Built With
+
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](https://v2.tauri.app)
+[![Rust](https://img.shields.io/badge/Rust-SQLite%20WAL-000000?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-Orven%20UI-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![SQLite](https://img.shields.io/badge/SQLite-WAL%20Mode-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org)
+[![Node.js](https://img.shields.io/badge/Node.js-MCP%20%2B%20HTTP%20Bridge-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Vite](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+
+<details>
+<summary><b>📁 Project Structure & Architecture Map</b></summary>
+
+<br />
 
 ```text
-d:\Expense Calculator Project\
+FlowLedger/
 ├── src/
 │   ├── components/
-│   │   ├── ui/
-│   │   │   └── OrvenUI.tsx             # Reusable Component & Element Library (ALWAYS reuse for new UI)
-│   │   ├── QuickAddBar.tsx             # Keyboard-first entry bar with inline math & Source->Category auto-fill
-│   │   ├── SummaryCards.tsx            # 5-card glowing Bento KPI strip + per-card Unsettled Dues bar
-│   │   ├── LedgerView.tsx              # Multi-filter two-line context ledger with inline edit & Undo
+│   │   ├── ui/OrvenUI.tsx              # Reusable Orven Component & Chart Library (ALWAYS reuse)
+│   │   ├── CommandPalette.tsx          # Spotlight Ctrl+K quick-log & workspace command palette
+│   │   ├── ReleaseNotesModal.tsx       # Offline changelog viewer & GitHub Releases update checker
+│   │   ├── QuickAddBar.tsx             # Keyboard-first entry bar with inline math & auto-fill
+│   │   ├── SummaryCards.tsx            # 4-card period KPI strip + Credit Card / Pay Later dues bar
+│   │   ├── LedgerView.tsx              # Date-grouped ledger with cell editing, right-click menu & Undo
 │   │   ├── SubscriptionsView.tsx       # Recurring rules manager (Auto-log vs Remind & Confirm)
-│   │   ├── SourcesCategoriesView.tsx   # Source rename/merge/archive registry & Category LED budget targets
-│   │   ├── AnalyticsBudgetsView.tsx    # SVG diagonal-hatch + neon peak bar chart & center-metric ring chart
-│   │   ├── ImportExportView.tsx        # CSV/XLSX column-mapping importer + CSV/XLSX/PDF/JSON exporters
-│   │   ├── AiAgentsView.tsx            # Start/Stop HTTP bridge, Agent cards, MCP/SKILL.md export, Audit timeline
-│   │   └── SettingsView.tsx            # Storage folder migration, custom cards/methods, currency, sample data
-│   ├── services/
-│   │   └── backend.ts                  # 4-tier unified RPC service (Tauri IPC -> Vite SQLite -> Port 7420 -> Local)
-│   ├── utils/
-│   │   ├── mathEval.ts                 # Deterministic recursive-descent inline arithmetic evaluator
-│   │   ├── formatters.ts               # INR (1,00,000.00) & multi-currency formatters, date & filter engines
-│   │   └── exporters.ts                # UTF-8 BOM CSV, formatted XLSX, printable A4 PDF, and JSON backup writers
+│   │   ├── SourcesCategoriesView.tsx   # Source rename/merge/archive registry & Category LED budgets
+│   │   ├── AnalyticsBudgetsView.tsx    # Pacing diagnostics, trajectory & donut charts, rhythm matrix
+│   │   ├── ImportExportView.tsx        # CSV/XLSX column-mapping importer + CSV/XLSX/PDF/JSON export
+│   │   ├── AiAgentsView.tsx            # Local HTTP bridge controls, MCP/SKILL.md export & audit log
+│   │   └── SettingsView.tsx            # Storage folder migration, custom cards, currency & sample data
+│   ├── services/backend.ts             # 4-tier RPC layer (Tauri IPC → Vite SQLite → :7420 → Local)
+│   ├── utils/                          # mathEval.ts, formatters.ts, exporters.ts
 │   ├── types/index.ts                  # Shared TypeScript interfaces matching SQLite & Rust models
-│   ├── App.tsx                         # Floating obsidian sidebar, spotlight AI card, header, shortcuts
-│   └── index.css                       # Orven design tokens, 3D pearl/glass buttons, density CSS variables
+│   ├── App.tsx                         # Edge-to-edge desktop shell, sidebar, header & shortcuts
+│   └── index.css                       # Orven tonal design tokens, density & theme variables
 ├── src-tauri/
-│   ├── Cargo.toml                      # Tauri v2 + rusqlite (bundled) + tiny_http + chrono + uuid
-│   ├── tauri.conf.json                 # Windows WebView2 window & MSI/NSIS bundler configuration
-│   └── src/
-│       ├── models.rs                   # Rust structs for Transactions, Sources, Categories, Dues, Settings
-│       ├── db.rs                       # SQLite WAL schema, auto-fill resolution, unsettled card dues queries
-│       ├── mirror.rs                   # Debounced (1.5s) atomic temp-rename writer for JSON & CSV mirrors
-│       ├── commands.rs                 # Tauri IPC commands + start/stop agent bridge commands
-│       ├── agent_api.rs                # Controllable local HTTP REST server (127.0.0.1:7420)
-│       ├── seed.rs                     # Sample Indian personal finance dataset seeder
-│       └── lib.rs / main.rs            # Tauri v2 application bootstrap
+│   ├── Cargo.toml / tauri.conf.json    # Tauri v2 + rusqlite (bundled) + tiny_http + Windows bundler
+│   └── src/                            # db.rs, models.rs, commands.rs, agent_api.rs, mirror.rs, seed.rs
 ├── agent-bridge/
-│   ├── http-bridge.mjs                 # Node 26 native `node:sqlite` WAL engine + controllable HTTP bridge
-│   ├── mcp-server.mjs                  # Zero-dependency stdio MCP Server for Antigravity / Claude Code / Hermes
-│   └── SKILL.md                        # Ready-to-use Agent Skill instructions
-├── CHANGELOG.md                        # Chronological log of all past and current changes
-├── USER_GUIDE.md                       # Complete feature & option guide
-├── DEPENDENCIES.md                     # Dependency & port reference
-└── .gitignore                          # Git ignore rules
+│   ├── http-bridge.mjs                 # Node native node:sqlite WAL engine + controllable HTTP bridge
+│   ├── mcp-server.mjs                  # Zero-dependency stdio MCP Server (works when app is closed)
+│   ├── pick-folder.ps1                 # Native Windows 11 Explorer folder picker helper
+│   └── SKILL.md                        # AI Agent skill documentation
+├── .github/workflows/build-release.yml # Automated Windows Tauri v2 build & GitHub Release pipeline
+├── scripts/                            # launch-flowledger.ps1, sync-version.mjs, generate-release-notes.mjs
+├── USER_GUIDE.md                       # Complete feature, calculation & shortcut reference
+├── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.13)
+└── DEPENDENCIES.md                     # Packages, Rust crates, ports & storage path reference
 ```
 
----
+</details>
 
-## Quick Start & Build Commands
+<details>
+<summary><b>🧭 Documentation Map & Rules for Developers / AI Agents</b></summary>
 
-### 1. Launch Immediately in a Clean Desktop Window (Zero-Install 1-Click Launcher)
-Double-click **[FlowLedger.lnk](file:///d:/Expense%20Calculator%20Project/FlowLedger.lnk)** (or **[Launch FlowLedger.vbs](file:///d:/Expense%20Calculator%20Project/Launch%20FlowLedger.vbs)**) to start the Vite + SQLite WAL server silently in the background and open FlowLedger in a chromeless standalone Windows 11 app window (no browser tabs or URL bar). Closing the window automatically stops the dev server. You can copy or pin `FlowLedger.lnk` to your Desktop, Start Menu, or Taskbar.
+<br />
 
-Or run manually in a terminal:
-```powershell
-npm run dev
-```
-Then open `http://localhost:1420` (and click **Load Sample Data** in **Settings → Sample Personal Finance Dataset** to preview all charts, card dues, and audit timelines immediately).
+If you are opening this repository in a fresh session, read in order:
+1. **[README.md](README.md)** — Overview, architecture, and build commands.
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.13`).
+3. **[USER_GUIDE.md](USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
+4. **[DEPENDENCIES.md](DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
+5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.
 
-### 2. Run Native Tauri v2 Windows Desktop App
-> Requires Rust (`winget install Rustlang.Rustup`).
-```powershell
-npm run tauri dev
-```
-
-### 3. Build Production Bundle & Windows Installer (`.msi` & NSIS `.exe`)
-```powershell
-# Verify TypeScript & Vite production build
-npm run build
-
-# Verify Rust backend & build final Windows installer (~5-12 MB)
-cd src-tauri && cargo check && cd ..
-npm run tauri build
-```
-
----
-
-## Rules for Future AI SessionsModifying This Repo
-
-1. **Always Reuse `src/components/ui/OrvenUI.tsx`**: Do not create ad-hoc card styles or raw unstyled buttons. Always import `SurfaceCard`, `ActionButton` (`variant="pearl"` or `"glass"`), `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, and `KpiCardHeader`, and use `.orven-input`, `.fl-panel`, `.fl-input`, `.fl-cell`, and `.fl-metric` so new UI automatically supports **Comfortable / Compact** density, **UI Zoom (`100%–115%`)**, and **Dark / Light** themes.
-2. **Keep `src-tauri/src/db.rs` and `agent-bridge/http-bridge.mjs` Synchronized**: Both the Rust Tauri backend and the Node 26 MCP/HTTP bridge operate on the same SQLite WAL database (`expenses.db`) and atomic mirror files (`expenses_mirror.json` and `expenses_mirror.csv`). Any schema addition must be reflected in both files.
+**Repository Rules:**
+1. **Reuse `src/components/ui/OrvenUI.tsx`**: Do not create ad-hoc card styles or unstyled buttons. Always import primitives (`SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `ConfirmModal`, `OrvenContextMenuProvider`) and Orven density/theme classes so UI automatically respects **Comfortable / Compact** density, **UI Zoom (`100%–115%`)**, and **Dark / Light** themes.
+2. **Keep `src-tauri/src/db.rs` and `agent-bridge/http-bridge.mjs` Synchronized**: Both operate on the same SQLite WAL database (`expenses.db`) and atomic mirror files (`expenses_mirror.json`, `expenses_mirror.csv`). Any schema or query rule change must be reflected in both files.
 3. **Update `CHANGELOG.md`**: Record every new feature or schema change in `CHANGELOG.md`.
+
+</details>
+
+---
+
+<div align="center">
+
+### 👨‍💻 Made by Joyal Siby
+
+*Product Designer, UI/UX Specialist & Creative Developer*<br />
+<sub>“I create experiences — not just pixels.”</sub>
+
+[![Website](https://img.shields.io/badge/joyalsiby.com-10B981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://joyalsiby.com)
+[![GitHub](https://img.shields.io/badge/@joyalsiby-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/joyalsiby)
+
+<sub>If FlowLedger helps you stay on top of your cash flow, consider giving it a ⭐</sub>
+
+</div>

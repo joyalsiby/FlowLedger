@@ -12,6 +12,7 @@ import {
   Copy,
   CreditCard,
   Download,
+  FileText,
   FolderGit2,
   LayoutDashboard,
   Moon,
@@ -63,6 +64,7 @@ import {
   useContextMenu,
 } from "./components/ui/OrvenUI";
 import { CommandPalette } from "./components/CommandPalette";
+import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
 import { QuickAddBar } from "./components/QuickAddBar";
 import { SummaryCards } from "./components/SummaryCards";
 import { LedgerView } from "./components/LedgerView";
@@ -72,6 +74,14 @@ import { AnalyticsBudgetsView } from "./components/AnalyticsBudgetsView";
 import { ImportExportView } from "./components/ImportExportView";
 import { AiAgentsView } from "./components/AiAgentsView";
 import { SettingsView } from "./components/SettingsView";
+import {
+  APP_VERSION,
+  UpdateCheckState,
+  compareSemver,
+  fetchLatestGithubRelease,
+  getLastSeenVersion,
+  markCurrentVersionSeen,
+} from "./utils/releaseNotes";
 
 export function App() {
   const { openContextMenu } = useContextMenu();
@@ -101,6 +111,13 @@ export function App() {
   const [deletedUndoTx, setDeletedUndoTx] = useState<Transaction | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
+  const [releaseNotesOpen, setReleaseNotesOpen] = useState<boolean>(false);
+  const [updateState, setUpdateState] = useState<UpdateCheckState>({
+    status: "idle",
+    checkedAt: null,
+    latestRelease: null,
+    errorMessage: null,
+  });
 
   const quickAddAmountRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -124,6 +141,65 @@ export function App() {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3800);
   }, []);
+
+  const checkForUpdates = useCallback(
+    async (silent = false) => {
+      setUpdateState((prev) => ({
+        ...prev,
+        status: "checking",
+        errorMessage: null,
+      }));
+      try {
+        const latest = await fetchLatestGithubRelease();
+        const cmp = compareSemver(latest.version, APP_VERSION);
+        const nextStatus = cmp > 0 ? "update-available" : "up-to-date";
+        setUpdateState({
+          status: nextStatus,
+          checkedAt: new Date().toISOString(),
+          latestRelease: latest,
+          errorMessage: null,
+        });
+        if (!silent) {
+          showToast(
+            cmp > 0
+              ? `FlowLedger v${latest.version} is available on GitHub Releases.`
+              : `You're up to date on FlowLedger v${APP_VERSION}.`
+          );
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Could not reach GitHub Releases.";
+        setUpdateState((prev) => ({
+          ...prev,
+          status: "offline",
+          checkedAt: new Date().toISOString(),
+          errorMessage: msg,
+        }));
+        if (!silent) {
+          showToast(msg);
+        }
+      }
+    },
+    [showToast]
+  );
+
+  // Passive background update check + upgraded-version notice
+  useEffect(() => {
+    const lastSeen = getLastSeenVersion();
+    if (lastSeen && compareSemver(APP_VERSION, lastSeen) > 0) {
+      showToast(
+        `Updated to FlowLedger v${APP_VERSION} — press Ctrl+K for Release Notes.`
+      );
+    }
+    markCurrentVersionSeen(APP_VERSION);
+
+    const timer = setTimeout(() => {
+      checkForUpdates(true);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [checkForUpdates, showToast]);
 
   useEffect(() => {
     const basePx = Math.round(((16 * uiScale) / 100) * 10) / 10;
@@ -493,6 +569,8 @@ export function App() {
       id: "settings",
       label: "Settings",
       icon: <Settings className="w-4 h-4" />,
+      badge:
+        updateState.status === "update-available" ? "Update" : undefined,
     },
   ];
 
@@ -704,6 +782,12 @@ export function App() {
           showToast("Synced SQLite WAL database & mirror files.");
         },
       },
+      {
+        id: "ws-release-notes",
+        label: "Release Notes & Updates",
+        icon: <FileText className="w-3.5 h-3.5" />,
+        onSelect: () => setReleaseNotesOpen(true),
+      },
     ];
     openContextMenu(e, workspaceEntries);
   };
@@ -872,7 +956,7 @@ export function App() {
                   {!sidebarCollapsed && item.badge !== undefined && (
                     <span
                       className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium ${
-                        item.badge === "Live"
+                        item.badge === "Live" || item.badge === "Update"
                           ? "bg-emerald-500/15 text-emerald-400"
                           : String(item.badge).endsWith("!")
                           ? "bg-rose-500/15 text-rose-400 font-semibold"
@@ -1547,6 +1631,9 @@ export function App() {
             <SettingsView
               settings={{ ...snapshot.settings, density, theme }}
               paymentMethods={snapshot.paymentMethods}
+              updateState={updateState}
+              onOpenReleaseNotes={() => setReleaseNotesOpen(true)}
+              onCheckForUpdates={() => checkForUpdates(false)}
               onUpdateSettings={handleUpdateSettings}
               onMigrateStorageFolder={async (newPath) => {
                 const s = await backendService.migrateStorageFolder(newPath);
@@ -1629,6 +1716,19 @@ export function App() {
           await refreshAll();
           showToast("Synced SQLite WAL database & mirror files.");
         }}
+        onOpenReleaseNotes={() => setReleaseNotesOpen(true)}
+        onCheckForUpdates={() => {
+          setReleaseNotesOpen(true);
+          checkForUpdates(false);
+        }}
+      />
+
+      {/* Release Notes & Update Checker Modal */}
+      <ReleaseNotesModal
+        open={releaseNotesOpen}
+        onClose={() => setReleaseNotesOpen(false)}
+        updateState={updateState}
+        onCheckForUpdates={() => checkForUpdates(false)}
       />
 
       {/* Floating Toast Notification */}

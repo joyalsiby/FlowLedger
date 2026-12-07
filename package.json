@@ -1,7 +1,7 @@
 {
   "name": "expense-calculator",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.13",
   "description": "Lightweight, offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge",
   "type": "module",
   "scripts": {
@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "agent-bridge": "node agent-bridge/http-bridge.mjs",
-    "mcp-server": "node agent-bridge/mcp-server.mjs"
+    "mcp-server": "node agent-bridge/mcp-server.mjs",
+    "version:sync": "node scripts/sync-version.mjs",
+    "release:notes": "node scripts/generate-release-notes.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",

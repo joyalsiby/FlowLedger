@@ -5,6 +5,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const host = process.env.TAURI_DEV_HOST;
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")
+);
 
 async function loadFreshBridge() {
   const bridgePath = path.resolve(process.cwd(), "agent-bridge/http-bridge.mjs");
@@ -91,6 +94,10 @@ function flowledgerLocalBackendPlugin(): Plugin {
 
 export default defineConfig(async () => ({
   plugins: [react(), flowledgerLocalBackendPlugin()],
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_REPO__: JSON.stringify("joyalsiby/FlowLedger"),
+  },
   clearScreen: false,
   build: {
     chunkSizeWarningLimit: 800,

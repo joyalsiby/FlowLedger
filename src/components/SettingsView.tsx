@@ -1,19 +1,28 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ArrowUpRight,
   Check,
   CreditCard,
   Database,
+  Download,
   Edit3,
+  FileText,
   FolderOpen,
   HardDrive,
   Info,
   Layout,
   Plus,
+  RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
 import { AppSettings, PaymentMethod, PaymentMethodGroup } from "../types";
 import { CURRENCY_CONFIG } from "../utils/formatters";
+import {
+  APP_VERSION,
+  UpdateCheckState,
+  openExternalUrl,
+} from "../utils/releaseNotes";
 import { backendService } from "../services/backend";
 import {
   ActionButton,
@@ -22,12 +31,16 @@ import {
   OrvenInput,
   OrvenSelect,
   SectionHeader,
+  StatusPill,
   SurfaceCard,
 } from "./ui/OrvenUI";
 
 interface SettingsViewProps {
   settings: AppSettings;
   paymentMethods: PaymentMethod[];
+  updateState: UpdateCheckState;
+  onOpenReleaseNotes: () => void;
+  onCheckForUpdates: () => Promise<void>;
   onUpdateSettings: (newSettings: AppSettings) => Promise<void>;
   onMigrateStorageFolder: (newPath: string) => Promise<void>;
   onSavePaymentMethod: (params: {
@@ -71,6 +84,9 @@ const DENSITY_OPTIONS = [
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   paymentMethods,
+  updateState,
+  onOpenReleaseNotes,
+  onCheckForUpdates,
   onUpdateSettings,
   onMigrateStorageFolder,
   onSavePaymentMethod,
@@ -579,20 +595,85 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </SurfaceCard>
 
-      {/* 5. About FlowLedger (Moved version label here out of permanent sidebar chrome) */}
-      <SurfaceCard className="!py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400">
-        <div className="flex items-center gap-2">
-          <Info className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
-          <span className="font-semibold text-slate-700 dark:text-zinc-200">
-            FlowLedger
-          </span>
-          <span className="font-mono">v1.0.12</span>
-          <span>·</span>
-          <span>Offline-first Personal Expense & Cash-Flow Calculator</span>
+      {/* 5. About, Release Notes & Updates */}
+      <SurfaceCard className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Info className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
+              <span className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                FlowLedger
+              </span>
+              <StatusPill tone="neutral">v{APP_VERSION}</StatusPill>
+              {updateState.status === "update-available" &&
+                updateState.latestRelease && (
+                  <StatusPill tone="emerald" dot>
+                    v{updateState.latestRelease.version} Available
+                  </StatusPill>
+                )}
+              {updateState.status === "up-to-date" && (
+                <StatusPill tone="emerald">Up to date</StatusPill>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Offline-first Personal Expense & Cash-Flow Calculator · SQLite WAL
+              · Tauri v2 + React
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {updateState.status === "update-available" &&
+              updateState.latestRelease && (
+                <ActionButton
+                  variant="pearl"
+                  size="md"
+                  onClick={() =>
+                    openExternalUrl(
+                      updateState.latestRelease!.setupExeAsset?.downloadUrl ||
+                        updateState.latestRelease!.htmlUrl
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>
+                    Download v{updateState.latestRelease.version}
+                  </span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </ActionButton>
+              )}
+            <ActionButton
+              variant="glass"
+              size="md"
+              onClick={onOpenReleaseNotes}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Release Notes</span>
+            </ActionButton>
+            <ActionButton
+              variant="glass"
+              size="md"
+              onClick={onCheckForUpdates}
+              disabled={updateState.status === "checking"}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${
+                  updateState.status === "checking" ? "animate-spin" : ""
+                }`}
+              />
+              <span>
+                {updateState.status === "checking"
+                  ? "Checking..."
+                  : "Check for Updates"}
+              </span>
+            </ActionButton>
+          </div>
         </div>
-        <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
-          SQLite WAL · Tauri v2 + React
-        </span>
+
+        {updateState.status === "offline" && updateState.errorMessage && (
+          <div className="text-xs text-slate-500 dark:text-zinc-400">
+            {updateState.errorMessage}
+          </div>
+        )}
       </SurfaceCard>
 
       <ConfirmModal

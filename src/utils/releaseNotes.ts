@@ -1,0 +1,229 @@
+import { invoke } from "@tauri-apps/api/core";
+import changelogRaw from "../../CHANGELOG.md?raw";
+import { isTauriRuntime } from "../services/backend";
+
+export const APP_VERSION: string =
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.13";
+export const APP_REPO: string =
+  typeof __APP_REPO__ !== "undefined" ? __APP_REPO__ : "joyalsiby/FlowLedger";
+export const GITHUB_RELEASES_URL = `https://github.com/${APP_REPO}/releases`;
+
+const LAST_SEEN_VERSION_KEY = "flowledger_last_seen_version_v1";
+
+export interface LocalReleaseEntry {
+  version: string;
+  date: string;
+  title: string;
+  bodyMarkdown: string;
+}
+
+export interface GithubReleaseAsset {
+  name: string;
+  downloadUrl: string;
+  size: number;
+}
+
+export interface GithubReleaseInfo {
+  tagName: string;
+  version: string;
+  name: string;
+  publishedAt: string;
+  htmlUrl: string;
+  body: string;
+  setupExeAsset: GithubReleaseAsset | null;
+  msiAsset: GithubReleaseAsset | null;
+  checksumAsset: GithubReleaseAsset | null;
+  assets: GithubReleaseAsset[];
+}
+
+export interface UpdateCheckState {
+  status: "idle" | "checking" | "up-to-date" | "update-available" | "offline";
+  checkedAt: string | null;
+  latestRelease: GithubReleaseInfo | null;
+  errorMessage: string | null;
+}
+
+/**
+ * Strips any local `file:///` links that may appear in CHANGELOG.md so notes
+ * render cleanly inside the app and in GitHub Releases.
+ */
+function cleanChangelogMarkdown(md: string): string {
+  return md
+    .replace(/\[`([^`]+)`\]\(file:\/\/[^)]+\)/g, "`$1`")
+    .replace(/\[([^\]]+)\]\(file:\/\/[^)]+\)/g, "$1")
+    .trim();
+}
+
+/**
+ * Parses `CHANGELOG.md` bundled at build time into structured release entries
+ * (newest first). Works 100% offline.
+ */
+export function parseLocalChangelog(): LocalReleaseEntry[] {
+  const lines = changelogRaw.split(/\r?\n/);
+  const entries: LocalReleaseEntry[] = [];
+  let current: {
+    version: string;
+    date: string;
+    title: string;
+    lines: string[];
+  } | null = null;
+
+  const headerRegex =
+    /^##\s+\[?v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]?\s*[—–-]\s*(\d{4}-\d{2}-\d{2})(?::\s*(.*))?$/;
+
+  for (const line of lines) {
+    const match = line.match(headerRegex);
+    if (match) {
+      if (current) {
+        entries.push({
+          version: current.version,
+          date: current.date,
+          title: current.title,
+          bodyMarkdown: cleanChangelogMarkdown(current.lines.join("\n")),
+        });
+      }
+      current = {
+        version: match[1].trim(),
+        date: match[2].trim(),
+        title: (match[3] || `FlowLedger v${match[1].trim()}`).trim(),
+        lines: [],
+      };
+      continue;
+    }
+
+    if (current) {
+      if (/^---\s*$/.test(line)) {
+        continue;
+      }
+      current.lines.push(line);
+    }
+  }
+
+  if (current) {
+    entries.push({
+      version: current.version,
+      date: current.date,
+      title: current.title,
+      bodyMarkdown: cleanChangelogMarkdown(current.lines.join("\n")),
+    });
+  }
+
+  return entries;
+}
+
+export const LOCAL_RELEASES: LocalReleaseEntry[] = parseLocalChangelog();
+
+/**
+ * Compares two semantic version strings (e.g. "1.0.13" vs "1.0.12").
+ * Returns 1 if a > b, -1 if a < b, 0 if equal.
+ */
+export function compareSemver(a: string, b: string): number {
+  const parse = (v: string) =>
+    v
+      .replace(/^v/i, "")
+      .split("-")[0]
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const na = pa[i] || 0;
+    const nb = pb[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export async function fetchLatestGithubRelease(
+  repo: string = APP_REPO
+): Promise<GithubReleaseInfo> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/releases/latest`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+        },
+        signal: controller.signal,
+      }
+    );
+    if (res.status === 404) {
+      throw new Error("No GitHub release published yet.");
+    }
+    if (!res.ok) {
+      throw new Error(`GitHub API returned HTTP ${res.status}.`);
+    }
+    const data = await res.json();
+    const rawAssets: GithubReleaseAsset[] = Array.isArray(data.assets)
+      ? data.assets.map((a: Record<string, unknown>) => ({
+          name: String(a.name || ""),
+          downloadUrl: String(a.browser_download_url || ""),
+          size: Number(a.size || 0),
+        }))
+      : [];
+
+    const setupExeAsset =
+      rawAssets.find((a) => /\.exe$/i.test(a.name)) || null;
+    const msiAsset = rawAssets.find((a) => /\.msi$/i.test(a.name)) || null;
+    const checksumAsset =
+      rawAssets.find((a) => /sha256/i.test(a.name)) || null;
+
+    const tagName = String(data.tag_name || "");
+    const version = tagName.replace(/^v/i, "").trim() || APP_VERSION;
+
+    return {
+      tagName: tagName || `v${version}`,
+      version,
+      name: String(data.name || `FlowLedger v${version}`),
+      publishedAt: String(data.published_at || ""),
+      htmlUrl: String(data.html_url || GITHUB_RELEASES_URL),
+      body: String(data.body || ""),
+      setupExeAsset,
+      msiAsset,
+      checksumAsset,
+      assets: rawAssets,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!/^https:\/\//i.test(url)) return;
+  if (isTauriRuntime()) {
+    try {
+      await invoke("open_external_url", { url });
+      return;
+    } catch {
+      // Fallback to browser window.open if command fails
+    }
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export function getLastSeenVersion(): string | null {
+  try {
+    return localStorage.getItem(LAST_SEEN_VERSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function markCurrentVersionSeen(version: string = APP_VERSION): void {
+  try {
+    localStorage.setItem(LAST_SEEN_VERSION_KEY, version);
+  } catch {
+    // Ignore storage errors
+  }
+}

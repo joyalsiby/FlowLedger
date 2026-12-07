@@ -7,6 +7,7 @@ import {
   CornerDownLeft,
   CreditCard,
   Download,
+  FileText,
   FolderGit2,
   LayoutDashboard,
   Moon,
@@ -67,6 +68,8 @@ interface CommandPaletteProps {
   onToggleBridge: () => void;
   onExportCsv: () => void;
   onSyncNow: () => void;
+  onOpenReleaseNotes: () => void;
+  onCheckForUpdates: () => void;
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -93,6 +96,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onToggleBridge,
   onExportCsv,
   onSyncNow,
+  onOpenReleaseNotes,
+  onCheckForUpdates,
 }) => {
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -385,6 +390,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <RefreshCw className="w-4 h-4" />,
         keywords: "refresh reload database sync",
         onRun: onSyncNow,
+      },
+      {
+        id: "cmd-release-notes",
+        group: "Workspace",
+        label: "Release Notes & What's New",
+        icon: <FileText className="w-4 h-4" />,
+        keywords: "changelog version release notes whats new history",
+        onRun: onOpenReleaseNotes,
+      },
+      {
+        id: "cmd-check-updates",
+        group: "Workspace",
+        label: "Check for Updates",
+        icon: <Download className="w-4 h-4" />,
+        keywords: "update upgrade latest release github version",
+        onRun: onCheckForUpdates,
       }
     );
 
@@ -419,6 +440,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onToggleBridge,
     onExportCsv,
     onSyncNow,
+    onOpenReleaseNotes,
+    onCheckForUpdates,
   ]);
 
   useEffect(() => {

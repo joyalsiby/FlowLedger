@@ -86,6 +86,7 @@ pub fn run() {
             get_agent_bridge_status,
             start_agent_bridge,
             stop_agent_bridge,
+            open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowLedger Tauri application");

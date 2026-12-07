@@ -1,0 +1,522 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowUpRight,
+  Calendar,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  History,
+  RefreshCw,
+  Tag,
+  X,
+} from "lucide-react";
+import {
+  APP_VERSION,
+  GITHUB_RELEASES_URL,
+  LOCAL_RELEASES,
+  UpdateCheckState,
+  formatBytes,
+  openExternalUrl,
+} from "../utils/releaseNotes";
+import {
+  ActionButton,
+  FlowLedgerLogo,
+  IconActionButton,
+  SegmentedTabs,
+  StatusPill,
+} from "./ui/OrvenUI";
+
+interface ReleaseNotesModalProps {
+  open: boolean;
+  onClose: () => void;
+  updateState: UpdateCheckState;
+  onCheckForUpdates: () => Promise<void>;
+}
+
+/**
+ * Lightweight inline Markdown renderer for release notes (supports bold,
+ * inline code, italic, and https links with zero external dependencies).
+ */
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const tokenRegex =
+    /(\*\*[^*]+\*\*|`[^`]+`|\[([^\]]+)\]\((https:\/\/[^)]+)\)|\*[^*]+\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      nodes.push(
+        <strong
+          key={`b-${key++}`}
+          className="font-semibold text-slate-900 dark:text-white"
+        >
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      nodes.push(
+        <code
+          key={`c-${key++}`}
+          className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith("[") && match[2] && match[3]) {
+      const linkUrl = match[3];
+      const linkLabel = match[2];
+      nodes.push(
+        <button
+          key={`a-${key++}`}
+          type="button"
+          onClick={() => openExternalUrl(linkUrl)}
+          className="inline-flex items-center gap-0.5 font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+        >
+          {linkLabel}
+        </button>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      nodes.push(
+        <em key={`i-${key++}`} className="italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+const ReleaseMarkdownBody: React.FC<{ markdown: string }> = ({ markdown }) => {
+  const lines = useMemo(() => markdown.split(/\r?\n/), [markdown]);
+
+  return (
+    <div className="space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
+      {lines.map((rawLine, idx) => {
+        const trimmed = rawLine.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (/^---+$/.test(trimmed)) {
+          return (
+            <div
+              key={idx}
+              className="my-2.5 h-px bg-slate-200/80 dark:bg-white/[0.07]"
+            />
+          );
+        }
+        if (trimmed.startsWith("### ")) {
+          return (
+            <h4
+              key={idx}
+              className="pt-2 pb-0.5 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white"
+            >
+              {renderInlineMarkdown(trimmed.slice(4))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith("## ")) {
+          return (
+            <h3
+              key={idx}
+              className="pt-2 pb-0.5 text-sm font-semibold tracking-tight text-slate-900 dark:text-white"
+            >
+              {renderInlineMarkdown(trimmed.slice(3))}
+            </h3>
+          );
+        }
+
+        const bulletMatch = rawLine.match(/^(\s*)[-*]\s+(.*)$/);
+        if (bulletMatch) {
+          const indentLevel = Math.min(
+            2,
+            Math.floor(bulletMatch[1].length / 2)
+          );
+          return (
+            <div
+              key={idx}
+              className="flex items-start gap-2"
+              style={{ paddingLeft: `${indentLevel * 14}px` }}
+            >
+              <span
+                className={`mt-1.5 rounded-full shrink-0 ${
+                  indentLevel === 0
+                    ? "w-1.5 h-1.5 bg-emerald-500/80 dark:bg-emerald-400/80"
+                    : "w-1 h-1 bg-slate-400 dark:bg-zinc-500"
+                }`}
+              />
+              <span className="min-w-0 flex-1 break-words">
+                {renderInlineMarkdown(bulletMatch[2])}
+              </span>
+            </div>
+          );
+        }
+
+        const numMatch = rawLine.match(/^(\s*)\d+\.\s+(.*)$/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500/80 dark:bg-emerald-400/80 shrink-0" />
+              <span className="min-w-0 flex-1 break-words">
+                {renderInlineMarkdown(numMatch[2])}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx} className="break-words">
+            {renderInlineMarkdown(trimmed)}
+          </p>
+        );
+      })}
+    </div>
+  );
+};
+
+export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
+  open,
+  onClose,
+  updateState,
+  onCheckForUpdates,
+}) => {
+  const [activeView, setActiveView] = useState<"whats-new" | "history">(
+    "whats-new"
+  );
+  const [selectedHistoryVersion, setSelectedHistoryVersion] = useState<string>(
+    LOCAL_RELEASES[0]?.version || APP_VERSION
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  const currentLocalRelease =
+    LOCAL_RELEASES.find((r) => r.version === APP_VERSION) || LOCAL_RELEASES[0];
+  const selectedHistoryRelease =
+    LOCAL_RELEASES.find((r) => r.version === selectedHistoryVersion) ||
+    LOCAL_RELEASES[0];
+
+  const latest = updateState.latestRelease;
+  const hasUpdate =
+    updateState.status === "update-available" && Boolean(latest);
+
+  const publishedDateFormatted = latest?.publishedAt
+    ? new Date(latest.publishedAt).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="FlowLedger Release Notes & Updates"
+        className="w-full max-w-2xl max-h-[84vh] flex flex-col rounded-2xl bg-white dark:bg-[#11141b] border border-slate-200/90 dark:border-white/[0.09] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.65)] overflow-hidden"
+      >
+        {/* Modal Header */}
+        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <FlowLedgerLogo size={34} className="shrink-0" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                  Release Notes & Updates
+                </h2>
+                <StatusPill tone="neutral">v{APP_VERSION}</StatusPill>
+                {updateState.status === "update-available" && latest && (
+                  <StatusPill tone="emerald" dot>
+                    v{latest.version} Available
+                  </StatusPill>
+                )}
+                {updateState.status === "up-to-date" && (
+                  <StatusPill tone="emerald">Up to date</StatusPill>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                Offline changelog synced with GitHub Releases
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ActionButton
+              variant="glass"
+              size="sm"
+              onClick={onCheckForUpdates}
+              disabled={updateState.status === "checking"}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${
+                  updateState.status === "checking" ? "animate-spin" : ""
+                }`}
+              />
+              <span>
+                {updateState.status === "checking"
+                  ? "Checking..."
+                  : "Check Updates"}
+              </span>
+            </ActionButton>
+            <IconActionButton
+              size="sm"
+              onClick={onClose}
+              title="Close (Esc)"
+              aria-label="Close release notes"
+            >
+              <X className="w-4 h-4" />
+            </IconActionButton>
+          </div>
+        </div>
+
+        {/* Subheader Tabs */}
+        <div className="px-5 py-2.5 border-b border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-white/[0.015]">
+          <SegmentedTabs
+            size="sm"
+            value={activeView}
+            onChange={(val) => setActiveView(val as "whats-new" | "history")}
+            options={[
+              {
+                value: "whats-new",
+                label: hasUpdate ? "Update & What's New" : "What's New",
+              },
+              {
+                value: "history",
+                label: "Version History",
+                badge: LOCAL_RELEASES.length,
+              },
+            ]}
+          />
+
+          <button
+            type="button"
+            onClick={() => openExternalUrl(GITHUB_RELEASES_URL)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+          >
+            <span>GitHub Releases</span>
+            <ExternalLink className="w-3 h-3" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {activeView === "whats-new" ? (
+            <>
+              {/* Live GitHub Update Card (when newer release is available) */}
+              {hasUpdate && latest && (
+                <div className="rounded-xl p-4 bg-emerald-500/[0.08] dark:bg-emerald-400/[0.07] space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {latest.name}
+                        </span>
+                        {publishedDateFormatted && (
+                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                            · {publishedDateFormatted}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-zinc-300">
+                        A newer FlowLedger desktop build is available on GitHub.
+                        Install over your current version without losing your
+                        SQLite vault.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {latest.setupExeAsset && (
+                      <ActionButton
+                        variant="pearl"
+                        size="sm"
+                        onClick={() =>
+                          openExternalUrl(latest.setupExeAsset!.downloadUrl)
+                        }
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>
+                          Download Installer (.exe)
+                          {latest.setupExeAsset.size
+                            ? ` · ${formatBytes(latest.setupExeAsset.size)}`
+                            : ""}
+                        </span>
+                      </ActionButton>
+                    )}
+                    {latest.msiAsset && (
+                      <ActionButton
+                        variant="glass"
+                        size="sm"
+                        onClick={() =>
+                          openExternalUrl(latest.msiAsset!.downloadUrl)
+                        }
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>
+                          MSI Package
+                          {latest.msiAsset.size
+                            ? ` · ${formatBytes(latest.msiAsset.size)}`
+                            : ""}
+                        </span>
+                      </ActionButton>
+                    )}
+                    <ActionButton
+                      variant="glass"
+                      size="sm"
+                      onClick={() => openExternalUrl(latest.htmlUrl)}
+                    >
+                      <span>View Release</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </ActionButton>
+                  </div>
+
+                  {latest.body.trim() && (
+                    <div className="pt-2 border-t border-emerald-500/15">
+                      <ReleaseMarkdownBody markdown={latest.body} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Up-to-date or Offline Status Strip */}
+              {!hasUpdate && updateState.status !== "idle" && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/[0.03] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        updateState.status === "up-to-date"
+                          ? "text-emerald-500 dark:text-emerald-400"
+                          : "text-slate-400 dark:text-zinc-500"
+                      }`}
+                    />
+                    <span>
+                      {updateState.status === "checking"
+                        ? "Checking GitHub Releases for updates..."
+                        : updateState.status === "up-to-date"
+                        ? `You're on the latest version (v${APP_VERSION}).`
+                        : updateState.errorMessage ||
+                          "Unable to reach GitHub Releases — showing local release notes."}
+                    </span>
+                  </div>
+                  {latest && (
+                    <button
+                      type="button"
+                      onClick={() => openExternalUrl(latest.htmlUrl)}
+                      className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Open {latest.tagName}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Current Installed Version Release Notes */}
+              {currentLocalRelease && (
+                <div className="rounded-xl p-4 bg-slate-100/75 dark:bg-white/[0.025] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Tag className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        v{currentLocalRelease.version} —{" "}
+                        {currentLocalRelease.title}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
+                      <Calendar className="w-3 h-3" />
+                      {currentLocalRelease.date}
+                    </span>
+                  </div>
+                  <ReleaseMarkdownBody
+                    markdown={currentLocalRelease.bodyMarkdown}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            /* Full Offline Version History */
+            <div className="space-y-3">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {LOCAL_RELEASES.map((entry) => {
+                  const active =
+                    entry.version === selectedHistoryRelease?.version;
+                  return (
+                    <button
+                      key={entry.version}
+                      type="button"
+                      onClick={() => setSelectedHistoryVersion(entry.version)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-colors cursor-pointer ${
+                        active
+                          ? "bg-slate-900 text-white dark:bg-white/[0.12] dark:text-white font-semibold"
+                          : "bg-slate-100 dark:bg-white/[0.03] text-slate-600 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.07]"
+                      }`}
+                    >
+                      v{entry.version}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedHistoryRelease && (
+                <div className="rounded-xl p-4 bg-slate-100/75 dark:bg-white/[0.025] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <History className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                        v{selectedHistoryRelease.version} —{" "}
+                        {selectedHistoryRelease.title}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
+                      {selectedHistoryRelease.date}
+                    </span>
+                  </div>
+                  <ReleaseMarkdownBody
+                    markdown={selectedHistoryRelease.bodyMarkdown}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-zinc-400">
+          <span>
+            Installed: <strong className="font-mono">v{APP_VERSION}</strong> ·
+            SQLite WAL · Tauri v2 + React
+          </span>
+          <ActionButton variant="glass" size="sm" onClick={onClose}>
+            Done
+          </ActionButton>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
