@@ -1,6 +1,14 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.110 UI Zoom & Display Scaling (Settings + Keyboard/Scroll Shortcuts)**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.111 Streamlined Settings Keyboard Shortcuts Reference**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.111] — 2026-12-07: Streamlined Settings Keyboard Shortcuts Reference
+
+- **Settings Cleanup (`src/components/SettingsView.tsx`, `src/App.tsx`)**:
+  - Removed the manual UI Zoom slider, stepper, and preset controls from **Settings** and replaced them with a clean **Keyboard Shortcuts** reference grid showing all zoom keybinds (`Ctrl + +`, `Ctrl + −`, `Ctrl + 0`, `Ctrl + Scroll`) and core navigation shortcuts alongside a live `UI Zoom: N%` readout.
+  - Full keyboard, mouse wheel, Command Palette (`Ctrl+K`), and right-click **View ▸** zoom functionality (`75%–150%`) stays active app-wide.
 
 ---
 

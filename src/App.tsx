@@ -1748,10 +1748,6 @@ export function App() {
               settings={{ ...snapshot.settings, density, theme }}
               paymentMethods={snapshot.paymentMethods}
               uiScale={uiScale}
-              onSetUiScale={handleSetUiScale}
-              onZoomIn={handleZoomIn}
-              onZoomOut={handleZoomOut}
-              onResetUiScale={handleResetUiScale}
               updateState={updateState}
               onOpenReleaseNotes={() => setReleaseNotesOpen(true)}
               onCheckForUpdates={() => checkForUpdates(false)}
