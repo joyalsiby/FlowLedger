@@ -239,7 +239,7 @@ export const backendService = {
             running: true,
             port,
             url: `http://127.0.0.1:${port}`,
-            storageFolder: "%APPDATA%\\ExpenseCalculator",
+            storageFolder: "%APPDATA%\\FlowLedger",
           };
         }
       } catch {}
@@ -249,7 +249,7 @@ export const backendService = {
       running: false,
       port,
       url: `http://127.0.0.1:${port}`,
-      storageFolder: "%APPDATA%\\ExpenseCalculator",
+      storageFolder: "%APPDATA%\\FlowLedger",
     };
   },
 
@@ -279,7 +279,7 @@ export const backendService = {
       port,
       url: `http://127.0.0.1:${port}`,
       startedAt: new Date().toISOString(),
-      storageFolder: "%APPDATA%\\ExpenseCalculator",
+      storageFolder: "%APPDATA%\\FlowLedger",
     };
   },
 
@@ -305,7 +305,7 @@ export const backendService = {
       port: 7420,
       url: "http://127.0.0.1:7420",
       startedAt: null,
-      storageFolder: "%APPDATA%\\ExpenseCalculator",
+      storageFolder: "%APPDATA%\\FlowLedger",
     };
   },
 
@@ -836,19 +836,19 @@ function executeLocalFallbackCommand(
       return [
         {
           label: "Default AppData Vault",
-          path: "C:\\Users\\Joyal Siby\\AppData\\Roaming\\ExpenseCalculator",
+          path: "%APPDATA%\\FlowLedger",
         },
         {
           label: "Project Portable Data Folder",
-          path: "D:\\Expense Calculator Project\\data",
+          path: ".\\data",
         },
         {
-          label: "Documents / ExpenseCalculator",
-          path: "C:\\Users\\Joyal Siby\\Documents\\ExpenseCalculator",
+          label: "Documents / FlowLedger",
+          path: "%USERPROFILE%\\Documents\\FlowLedger",
         },
         {
-          label: "OneDrive / ExpenseCalculator",
-          path: "C:\\Users\\Joyal Siby\\OneDrive\\ExpenseCalculator",
+          label: "OneDrive / FlowLedger",
+          path: "%USERPROFILE%\\OneDrive\\FlowLedger",
         },
       ];
 
@@ -856,7 +856,7 @@ function executeLocalFallbackCommand(
       const currentPath =
         String(args.dirPath || "").trim() ||
         snap.settings.storageFolder ||
-        "D:\\Expense Calculator Project";
+        "%APPDATA%\\FlowLedger";
       const sub = String(args.createSubfolder || "").trim();
       const finalPath = sub
         ? `${currentPath.replace(/\\+$/, "")}\\${sub}`
@@ -870,8 +870,8 @@ function executeLocalFallbackCommand(
         drives: ["C:\\", "D:\\"],
         directories: [
           {
-            name: "ExpenseCalculator",
-            path: `${finalPath.replace(/\\+$/, "")}\\ExpenseCalculator`,
+            name: "FlowLedger",
+            path: `${finalPath.replace(/\\+$/, "")}\\FlowLedger`,
           },
           {
             name: "FlowLedgerVault",
@@ -879,25 +879,25 @@ function executeLocalFallbackCommand(
           },
           {
             name: "data",
-            path: "D:\\Expense Calculator Project\\data",
+            path: ".\\data",
           },
         ],
         presets: [
           {
             label: "Default AppData Vault",
-            path: "C:\\Users\\Joyal Siby\\AppData\\Roaming\\ExpenseCalculator",
+            path: "%APPDATA%\\FlowLedger",
           },
           {
             label: "Project Portable Data Folder",
-            path: "D:\\Expense Calculator Project\\data",
+            path: ".\\data",
           },
           {
-            label: "Documents / ExpenseCalculator",
-            path: "C:\\Users\\Joyal Siby\\Documents\\ExpenseCalculator",
+            label: "Documents / FlowLedger",
+            path: "%USERPROFILE%\\Documents\\FlowLedger",
           },
           {
-            label: "OneDrive / ExpenseCalculator",
-            path: "C:\\Users\\Joyal Siby\\OneDrive\\ExpenseCalculator",
+            label: "OneDrive / FlowLedger",
+            path: "%USERPROFILE%\\OneDrive\\FlowLedger",
           },
         ],
       };
@@ -1076,7 +1076,7 @@ function getOrInitLocalSnapshot(): FullDatabaseSnapshot {
     subscriptions: [],
     auditLog: [],
     settings: {
-      storageFolder: "C:\\Users\\Joyal Siby\\AppData\\Roaming\\ExpenseCalculator",
+      storageFolder: "%APPDATA%\\FlowLedger",
       defaultCurrency: "INR",
       theme: prefs.theme,
       density: prefs.density,

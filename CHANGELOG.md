@@ -1,6 +1,17 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.100 Release Folder, X.X.XXX Importance Versioning, In-App Release Notes & GitHub Actions Windows Release Pipeline**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.101 AppData Vault Rename (`%APPDATA%\FlowLedger`), Legacy Migration & Repository Polish**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.101] — 2026-12-07: Default `%APPDATA%\FlowLedger` Vault, Automatic Legacy Migration & Repository Polish
+
+- **Default AppData Vault Renamed to `%APPDATA%\FlowLedger` (`src-tauri/src/db.rs`, `agent-bridge/http-bridge.mjs`, `src/App.tsx`, `src/services/backend.ts`, `vite.config.ts`)**:
+  - Switched the default Windows data directory and folder presets from `ExpenseCalculator` to **`FlowLedger`** (`%APPDATA%\FlowLedger`), removing hardcoded local user paths from browser fallback presets.
+  - Added automatic, non-destructive first-launch migration from legacy `%APPDATA%\ExpenseCalculator` so existing vaults and custom `bootstrap_config.json` paths carry over seamlessly.
+- **Repository Organization & Social Preview (`docs/`, `scripts/`, `.github/social-preview.png`, `README.md`, `.gitattributes`, `.editorconfig`)**:
+  - Moved `USER_GUIDE.md` and `DEPENDENCIES.md` into `docs/`, moved `Launch FlowLedger.vbs` to `scripts/launch-flowledger.vbs` with `scripts/create-shortcut.ps1`, removed duplicate `src-tauri/icons/flowledger-icon.ico`, and added `.gitattributes` and `.editorconfig`.
+  - Designed and added an Orven Dark Obsidian `1280×640` GitHub social preview banner (`.github/social-preview.png`) as the README header image.
 
 ---
 

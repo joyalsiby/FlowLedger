@@ -102,7 +102,7 @@ export function App() {
     running: false,
     port: 7420,
     url: "http://127.0.0.1:7420",
-    storageFolder: "%APPDATA%\\ExpenseCalculator",
+    storageFolder: "%APPDATA%\\FlowLedger",
   });
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [prefillQuickAdd, setPrefillQuickAdd] =

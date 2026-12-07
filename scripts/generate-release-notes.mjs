@@ -102,7 +102,7 @@ parts.push(
 - ⬇️ **[Download ${setupExe}](${baseDownloadUrl}/${setupExe})** *(Recommended — NSIS Installer, Windows 10/11 x64)*
 - 📦 **[Download ${msiFile}](${baseDownloadUrl}/${msiFile})** *(Windows MSI Installer, x64)*
 - 🔐 **[${checksumFile}](${baseDownloadUrl}/${checksumFile})** *(SHA-256 verification checksums)*
-- 🔄 **In-Place Upgrade Ready:** Install directly over your existing FlowLedger version without losing transactions, budgets, or settings (your SQLite WAL vault in \`%APPDATA%\\ExpenseCalculator\\expenses.db\` or your custom storage folder stays untouched).`
+- 🔄 **In-Place Upgrade Ready:** Install directly over your existing FlowLedger version without losing transactions, budgets, or settings (your SQLite WAL vault in \`%APPDATA%\\FlowLedger\\expenses.db\` or your custom storage folder stays untouched).`
 );
 
 parts.push(`---

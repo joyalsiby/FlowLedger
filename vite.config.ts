@@ -24,7 +24,7 @@ async function loadFreshBridge() {
 /**
  * Vite Embedded SQLite WAL & AI Agent Bridge Controller Plugin
  * Ensures that even when running `npm run dev` in browser/dev mode:
- * 1. All database actions read/write the real `%APPDATA%\ExpenseCalculator\expenses.db` (WAL) & atomic mirrors.
+ * 1. All database actions read/write the real `%APPDATA%\FlowLedger\expenses.db` (WAL) & atomic mirrors.
  * 2. The user can Start & Stop the `http://127.0.0.1:7420` AI Agent HTTP Bridge directly from the UI!
  */
 function flowledgerLocalBackendPlugin(): Plugin {

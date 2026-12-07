@@ -53,7 +53,7 @@ This document catalogs every dependency, runtime requirement, port, and file pat
 | `chrono` | `0.4` | `["serde"]` | Local timestamps and recurring subscription due-date arithmetic |
 | `uuid` | `1` | `["v4", "serde"]` | Collision-free primary keys (`tx-...`, `src-...`, `cat-...`, `sub-...`, `audit-...`) |
 | `tiny_http` | `0.12` | `[]` | Lightweight embedded HTTP server for the local AI Agent API (`127.0.0.1:7420`) |
-| `dirs` | `5.0` | `[]` | Resolves Windows `%APPDATA%` (`C:\Users\<User>\AppData\Roaming\ExpenseCalculator`) |
+| `dirs` | `5.0` | `[]` | Resolves Windows `%APPDATA%` (`C:\Users\<User>\AppData\Roaming\FlowLedger`) |
 
 ---
 
@@ -73,7 +73,7 @@ Both `agent-bridge/http-bridge.mjs` and `agent-bridge/mcp-server.mjs` have **zer
 | :--- | :--- | :--- |
 | **Vite Dev Server** | `http://localhost:1420` | Includes `/__flowledger/rpc` and `/__flowledger/bridge/*` middleware |
 | **AI Agent HTTP Bridge** | `http://127.0.0.1:7420` | Startable/stoppable from inside the app UI; port configurable in **AI & Agents**; protected by local Bearer token (`agent_api_token` in `app_settings`) |
-| **Bootstrap Config** | `%APPDATA%\ExpenseCalculator\bootstrap_config.json` | Stores the active `storageFolder` path (falls back to `./data/bootstrap_config.json` if `%APPDATA%` is restricted) |
+| **Bootstrap Config** | `%APPDATA%\FlowLedger\bootstrap_config.json` | Stores the active `storageFolder` path (falls back to `./data/bootstrap_config.json` if `%APPDATA%` is restricted) |
 | **Primary SQLite DB** | `<storageFolder>\expenses.db` | Runs in `WAL` mode with `busy_timeout = 5000` |
 | **Live JSON Mirror** | `<storageFolder>\expenses_mirror.json` | Written atomically (`.tmp` → rename) 1.5s after any database change |
 | **Live CSV Mirror** | `<storageFolder>\expenses_mirror.csv` | UTF-8 with BOM (`\uFEFF`) written atomically 1.5s after any database change |

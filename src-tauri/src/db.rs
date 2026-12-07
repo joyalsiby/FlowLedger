@@ -5,11 +5,57 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-pub fn get_bootstrap_config_path() -> PathBuf {
+fn migrate_legacy_appdata_if_needed(new_dir: &Path, legacy_dir: &Path) {
+    if !legacy_dir.exists() || new_dir == legacy_dir {
+        return;
+    }
+    let has_new_db = new_dir.join("expenses.db").exists();
+    let has_new_cfg = new_dir.join("bootstrap_config.json").exists();
+    if has_new_db || has_new_cfg {
+        return;
+    }
+
+    let _ = fs::create_dir_all(new_dir);
+
+    let legacy_cfg = legacy_dir.join("bootstrap_config.json");
+    if let Ok(raw) = fs::read_to_string(&legacy_cfg) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(folder) = json.get("storageFolder").and_then(|v| v.as_str()) {
+                let p = PathBuf::from(folder);
+                if p != legacy_dir && fs::create_dir_all(&p).is_ok() {
+                    let _ = fs::copy(&legacy_cfg, new_dir.join("bootstrap_config.json"));
+                    return;
+                }
+            }
+        }
+    }
+
+    for fname in [
+        "expenses.db",
+        "expenses.db-wal",
+        "expenses.db-shm",
+        "expenses_mirror.json",
+        "expenses_mirror.csv",
+    ] {
+        let src = legacy_dir.join(fname);
+        let dst = new_dir.join(fname);
+        if src.exists() && !dst.exists() {
+            let _ = fs::copy(&src, &dst);
+        }
+    }
+}
+
+pub fn get_default_app_dir() -> PathBuf {
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let app_dir = base.join("ExpenseCalculator");
+    let app_dir = base.join("FlowLedger");
+    let legacy_dir = base.join("ExpenseCalculator");
+    migrate_legacy_appdata_if_needed(&app_dir, &legacy_dir);
     let _ = fs::create_dir_all(&app_dir);
-    app_dir.join("bootstrap_config.json")
+    app_dir
+}
+
+pub fn get_bootstrap_config_path() -> PathBuf {
+    get_default_app_dir().join("bootstrap_config.json")
 }
 
 pub fn get_configured_storage_folder() -> PathBuf {
@@ -24,11 +70,7 @@ pub fn get_configured_storage_folder() -> PathBuf {
             }
         }
     }
-    let default_dir = dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("ExpenseCalculator");
-    let _ = fs::create_dir_all(&default_dir);
-    default_dir
+    get_default_app_dir()
 }
 
 pub fn set_configured_storage_folder(new_folder: &Path) -> std::io::Result<()> {

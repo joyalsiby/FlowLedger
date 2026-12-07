@@ -1,7 +1,7 @@
 /**
  * FlowLedger SQLite WAL Engine + Atomic Mirror + Controllable AI Agent HTTP Bridge
  *
- * Operates on `%APPDATA%\ExpenseCalculator\expenses.db` (or `./data/expenses.db` fallback)
+ * Operates on `%APPDATA%\FlowLedger\expenses.db` (or `./data/expenses.db` fallback)
  * in SQLite WAL mode and writes debounced atomic `expenses_mirror.json` & `expenses_mirror.csv` files.
  * Can be started/stopped dynamically from inside the FlowLedger desktop app or run standalone.
  */
@@ -24,15 +24,56 @@ export function sanitizeFolderPath(rawPath) {
   return path.resolve(cleaned);
 }
 
+function migrateLegacyAppDataIfNeeded(newDir, legacyDir) {
+  if (!fs.existsSync(legacyDir) || path.resolve(newDir) === path.resolve(legacyDir)) {
+    return;
+  }
+  const hasNewDb = fs.existsSync(path.join(newDir, "expenses.db"));
+  const hasNewCfg = fs.existsSync(path.join(newDir, "bootstrap_config.json"));
+  if (hasNewDb || hasNewCfg) return;
+
+  try {
+    fs.mkdirSync(newDir, { recursive: true });
+    const legacyCfg = path.join(legacyDir, "bootstrap_config.json");
+    if (fs.existsSync(legacyCfg)) {
+      const parsed = JSON.parse(fs.readFileSync(legacyCfg, "utf8"));
+      if (
+        parsed?.storageFolder &&
+        path.resolve(parsed.storageFolder) !== path.resolve(legacyDir)
+      ) {
+        fs.copyFileSync(legacyCfg, path.join(newDir, "bootstrap_config.json"));
+        return;
+      }
+    }
+    for (const fname of [
+      "expenses.db",
+      "expenses.db-wal",
+      "expenses.db-shm",
+      "expenses_mirror.json",
+      "expenses_mirror.csv",
+    ]) {
+      const src = path.join(legacyDir, fname);
+      const dst = path.join(newDir, fname);
+      if (fs.existsSync(src) && !fs.existsSync(dst)) {
+        fs.copyFileSync(src, dst);
+      }
+    }
+  } catch {
+    // Non-fatal: continue with fresh FlowLedger vault if legacy files are locked
+  }
+}
+
 function resolveWritableAppDir() {
   const appData =
     process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
-  const primary = path.join(appData, "ExpenseCalculator");
+  const primary = path.join(appData, "FlowLedger");
+  const legacy = path.join(appData, "ExpenseCalculator");
   try {
     fs.mkdirSync(primary, { recursive: true });
     const testFile = path.join(primary, ".write_test");
     fs.writeFileSync(testFile, "ok");
     fs.unlinkSync(testFile);
+    migrateLegacyAppDataIfNeeded(primary, legacy);
     return primary;
   } catch {
     const fallback = path.resolve(process.cwd(), "data");
@@ -1214,23 +1255,23 @@ export function executeSqliteCommand(action, payload = {}) {
         const presets = [
           {
             label: "Default AppData Vault",
-            path: path.join(appData, "ExpenseCalculator"),
+            path: path.join(appData, "FlowLedger"),
           },
           {
             label: "Project Portable Data Folder",
             path: path.resolve(process.cwd(), "data"),
           },
           {
-            label: "Documents / ExpenseCalculator",
-            path: path.join(home, "Documents", "ExpenseCalculator"),
+            label: "Documents / FlowLedger",
+            path: path.join(home, "Documents", "FlowLedger"),
           },
           {
-            label: "OneDrive / ExpenseCalculator",
-            path: path.join(home, "OneDrive", "ExpenseCalculator"),
+            label: "OneDrive / FlowLedger",
+            path: path.join(home, "OneDrive", "FlowLedger"),
           },
           {
-            label: "Desktop / ExpenseCalculator",
-            path: path.join(home, "Desktop", "ExpenseCalculator"),
+            label: "Desktop / FlowLedger",
+            path: path.join(home, "Desktop", "FlowLedger"),
           },
         ];
 
