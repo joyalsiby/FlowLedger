@@ -1,6 +1,17 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.101 AppData Vault Rename (`%APPDATA%\FlowLedger`), Legacy Migration & Repository Polish**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.110 UI Zoom & Display Scaling (Settings + Keyboard/Scroll Shortcuts)**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.110] — 2026-12-07: Full UI Zoom & Display Scaling (`75%–150%`) in Settings & Shortcuts
+
+- **UI Zoom & Display Scale Controls (`src/components/SettingsView.tsx`, `src/services/backend.ts`)**:
+  - Expanded UI scaling from `[100–115%]` to a full **`75%–150%`** range in `5%` increments with automatic clamping and persistence (`localStorage`).
+  - Added a dedicated **UI Zoom & Display Scale** control bar inside **Settings → Preferences** featuring a live percentage badge, **Zoom Out / Range Slider / Zoom In** stepper, quick preset pills (`80%`, `90%`, `100%`, `110%`, `125%`, `150%`), and a **Reset (`100%`)** button.
+- **Desktop Keyboard, Mouse Wheel, Command Palette & Context Menu Support (`src/App.tsx`, `src/components/CommandPalette.tsx`, `docs/USER_GUIDE.md`)**:
+  - Added app-wide shortcuts: `Ctrl + +` / `Ctrl + =` (Zoom In), `Ctrl + -` (Zoom Out), `Ctrl + 0` (Reset to `100%`), and `Ctrl + Scroll Wheel` (preventing double native WebView2/browser zoom).
+  - Upgraded the `Ctrl+K` Command Palette and right-click **View ▸** context menu with **Zoom In**, **Zoom Out**, and **Reset Zoom** actions.
 
 ---
 

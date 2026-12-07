@@ -31,6 +31,7 @@ import {
   TextSelect,
   Undo2,
   ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   AppSettings,
@@ -43,7 +44,12 @@ import {
 } from "./types";
 import {
   AgentBridgeStatus,
+  UI_SCALE_DEFAULT,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_STEP,
   backendService,
+  clampUiScale,
   isTauriRuntime,
   loadUiPrefs,
   saveUiPrefs,
@@ -122,6 +128,8 @@ export function App() {
   const quickAddAmountRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const autoStartAttemptedRef = useRef(false);
+  const uiScaleRef = useRef<number>(uiScale);
+  uiScaleRef.current = uiScale;
 
   const [filters, setFilters] = useState<LedgerFilters>({
     search: "",
@@ -318,14 +326,54 @@ export function App() {
     }
   }, [theme, snapshot]);
 
-  const handleCycleUiScale = useCallback(() => {
-    const scales = [100, 105, 110, 115];
-    const idx = scales.indexOf(uiScale);
-    const nextScale = scales[(idx + 1) % scales.length];
-    setUiScale(nextScale);
-    saveUiPrefs({ uiScale: nextScale });
-    showToast(`UI Zoom set to ${nextScale}%`);
-  }, [uiScale, showToast]);
+  const handleSetUiScale = useCallback(
+    (nextScale: number, silent = false) => {
+      const clamped = clampUiScale(nextScale);
+      if (uiScaleRef.current !== clamped) {
+        uiScaleRef.current = clamped;
+        setUiScale(clamped);
+        saveUiPrefs({ uiScale: clamped });
+      }
+      if (!silent) {
+        showToast(
+          clamped === UI_SCALE_DEFAULT
+            ? `UI Zoom reset to ${UI_SCALE_DEFAULT}%`
+            : `UI Zoom set to ${clamped}%`
+        );
+      }
+    },
+    [showToast]
+  );
+
+  const handleZoomIn = useCallback(() => {
+    const prev = uiScaleRef.current;
+    const next = clampUiScale(prev + UI_SCALE_STEP);
+    if (next !== prev) {
+      uiScaleRef.current = next;
+      setUiScale(next);
+      saveUiPrefs({ uiScale: next });
+      showToast(`UI Zoom: ${next}%`);
+    } else {
+      showToast(`UI Zoom is already at maximum (${UI_SCALE_MAX}%)`);
+    }
+  }, [showToast]);
+
+  const handleZoomOut = useCallback(() => {
+    const prev = uiScaleRef.current;
+    const next = clampUiScale(prev - UI_SCALE_STEP);
+    if (next !== prev) {
+      uiScaleRef.current = next;
+      setUiScale(next);
+      saveUiPrefs({ uiScale: next });
+      showToast(`UI Zoom: ${next}%`);
+    } else {
+      showToast(`UI Zoom is already at minimum (${UI_SCALE_MIN}%)`);
+    }
+  }, [showToast]);
+
+  const handleResetUiScale = useCallback(() => {
+    handleSetUiScale(UI_SCALE_DEFAULT);
+  }, [handleSetUiScale]);
 
   const handleToggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -369,11 +417,60 @@ export function App() {
       ) {
         e.preventDefault();
         handleToggleDensity();
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        (e.key === "+" ||
+          e.key === "=" ||
+          e.code === "Equal" ||
+          e.code === "NumpadAdd")
+      ) {
+        e.preventDefault();
+        handleZoomIn();
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        (e.key === "-" ||
+          e.key === "_" ||
+          e.code === "Minus" ||
+          e.code === "NumpadSubtract")
+      ) {
+        e.preventDefault();
+        handleZoomOut();
+      } else if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        (e.key === "0" || e.code === "Digit0" || e.code === "Numpad0")
+      ) {
+        e.preventDefault();
+        handleResetUiScale();
       }
     };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        if (e.deltaY < 0) {
+          handleZoomIn();
+        } else if (e.deltaY > 0) {
+          handleZoomOut();
+        }
+      }
+    };
+
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [handleToggleDensity, handleToggleSidebar]);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", handler);
+      window.removeEventListener("wheel", onWheel);
+    };
+  }, [
+    handleToggleDensity,
+    handleToggleSidebar,
+    handleZoomIn,
+    handleZoomOut,
+    handleResetUiScale,
+  ]);
 
   // Suppress default browser right-click menu so the app behaves like a native desktop window
   useEffect(() => {
@@ -756,11 +853,30 @@ export function App() {
               ),
             onSelect: handleToggleTheme,
           },
+          { type: "divider" },
           {
-            id: "ws-zoom",
-            label: `UI Zoom (${uiScale}%)`,
+            id: "ws-zoom-in",
+            label: "Zoom In",
             icon: <ZoomIn className="w-3.5 h-3.5" />,
-            onSelect: handleCycleUiScale,
+            shortcut: "Ctrl++",
+            disabled: uiScale >= UI_SCALE_MAX,
+            onSelect: handleZoomIn,
+          },
+          {
+            id: "ws-zoom-out",
+            label: "Zoom Out",
+            icon: <ZoomOut className="w-3.5 h-3.5" />,
+            shortcut: "Ctrl+-",
+            disabled: uiScale <= UI_SCALE_MIN,
+            onSelect: handleZoomOut,
+          },
+          {
+            id: "ws-zoom-reset",
+            label: `Reset Zoom (${uiScale}%)`,
+            icon: <RefreshCw className="w-3.5 h-3.5" />,
+            shortcut: "Ctrl+0",
+            disabled: uiScale === UI_SCALE_DEFAULT,
+            onSelect: handleResetUiScale,
           },
         ],
       },
@@ -1631,6 +1747,11 @@ export function App() {
             <SettingsView
               settings={{ ...snapshot.settings, density, theme }}
               paymentMethods={snapshot.paymentMethods}
+              uiScale={uiScale}
+              onSetUiScale={handleSetUiScale}
+              onZoomIn={handleZoomIn}
+              onZoomOut={handleZoomOut}
+              onResetUiScale={handleResetUiScale}
               updateState={updateState}
               onOpenReleaseNotes={() => setReleaseNotesOpen(true)}
               onCheckForUpdates={() => checkForUpdates(false)}
@@ -1702,7 +1823,9 @@ export function App() {
         onToggleSidebar={handleToggleSidebar}
         onToggleDensity={handleToggleDensity}
         onToggleTheme={handleToggleTheme}
-        onCycleUiScale={handleCycleUiScale}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onResetUiScale={handleResetUiScale}
         onToggleBridge={() =>
           bridgeStatus.running
             ? handleStopBridge()

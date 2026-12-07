@@ -17,6 +17,18 @@ export interface AgentBridgeStatus {
 
 const LOCAL_STORAGE_KEY = "flowledger_offline_snapshot_v3";
 const UI_PREFS_KEY = "flowledger_ui_prefs_v3";
+
+export const UI_SCALE_MIN = 75;
+export const UI_SCALE_MAX = 150;
+export const UI_SCALE_STEP = 5;
+export const UI_SCALE_DEFAULT = 100;
+export const UI_SCALE_PRESETS = [80, 90, 100, 110, 125, 150] as const;
+
+export function clampUiScale(value: number): number {
+  if (!Number.isFinite(value)) return UI_SCALE_DEFAULT;
+  const snapped = Math.round(value / UI_SCALE_STEP) * UI_SCALE_STEP;
+  return Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, snapped));
+}
 const BRIDGE_STOPPED_OVERRIDE_KEY = "flowledger_bridge_stopped_v3";
 
 export interface UiPrefs {
@@ -52,7 +64,10 @@ export function loadUiPrefs(): UiPrefs {
       return {
         density: parsed.density === "compact" ? "compact" : "comfortable",
         theme: parsed.theme || "dark",
-        uiScale: Number(parsed.uiScale) || 105,
+        uiScale:
+          parsed.uiScale !== undefined
+            ? clampUiScale(Number(parsed.uiScale))
+            : 105,
         sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
         storageFolder: parsed.storageFolder || undefined,
         datePreset: validPresets.includes(parsed.datePreset)

@@ -1,7 +1,7 @@
 {
   "name": "expense-calculator",
   "private": true,
-  "version": "1.0.101",
+  "version": "1.0.110",
   "description": "Lightweight, offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge",
   "type": "module",
   "scripts": {

@@ -202,4 +202,10 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
 | `Enter` (in Quick-Add) | Evaluate inline math expression, save entry, and refocus Amount for fast batch entry |
 | `Ctrl + F` | Jump to Dashboard & focus the instant **Ledger Search** input |
 | `Ctrl + Shift + D` | Toggle between **Comfortable** and **Compact** layout density app-wide |
+| `Ctrl + +` / `Ctrl + =` | Zoom In / Upscale UI (`+5%`, up to `150%`) |
+| `Ctrl + -` | Zoom Out / Downscale UI (`-5%`, down to `75%`) |
+| `Ctrl + 0` | Reset UI Zoom back to `100%` |
+| `Ctrl + Scroll Wheel` | Smoothly zoom UI in or out (`75%–150%`) |
+| `Ctrl + K` | Open the Spotlight **Command Palette** (quick-log, navigation, zoom, release notes) |
+| `Ctrl + B` | Collapse or expand the left sidebar |
 | `Ctrl + Alt + E` | Global Windows shortcut (in Tauri desktop build) to focus Quick-Add from any app |

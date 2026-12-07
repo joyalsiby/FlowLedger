@@ -13,8 +13,11 @@ import {
   Layout,
   Plus,
   RefreshCw,
+  RotateCcw,
   Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { AppSettings, PaymentMethod, PaymentMethodGroup } from "../types";
 import { CURRENCY_CONFIG } from "../utils/formatters";
@@ -23,7 +26,14 @@ import {
   UpdateCheckState,
   openExternalUrl,
 } from "../utils/releaseNotes";
-import { backendService } from "../services/backend";
+import {
+  UI_SCALE_DEFAULT,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_PRESETS,
+  UI_SCALE_STEP,
+  backendService,
+} from "../services/backend";
 import {
   ActionButton,
   ConfirmModal,
@@ -38,6 +48,11 @@ import {
 interface SettingsViewProps {
   settings: AppSettings;
   paymentMethods: PaymentMethod[];
+  uiScale: number;
+  onSetUiScale: (scale: number, silent?: boolean) => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetUiScale: () => void;
   updateState: UpdateCheckState;
   onOpenReleaseNotes: () => void;
   onCheckForUpdates: () => Promise<void>;
@@ -84,6 +99,11 @@ const DENSITY_OPTIONS = [
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   paymentMethods,
+  uiScale,
+  onSetUiScale,
+  onZoomIn,
+  onZoomOut,
+  onResetUiScale,
   updateState,
   onOpenReleaseNotes,
   onCheckForUpdates,
@@ -463,11 +483,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </SurfaceCard>
 
-      {/* 3. Currency, Monthly Budget Target, Theme & Density */}
-      <SurfaceCard className="space-y-3.5">
+      {/* 3. Currency, Monthly Budget Target, Theme, Density & UI Zoom */}
+      <SurfaceCard className="space-y-4">
         <SectionHeader
           icon={<Layout className="w-4 h-4" />}
-          title="Currency, Monthly Budget Target & Layout Density"
+          title="Currency, Monthly Budget Target, Appearance & UI Zoom"
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3.5 items-end">
@@ -559,6 +579,107 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }
               options={DENSITY_OPTIONS}
             />
+          </div>
+        </div>
+
+        {/* UI Zoom / Upscale & Downscale Controls */}
+        <div className="pt-3.5 border-t border-slate-200/70 dark:border-white/[0.06] flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                UI Zoom & Display Scale
+              </span>
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums bg-slate-200/70 dark:bg-white/[0.07] text-slate-800 dark:text-zinc-100">
+                {uiScale}%
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Upscale or downscale the entire interface ({UI_SCALE_MIN}%–
+              {UI_SCALE_MAX}%). Shortcuts:{" "}
+              <span className="font-mono text-slate-600 dark:text-zinc-300">
+                Ctrl + / −
+              </span>
+              ,{" "}
+              <span className="font-mono text-slate-600 dark:text-zinc-300">
+                Ctrl + 0
+              </span>
+              , or{" "}
+              <span className="font-mono text-slate-600 dark:text-zinc-300">
+                Ctrl + Scroll
+              </span>
+              .
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {/* Stepper + Slider */}
+            <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100/80 dark:bg-[#0b0e14]">
+              <IconActionButton
+                size="sm"
+                onClick={onZoomOut}
+                disabled={uiScale <= UI_SCALE_MIN}
+                title="Zoom Out (Ctrl+-)"
+                aria-label="Zoom out UI"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </IconActionButton>
+              <input
+                type="range"
+                min={UI_SCALE_MIN}
+                max={UI_SCALE_MAX}
+                step={UI_SCALE_STEP}
+                value={uiScale}
+                onChange={(e) => onSetUiScale(Number(e.target.value), true)}
+                aria-label="UI zoom percentage"
+                className="w-28 sm:w-32 accent-emerald-500 cursor-pointer"
+              />
+              <IconActionButton
+                size="sm"
+                onClick={onZoomIn}
+                disabled={uiScale >= UI_SCALE_MAX}
+                title="Zoom In (Ctrl++)"
+                aria-label="Zoom in UI"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </IconActionButton>
+            </div>
+
+            {/* Quick Presets */}
+            <div
+              role="group"
+              aria-label="UI zoom presets"
+              className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-slate-200/70 dark:bg-[#090b0e]"
+            >
+              {UI_SCALE_PRESETS.map((preset) => {
+                const active = uiScale === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onSetUiScale(preset)}
+                    aria-pressed={active}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-mono tabular-nums cursor-pointer transition-all ${
+                      active
+                        ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)] dark:bg-[#1e222b] dark:text-white font-semibold"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                );
+              })}
+            </div>
+
+            <ActionButton
+              variant="glass"
+              size="sm"
+              onClick={onResetUiScale}
+              disabled={uiScale === UI_SCALE_DEFAULT}
+              title="Reset UI Zoom to 100% (Ctrl+0)"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </ActionButton>
           </div>
         </div>
       </SurfaceCard>

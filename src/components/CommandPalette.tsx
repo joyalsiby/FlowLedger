@@ -21,6 +21,7 @@ import {
   Settings,
   Sun,
   ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   CardDueSummary,
@@ -64,7 +65,9 @@ interface CommandPaletteProps {
   onToggleSidebar: () => void;
   onToggleDensity: () => void;
   onToggleTheme: () => void;
-  onCycleUiScale: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetUiScale: () => void;
   onToggleBridge: () => void;
   onExportCsv: () => void;
   onSyncNow: () => void;
@@ -92,7 +95,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onToggleSidebar,
   onToggleDensity,
   onToggleTheme,
-  onCycleUiScale,
+  onZoomIn,
+  onZoomOut,
+  onResetUiScale,
   onToggleBridge,
   onExportCsv,
   onSyncNow,
@@ -358,12 +363,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         onRun: onToggleTheme,
       },
       {
-        id: "cmd-cycle-zoom",
+        id: "cmd-zoom-in",
         group: "Workspace",
-        label: `Cycle UI Zoom (Currently ${uiScale}%)`,
+        label: `Zoom In UI (Currently ${uiScale}%)`,
+        shortcut: "Ctrl++",
         icon: <ZoomIn className="w-4 h-4" />,
-        keywords: "zoom scale font size",
-        onRun: onCycleUiScale,
+        keywords: "zoom in upscale bigger larger font size scale",
+        onRun: onZoomIn,
+      },
+      {
+        id: "cmd-zoom-out",
+        group: "Workspace",
+        label: `Zoom Out UI (Currently ${uiScale}%)`,
+        shortcut: "Ctrl+-",
+        icon: <ZoomOut className="w-4 h-4" />,
+        keywords: "zoom out downscale smaller font size scale",
+        onRun: onZoomOut,
+      },
+      {
+        id: "cmd-zoom-reset",
+        group: "Workspace",
+        label: "Reset UI Zoom to 100%",
+        shortcut: "Ctrl+0",
+        icon: <RefreshCw className="w-4 h-4" />,
+        keywords: "zoom reset default 100 scale",
+        onRun: onResetUiScale,
       },
       {
         id: "cmd-toggle-bridge",
@@ -436,7 +460,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onToggleSidebar,
     onToggleDensity,
     onToggleTheme,
-    onCycleUiScale,
+    onZoomIn,
+    onZoomOut,
+    onResetUiScale,
     onToggleBridge,
     onExportCsv,
     onSyncNow,
