@@ -12,7 +12,7 @@ Use this skill whenever the user asks to record transactions, check spending sum
 FlowLedger provides two synchronized entry points operating on the same SQLite WAL database (`%APPDATA%\ExpenseCalculator\expenses.db`) and atomic `expenses_mirror.json` / `expenses_mirror.csv` files:
 
 1. **Live Local HTTP API (`http://127.0.0.1:7420`)** — Active whenever the FlowLedger desktop app or `npm run agent-bridge` is running.
-2. **Direct MCP / CLI Bridge (`d:\Expense Calculator Project\agent-bridge\mcp-server.mjs`)** — Works even when the desktop app is closed.
+2. **Direct MCP / CLI Bridge (`<path-to-FlowLedger>/agent-bridge/mcp-server.mjs`)** — Works even when the desktop app is closed.
 
 ### Quick HTTP Examples
 

@@ -31,6 +31,7 @@ yarn-error.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
+*.lnk
 
 # Editors & IDEs
 .vscode/*

@@ -8,17 +8,17 @@
 
 [![Download Windows Installer](https://img.shields.io/github/v/release/joyalsiby/FlowLedger?style=for-the-badge&logo=windows11&logoColor=white&label=Download%20Windows&color=10B981)](https://github.com/joyalsiby/FlowLedger/releases/latest)
 &nbsp;
-[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](USER_GUIDE.md)
+[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](docs/USER_GUIDE.md)
 
 <br />
 
 [![Build](https://img.shields.io/github/actions/workflow/status/joyalsiby/FlowLedger/build-release.yml?style=flat-square&logo=githubactions&logoColor=white&label=build)](https://github.com/joyalsiby/FlowLedger/actions)
 [![Downloads](https://img.shields.io/github/downloads/joyalsiby/FlowLedger/total?style=flat-square&logo=github&label=downloads&color=111111)](https://github.com/joyalsiby/FlowLedger/releases)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/joyalsiby/FlowLedger/releases/latest)
-[![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](DEPENDENCIES.md)
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](docs/DEPENDENCIES.md)
 [![AI Bridge](https://img.shields.io/badge/AI%20Bridge-MCP%20%2B%20HTTP-0EA5E9?style=flat-square)](agent-bridge/SKILL.md)
 
-[**📖 User Guide**](USER_GUIDE.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
+[**📖 User Guide**](docs/USER_GUIDE.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
 
 </div>
 
@@ -97,7 +97,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 </tr>
 </table>
 
-<p align="center"><a href="USER_GUIDE.md"><b>Explore every screen, rule, and shortcut →</b></a></p>
+<p align="center"><a href="docs/USER_GUIDE.md"><b>Explore every screen, rule, and shortcut →</b></a></p>
 
 ---
 
@@ -119,7 +119,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | Method | How |
 | :--- | :--- |
 | ⬇️ **Windows Installer (`.exe` / `.msi`)** | Download `FlowLedger-v*-x64-setup.exe` (or `.msi`) from the [latest GitHub Release](https://github.com/joyalsiby/FlowLedger/releases/latest) and run it. |
-| 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and double-click **[FlowLedger.lnk](FlowLedger.lnk)** (or **[Launch FlowLedger.vbs](Launch%20FlowLedger.vbs)**) for a chromeless Windows 11 window. |
+| 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and launch **[scripts/launch-flowledger.vbs](scripts/launch-flowledger.vbs)** (or run `scripts/create-shortcut.ps1` to generate a local `FlowLedger.lnk`) for a chromeless Windows 11 window. |
 | 🔄 **Release Notes & Updates** | Built in: open **Settings → Release Notes / Check for Updates** or press `Ctrl+K` → **Release Notes**. |
 
 > [!TIP]
@@ -191,12 +191,15 @@ FlowLedger/
 │   ├── mcp-server.mjs                  # Zero-dependency stdio MCP Server (works when app is closed)
 │   ├── pick-folder.ps1                 # Native Windows 11 Explorer folder picker helper
 │   └── SKILL.md                        # AI Agent skill documentation
-├── .github/workflows/build-release.yml # Automated Windows Tauri v2 build & GitHub Release pipeline
+├── .github/
+│   ├── workflows/build-release.yml     # Automated Windows Tauri v2 build & GitHub Release pipeline
+│   └── social-preview.png              # 1280×640 Orven Dark Obsidian repository preview banner
+├── docs/
+│   ├── USER_GUIDE.md                   # Complete feature, calculation & shortcut reference
+│   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
 ├── release/                            # X.X.XXX version.json, per-version release notes & builds/
-├── scripts/                            # launch-flowledger.ps1, sync-version.mjs, generate-release-notes.mjs
-├── USER_GUIDE.md                       # Complete feature, calculation & shortcut reference
-├── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.100)
-└── DEPENDENCIES.md                     # Packages, Rust crates, ports & storage path reference
+├── scripts/                            # sync-version, generate-release-notes & Windows launchers
+└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.100)
 ```
 
 </details>
@@ -209,8 +212,8 @@ FlowLedger/
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
 2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.100`).
-3. **[USER_GUIDE.md](USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
-4. **[DEPENDENCIES.md](DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
+3. **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
+4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.
 
 **Repository Rules:**
