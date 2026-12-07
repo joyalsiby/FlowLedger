@@ -1,17 +1,10 @@
 <div align="center">
 
 <a href="https://github.com/joyalsiby/FlowLedger">
-  <img src="public/logo.svg" width="120" height="120" alt="FlowLedger logo" />
+  <img src=".github/social-preview.png" width="100%" alt="FlowLedger — Personal Cash-Flow Calculator" />
 </a>
 
-# FlowLedger
-
-### Personal cash flow. Zero double-counting.
-
-**An offline-first Windows desktop expense & cash-flow calculator with inline math, smart card dues, and a built-in AI Agent Bridge.**<br />
-Local SQLite WAL · Instant Quick-Add · Credit Card & Pay Later tracking · MCP + HTTP Bridge
-
-<br />
+<br /><br />
 
 [![Download Windows Installer](https://img.shields.io/github/v/release/joyalsiby/FlowLedger?style=for-the-badge&logo=windows11&logoColor=white&label=Download%20Windows&color=10B981)](https://github.com/joyalsiby/FlowLedger/releases/latest)
 &nbsp;
