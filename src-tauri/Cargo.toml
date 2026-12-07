@@ -1,6 +1,6 @@
 [package]
 name = "expense-calculator"
-version = "1.0.13"
+version = "1.0.100"
 description = "Offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge"
 authors = ["Joyal Siby"]
 edition = "2021"

@@ -8,6 +8,11 @@ const host = process.env.TAURI_DEV_HOST;
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")
 );
+const releaseMetaPath = path.resolve(process.cwd(), "release/version.json");
+const releaseMeta = fs.existsSync(releaseMetaPath)
+  ? JSON.parse(fs.readFileSync(releaseMetaPath, "utf8"))
+  : null;
+const appVersion = releaseMeta?.version || pkg.version;
 
 async function loadFreshBridge() {
   const bridgePath = path.resolve(process.cwd(), "agent-bridge/http-bridge.mjs");
@@ -95,7 +100,7 @@ function flowledgerLocalBackendPlugin(): Plugin {
 export default defineConfig(async () => ({
   plugins: [react(), flowledgerLocalBackendPlugin()],
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(appVersion),
     __APP_REPO__: JSON.stringify("joyalsiby/FlowLedger"),
   },
   clearScreen: false,

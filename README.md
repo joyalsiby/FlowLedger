@@ -143,11 +143,12 @@ npm run dev
 npm run build
 npm run tauri build
 
-# Prepare a new GitHub Release (syncs package.json, Cargo.toml & tauri.conf.json)
-npm run version:sync -- 1.0.14
-# Add a "## [v1.0.14] — YYYY-MM-DD: ..." section to CHANGELOG.md, commit, then tag:
-git tag v1.0.14
-git push origin main v1.0.14
+# Prepare a new GitHub Release using X.X.XXX importance-based versioning:
+#   1s (+001 fix) | 10s (+010 polish) | 100s (+100 feature) | minor (+0.1.000) | major (+1.0.000)
+npm run version:bump -- 1s
+# Edit release/v<version>.md & CHANGELOG.md, commit, then push tag:
+git tag -a v1.0.101 -m "FlowLedger v1.0.101"
+git push origin main dev v1.0.101
 ```
 
 ---
@@ -198,9 +199,10 @@ FlowLedger/
 │   ├── pick-folder.ps1                 # Native Windows 11 Explorer folder picker helper
 │   └── SKILL.md                        # AI Agent skill documentation
 ├── .github/workflows/build-release.yml # Automated Windows Tauri v2 build & GitHub Release pipeline
+├── release/                            # X.X.XXX version.json, per-version release notes & builds/
 ├── scripts/                            # launch-flowledger.ps1, sync-version.mjs, generate-release-notes.mjs
 ├── USER_GUIDE.md                       # Complete feature, calculation & shortcut reference
-├── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.13)
+├── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.100)
 └── DEPENDENCIES.md                     # Packages, Rust crates, ports & storage path reference
 ```
 
@@ -213,7 +215,7 @@ FlowLedger/
 
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
-2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.13`).
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.100`).
 3. **[USER_GUIDE.md](USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
 4. **[DEPENDENCIES.md](DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.

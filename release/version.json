@@ -1,0 +1,8 @@
+{
+  "version": "1.0.100",
+  "semver": "1.0.100",
+  "tag": "v1.0.100",
+  "importance": "100s",
+  "releaseNotesFile": "release/v1.0.100.md",
+  "updatedAt": "2026-12-07"
+}

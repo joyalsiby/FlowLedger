@@ -1,0 +1,2 @@
+# Local build output folder for Windows installers (.exe, .msi, SHA256SUMS.txt)
+# Binary artifacts in this folder are git-ignored; GitHub Actions publishes them to GitHub Releases.

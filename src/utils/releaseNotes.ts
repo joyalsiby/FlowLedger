@@ -3,7 +3,7 @@ import changelogRaw from "../../CHANGELOG.md?raw";
 import { isTauriRuntime } from "../services/backend";
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.13";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.100";
 export const APP_REPO: string =
   typeof __APP_REPO__ !== "undefined" ? __APP_REPO__ : "joyalsiby/FlowLedger";
 export const GITHUB_RELEASES_URL = `https://github.com/${APP_REPO}/releases`;

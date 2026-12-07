@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Create or update a GitHub Release for the current package.json version"
+        description: "Create or update a GitHub Release for the active release/version.json version"
         required: false
         type: boolean
         default: false
@@ -47,14 +47,14 @@ jobs:
         with:
           workspaces: "src-tauri -> target"
 
-      - name: Verify Version Sync & Generate Release Notes from CHANGELOG.md
+      - name: Verify X.X.XXX Version Sync & Generate Release Notes
         id: version
         shell: pwsh
         run: |
           node scripts/sync-version.mjs --check
-          $pkg = Get-Content -Raw -Path package.json | ConvertFrom-Json
-          $ver = $pkg.version.Trim()
-          $tag = "v$ver"
+          $meta = Get-Content -Raw -Path release/version.json | ConvertFrom-Json
+          $ver = $meta.version.Trim()
+          $tag = if ($meta.tag) { $meta.tag.Trim() } else { "v$ver" }
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             $tag = $env:GITHUB_REF -replace "^refs/tags/", ""
           }
@@ -64,9 +64,9 @@ jobs:
           Write-Output "setup_exe=FlowLedger-v$ver-x64-setup.exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Output "msi_file=FlowLedger-v$ver-x64.msi" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-          node scripts/generate-release-notes.mjs --version "$ver" --repo "${{ github.repository }}" --out release_notes.md
-          Write-Host "=== Generated Release Notes Preview ==="
-          Get-Content -Path release_notes.md
+          node scripts/generate-release-notes.mjs --version "$ver" --repo "${{ github.repository }}" --out release/builds/release_notes.md
+          Write-Host "=== Generated Release Notes Preview (v$ver) ==="
+          Get-Content -Path release/builds/release_notes.md
 
       - name: Install npm dependencies
         run: npm ci
@@ -77,14 +77,14 @@ jobs:
       - name: Build Tauri v2 Windows installers (NSIS .exe & WiX .msi)
         run: npm run tauri build
 
-      - name: Collect, Rename & Checksum Installers
+      - name: Package, Rename & Checksum Installers into release/builds
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
           $setupName = "${{ steps.version.outputs.setup_exe }}"
           $msiName = "${{ steps.version.outputs.msi_file }}"
 
-          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          New-Item -ItemType Directory -Force -Path release/builds | Out-Null
 
           $nsisInstaller = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           $msiInstaller = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -96,7 +96,7 @@ jobs:
           $checksumLines = @()
 
           if ($nsisInstaller) {
-            $destExe = Join-Path "release-assets" $setupName
+            $destExe = Join-Path "release/builds" $setupName
             Copy-Item -Path $nsisInstaller.FullName -Destination $destExe -Force
             $hash = (Get-FileHash -Path $destExe -Algorithm SHA256).Hash.ToLowerInvariant()
             $checksumLines += "$hash  $setupName"
@@ -104,24 +104,26 @@ jobs:
           }
 
           if ($msiInstaller) {
-            $destMsi = Join-Path "release-assets" $msiName
+            $destMsi = Join-Path "release/builds" $msiName
             Copy-Item -Path $msiInstaller.FullName -Destination $destMsi -Force
             $hash = (Get-FileHash -Path $destMsi -Algorithm SHA256).Hash.ToLowerInvariant()
             $checksumLines += "$hash  $msiName"
             Write-Host "Packaged MSI installer: $msiName ($hash)"
           }
 
-          $checksumPath = Join-Path "release-assets" "SHA256SUMS.txt"
+          $checksumPath = Join-Path "release/builds" "SHA256SUMS.txt"
           [System.IO.File]::WriteAllLines($checksumPath, $checksumLines, (New-Object System.Text.UTF8Encoding($false)))
-          Get-ChildItem -Path release-assets | Format-Table Name, Length -AutoSize
+          Get-ChildItem -Path release/builds -File | Format-Table Name, Length -AutoSize
 
       - name: Upload Windows Installer Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: FlowLedger-v${{ steps.version.outputs.version }}-windows-x64
           path: |
-            release-assets/*
-            release_notes.md
+            release/builds/*.exe
+            release/builds/*.msi
+            release/builds/SHA256SUMS.txt
+            release/builds/release_notes.md
 
       - name: Create or Update GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
@@ -132,7 +134,7 @@ jobs:
           $ver = "${{ steps.version.outputs.version }}"
           $tag = "${{ steps.version.outputs.tag }}"
           $title = "FlowLedger v$ver"
-          $assets = Get-ChildItem -Path release-assets -File | Select-Object -ExpandProperty FullName
+          $assets = Get-ChildItem -Path release/builds -File | Where-Object { $_.Extension -in ".exe", ".msi", ".txt" } | Select-Object -ExpandProperty FullName
 
           $ErrorActionPreference = "Continue"
           gh release view "$tag" 1>$null 2>$null
@@ -141,12 +143,12 @@ jobs:
 
           if ($releaseExists) {
             Write-Host "Updating existing GitHub Release $tag..."
-            gh release edit "$tag" --title "$title" --notes-file release_notes.md --draft=false --latest
+            gh release edit "$tag" --title "$title" --notes-file release/builds/release_notes.md --draft=false --latest
             if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
             gh release upload "$tag" @assets --clobber
             if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
           } else {
             Write-Host "Creating new GitHub Release $tag..."
-            gh release create "$tag" @assets --title "$title" --notes-file release_notes.md --latest
+            gh release create "$tag" @assets --title "$title" --notes-file release/builds/release_notes.md --latest
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
           }

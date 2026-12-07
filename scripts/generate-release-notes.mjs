@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Generates GitHub Release notes directly from CHANGELOG.md for the current
- * (or specified) version, stripping local file:/// links and appending direct
- * Windows installer download links + FlowLedger highlights.
+ * Generates GitHub Release notes from `release/v<X.X.XXX>.md` (primary source)
+ * with automatic fallback to `CHANGELOG.md`, stripping any local `file:///` links
+ * and appending direct Windows installer download links + FlowLedger highlights.
  *
  * Usage:
  *   node scripts/generate-release-notes.mjs
- *   node scripts/generate-release-notes.mjs --version 1.0.13 --repo joyalsiby/FlowLedger --out release_notes.md
+ *   node scripts/generate-release-notes.mjs --version 1.0.100 --repo joyalsiby/FlowLedger --out release/builds/release_notes.md
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -20,44 +20,66 @@ function getArg(flag, fallback) {
   return fallback;
 }
 
+const releaseMetaPath = path.join(root, "release", "version.json");
+const releaseMeta = fs.existsSync(releaseMetaPath)
+  ? JSON.parse(fs.readFileSync(releaseMetaPath, "utf8"))
+  : null;
 const pkg = JSON.parse(
   fs.readFileSync(path.join(root, "package.json"), "utf8")
 );
-const version = getArg("--version", pkg.version).replace(/^v/i, "").trim();
+
+const version = getArg("--version", releaseMeta?.version || pkg.version)
+  .replace(/^v/i, "")
+  .trim();
 const repo = getArg(
   "--repo",
   process.env.GITHUB_REPOSITORY || "joyalsiby/FlowLedger"
 );
 const outPath = getArg("--out", "");
 
-const changelogRaw = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8");
-const lines = changelogRaw.split(/\r?\n/);
-
-const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const headerPattern = new RegExp(`^##\\s+\\[?v${escapedVersion}\\]?\\b`);
-
-let capturing = false;
-const sectionLines = [];
-
-for (const line of lines) {
-  if (!capturing) {
-    if (headerPattern.test(line)) {
-      capturing = true;
-    }
-    continue;
-  }
-  if (/^##\s+/.test(line) || /^---\s*$/.test(line)) {
-    break;
-  }
-  sectionLines.push(line);
+function cleanLinks(md) {
+  return md
+    .trim()
+    .replace(/\[`([^`]+)`\]\(file:\/\/[^)]+\)/g, "`$1`")
+    .replace(/\[([^\]]+)\]\(file:\/\/[^)]+\)/g, "$1");
 }
 
-const cleanedVersionLog = sectionLines
-  .join("\n")
-  .trim()
-  // Strip local file:/// links into clean code/text
-  .replace(/\[`([^`]+)`\]\(file:\/\/[^)]+\)/g, "`$1`")
-  .replace(/\[([^\]]+)\]\(file:\/\/[^)]+\)/g, "$1");
+function readCuratedReleaseFile(ver) {
+  const candidate = path.join(root, "release", `v${ver}.md`);
+  if (fs.existsSync(candidate)) {
+    const text = cleanLinks(fs.readFileSync(candidate, "utf8"));
+    if (text) return { text, source: `release/v${ver}.md` };
+  }
+  return null;
+}
+
+function readFromChangelog(ver) {
+  const changelogRaw = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8");
+  const lines = changelogRaw.split(/\r?\n/);
+  const escapedVersion = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const headerPattern = new RegExp(`^##\\s+\\[?v${escapedVersion}\\]?\\b`);
+
+  let capturing = false;
+  const sectionLines = [];
+
+  for (const line of lines) {
+    if (!capturing) {
+      if (headerPattern.test(line)) {
+        capturing = true;
+      }
+      continue;
+    }
+    if (/^##\s+/.test(line) || /^---\s*$/.test(line)) {
+      break;
+    }
+    sectionLines.push(line);
+  }
+
+  const text = cleanLinks(sectionLines.join("\n"));
+  return text ? { text, source: "CHANGELOG.md" } : null;
+}
+
+const extracted = readCuratedReleaseFile(version) || readFromChangelog(version);
 
 const setupExe = `FlowLedger-v${version}-x64-setup.exe`;
 const msiFile = `FlowLedger-v${version}-x64.msi`;
@@ -66,8 +88,8 @@ const baseDownloadUrl = `https://github.com/${repo}/releases/download/v${version
 
 const parts = [];
 
-if (cleanedVersionLog) {
-  parts.push(`### ✨ What's New in v${version}\n\n${cleanedVersionLog}`);
+if (extracted) {
+  parts.push(`### ✨ What's New in v${version}\n\n${extracted.text}`);
 } else {
   parts.push(
     `### ✨ What's New in v${version}\n\n- Maintenance build and refinements for FlowLedger v${version}.`
@@ -95,13 +117,17 @@ parts.push(`---
 - 📰 **In-App Release Notes & Update Checker:** Browse version history offline or check GitHub Releases directly from **Settings → About & Updates** or the \`Ctrl+K\` Command Palette.
 
 ---
-**Designed & Built by [Joyal Siby](https://joyalsiby.com)** · [GitHub (@joyalsiby)](https://github.com/joyalsiby) · [Full Changelog](https://github.com/${repo}/blob/main/CHANGELOG.md)`);
+**Designed & Built by [Joyal Siby](https://joyalsiby.com)** · [GitHub (@joyalsiby)](https://github.com/joyalsiby) · [Release Notes (${extracted ? extracted.source : "CHANGELOG.md"})](https://github.com/${repo}/blob/main/${extracted ? extracted.source : "CHANGELOG.md"}) · [Full Changelog](https://github.com/${repo}/blob/main/CHANGELOG.md)`);
 
 const output = parts.join("\n\n") + "\n";
 
 if (outPath) {
-  fs.writeFileSync(path.resolve(root, outPath), output, "utf8");
-  console.log(`Generated release notes for v${version} -> ${outPath}`);
+  const fullOut = path.resolve(root, outPath);
+  fs.mkdirSync(path.dirname(fullOut), { recursive: true });
+  fs.writeFileSync(fullOut, output, "utf8");
+  console.log(
+    `Generated release notes for v${version} (${extracted ? extracted.source : "default"}) -> ${outPath}`
+  );
 } else {
   process.stdout.write(output);
 }

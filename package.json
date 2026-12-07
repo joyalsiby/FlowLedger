@@ -1,7 +1,7 @@
 {
   "name": "expense-calculator",
   "private": true,
-  "version": "1.0.13",
+  "version": "1.0.100",
   "description": "Lightweight, offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "agent-bridge": "node agent-bridge/http-bridge.mjs",
     "mcp-server": "node agent-bridge/mcp-server.mjs",
     "version:sync": "node scripts/sync-version.mjs",
+    "version:bump": "node scripts/sync-version.mjs --bump",
     "release:notes": "node scripts/generate-release-notes.mjs"
   },
   "dependencies": {

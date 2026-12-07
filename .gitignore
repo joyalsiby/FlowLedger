@@ -10,6 +10,8 @@ src-tauri/gen/
 src-tauri/WixTools/
 release-assets/
 release_notes.md
+release/builds/*
+!release/builds/.gitkeep
 
 # Local SQLite Database & Mirror Fallbacks
 data/
