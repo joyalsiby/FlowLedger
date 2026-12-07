@@ -15,6 +15,7 @@ import {
   FileText,
   FolderGit2,
   LayoutDashboard,
+  Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -30,6 +31,7 @@ import {
   Terminal,
   TextSelect,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -66,6 +68,7 @@ import {
   FlowLedgerLogo,
   OrvenContextMenuEntry,
   SegmentedTabs,
+  WorkspaceLayoutProvider,
   setNativeInputValue,
   useContextMenu,
 } from "./components/ui/OrvenUI";
@@ -82,10 +85,15 @@ import { AiAgentsView } from "./components/AiAgentsView";
 import { SettingsView } from "./components/SettingsView";
 import {
   APP_VERSION,
+  GithubReleaseAsset,
+  INITIAL_UPDATE_INSTALL_STATE,
   UpdateCheckState,
+  UpdateInstallState,
   compareSemver,
+  downloadAppUpdate,
   fetchLatestGithubRelease,
   getLastSeenVersion,
+  installDownloadedUpdate,
   markCurrentVersionSeen,
 } from "./utils/releaseNotes";
 
@@ -103,6 +111,14 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
     Boolean(initialPrefs.sidebarCollapsed)
   );
+  const [viewportPx, setViewportPx] = useState<number>(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1340
+  );
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
+  const [railExpandedOverride, setRailExpandedOverride] =
+    useState<boolean>(false);
+
+  const mainScrollRef = useRef<HTMLElement>(null);
 
   const [bridgeStatus, setBridgeStatus] = useState<AgentBridgeStatus>({
     running: false,
@@ -124,6 +140,8 @@ export function App() {
     latestRelease: null,
     errorMessage: null,
   });
+  const [updateInstallState, setUpdateInstallState] =
+    useState<UpdateInstallState>(INITIAL_UPDATE_INSTALL_STATE);
 
   const quickAddAmountRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -193,6 +211,93 @@ export function App() {
     [showToast]
   );
 
+  const handleInstallReadyUpdate = useCallback(
+    async (installerPath: string, version: string | null) => {
+      setUpdateInstallState((prev) => ({
+        ...prev,
+        phase: "installing",
+        errorMessage: null,
+      }));
+      try {
+        showToast(
+          `Installing FlowLedger${version ? ` v${version}` : ""} — restarting app...`
+        );
+        await installDownloadedUpdate(installerPath);
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Could not launch the downloaded installer.";
+        setUpdateInstallState((prev) => ({
+          ...prev,
+          phase: "error",
+          errorMessage: msg,
+        }));
+        showToast(msg);
+      }
+    },
+    [showToast]
+  );
+
+  const handleDownloadAndInstallUpdate = useCallback(
+    async (asset: GithubReleaseAsset, version: string) => {
+      setUpdateInstallState({
+        phase: "downloading",
+        version,
+        assetName: asset.name,
+        downloadedBytes: 0,
+        totalBytes: asset.size || 0,
+        percent: 0,
+        installerPath: null,
+        errorMessage: null,
+      });
+
+      try {
+        const installerPath = await downloadAppUpdate(asset, (progress) => {
+          setUpdateInstallState((prev) => ({
+            ...prev,
+            phase: progress.phase === "ready" ? "ready" : "downloading",
+            downloadedBytes: progress.downloadedBytes,
+            totalBytes: progress.totalBytes || prev.totalBytes,
+            percent: progress.percent,
+          }));
+        });
+
+        if (!installerPath) {
+          setUpdateInstallState({
+            ...INITIAL_UPDATE_INSTALL_STATE,
+            version,
+          });
+          showToast(
+            `Started downloading ${asset.name}. Run the installer to update.`
+          );
+          return;
+        }
+
+        setUpdateInstallState((prev) => ({
+          ...prev,
+          phase: "ready",
+          percent: 100,
+          installerPath,
+        }));
+
+        await handleInstallReadyUpdate(installerPath, version);
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Update download failed. Please try again.";
+        setUpdateInstallState((prev) => ({
+          ...prev,
+          phase: "error",
+          errorMessage: msg,
+        }));
+        showToast(msg);
+      }
+    },
+    [handleInstallReadyUpdate, showToast]
+  );
+
   // Passive background update check + upgraded-version notice
   useEffect(() => {
     const lastSeen = getLastSeenVersion();
@@ -213,6 +318,35 @@ export function App() {
     const basePx = Math.round(((16 * uiScale) / 100) * 10) / 10;
     document.documentElement.style.fontSize = `${basePx}px`;
   }, [uiScale]);
+
+  useEffect(() => {
+    const onResize = () => setViewportPx(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const logicalViewportWidth = viewportPx / Math.max(0.5, uiScale / 100);
+  const isDrawerViewport = logicalViewportWidth < 768;
+  const isAutoRailViewport =
+    logicalViewportWidth >= 768 && logicalViewportWidth < 1120;
+
+  useEffect(() => {
+    if (!isDrawerViewport) {
+      setMobileDrawerOpen(false);
+    }
+    if (!isAutoRailViewport) {
+      setRailExpandedOverride(false);
+    }
+  }, [isDrawerViewport, isAutoRailViewport]);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [mobileDrawerOpen]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -376,12 +510,20 @@ export function App() {
   }, [handleSetUiScale]);
 
   const handleToggleSidebar = useCallback(() => {
+    if (isDrawerViewport) {
+      setMobileDrawerOpen((prev) => !prev);
+      return;
+    }
+    if (isAutoRailViewport) {
+      setRailExpandedOverride((prev) => !prev);
+      return;
+    }
     setSidebarCollapsed((prev) => {
       const next = !prev;
       saveUiPrefs({ sidebarCollapsed: next });
       return next;
     });
-  }, []);
+  }, [isDrawerViewport, isAutoRailViewport]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -951,252 +1093,327 @@ export function App() {
     ]);
   };
 
-  return (
-    <div
-      onContextMenu={handleRootContextMenu}
-      className={`h-screen overflow-hidden flex bg-[#f7f8fa] dark:bg-[#090b0f] text-slate-900 dark:text-[#f1f3f7] ${
-        isCompact ? "app-density-compact" : "app-density-comfortable"
-      }`}
-    >
-      {/* Edge-to-Edge Native Desktop Sidebar */}
-      <aside
-        className={`${
-          sidebarCollapsed
-            ? isCompact
-              ? "w-16 p-2"
-              : "w-[4.5rem] p-2.5"
-            : isCompact
-            ? "w-56 p-3"
-            : "w-64 p-3.5"
-        } shrink-0 h-full overflow-y-auto overflow-x-hidden border-r border-slate-200/80 dark:border-white/[0.065] bg-white dark:bg-[#0d0f14] flex flex-col justify-between gap-3 transition-all duration-200`}
-      >
-        <div className="space-y-3.5">
-          {/* Top Brand Lockup */}
-          {sidebarCollapsed ? (
-            <div className="flex flex-col items-center pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
-              <button
-                type="button"
-                onClick={() => setActiveTab("dashboard")}
-                title="FlowLedger — Dashboard (Ctrl+B to expand sidebar)"
-                className="w-11 h-11 rounded-2xl bg-emerald-500/[0.08] dark:bg-emerald-400/[0.07] hover:bg-emerald-500/[0.14] dark:hover:bg-emerald-400/[0.12] flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <FlowLedgerLogo
-                  size={34}
-                  className="drop-shadow-[0_4px_12px_rgba(16,185,129,0.28)]"
-                />
-              </button>
-            </div>
-          ) : (
-            <div className="pb-3 border-b border-slate-200/70 dark:border-white/[0.06]">
-              <button
-                type="button"
-                onClick={() => setActiveTab("dashboard")}
-                title="FlowLedger — Go to Dashboard"
-                className="w-full group flex items-center gap-3 px-1.5 py-1 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.035] transition-colors text-left cursor-pointer"
-              >
-                <div className="relative shrink-0 flex items-center justify-center">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-xl bg-emerald-400/20 blur-md opacity-65 group-hover:opacity-95 transition-opacity"
-                  />
-                  <FlowLedgerLogo
-                    size={38}
-                    className="relative drop-shadow-[0_4px_10px_rgba(16,185,129,0.22)]"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 leading-none">
-                    <span className="text-[18px] font-bold tracking-[-0.025em] text-slate-900 dark:text-white truncate">
-                      Flow
-                      <span className="bg-gradient-to-r from-emerald-600 to-cyan-600 dark:from-emerald-300 dark:to-cyan-300 bg-clip-text text-transparent">
-                        Ledger
-                      </span>
-                    </span>
-                  </div>
-                  <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
-                    Personal Cash-Flow
-                  </div>
-                </div>
-              </button>
-            </div>
-          )}
+  const effectiveSidebarCollapsed = isDrawerViewport
+    ? false
+    : isAutoRailViewport
+    ? !railExpandedOverride
+    : sidebarCollapsed;
 
-          {/* Navigation Links */}
-          <nav className="space-y-0.5">
-            {navItems.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  title={
-                    sidebarCollapsed
-                      ? `${item.label}${
-                          item.badge !== undefined ? ` (${item.badge})` : ""
-                        }`
-                      : undefined
-                  }
-                  className={`w-full relative flex items-center cursor-pointer ${
-                    sidebarCollapsed
-                      ? "justify-center p-2.5"
-                      : `justify-between ${
-                          isCompact
-                            ? "px-2.5 py-2 text-xs"
-                            : "px-3 py-2 text-[13px]"
-                        }`
-                  } rounded-xl font-medium transition-all ${
-                    active
-                      ? "bg-slate-900 text-white dark:bg-white/[0.075] dark:text-white font-semibold"
-                      : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.035] hover:text-slate-900 dark:hover:text-zinc-200"
+  const sidebarLogicalWidth = isDrawerViewport
+    ? 0
+    : effectiveSidebarCollapsed
+    ? isCompact
+      ? 64
+      : 72
+    : isCompact
+    ? 224
+    : 256;
+  const logicalMainWidth = Math.max(260, logicalViewportWidth - sidebarLogicalWidth);
+  const showPeriodTabs = activeTab === "dashboard" || activeTab === "analytics";
+  const periodTabsInline = showPeriodTabs && logicalMainWidth >= 960;
+  const periodTabsCompact = logicalMainWidth < 560 || (periodTabsInline && logicalMainWidth < 1180);
+
+  const navigateToTab = (tab: NavTab) => {
+    setActiveTab(tab);
+    if (isDrawerViewport) setMobileDrawerOpen(false);
+  };
+
+  const renderSidebarContent = (collapsed: boolean) => (
+    <>
+      <div className="space-y-3.5">
+        {/* Top Brand Lockup */}
+        {collapsed ? (
+          <div className="flex flex-col items-center pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => navigateToTab("dashboard")}
+              title="FlowLedger — Dashboard (Ctrl+B to expand sidebar)"
+              className="w-11 h-11 rounded-2xl bg-emerald-500/[0.08] dark:bg-emerald-400/[0.07] hover:bg-emerald-500/[0.14] dark:hover:bg-emerald-400/[0.12] flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <FlowLedgerLogo
+                size={34}
+                className="drop-shadow-[0_4px_12px_rgba(16,185,129,0.28)]"
+              />
+            </button>
+          </div>
+        ) : (
+          <div className="pb-3 border-b border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => navigateToTab("dashboard")}
+              title="FlowLedger — Go to Dashboard"
+              className="flex-1 min-w-0 group flex items-center gap-3 px-1.5 py-1 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.035] transition-colors text-left cursor-pointer"
+            >
+              <div className="relative shrink-0 flex items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-emerald-400/20 blur-md opacity-65 group-hover:opacity-95 transition-opacity"
+                />
+                <FlowLedgerLogo
+                  size={38}
+                  className="relative drop-shadow-[0_4px_10px_rgba(16,185,129,0.22)]"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 leading-none">
+                  <span className="text-[18px] font-bold tracking-[-0.025em] text-slate-900 dark:text-white truncate">
+                    Flow
+                    <span className="bg-gradient-to-r from-emerald-600 to-cyan-600 dark:from-emerald-300 dark:to-cyan-300 bg-clip-text text-transparent">
+                      Ledger
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                  Personal Cash-Flow
+                </div>
+              </div>
+            </button>
+
+            {isDrawerViewport && (
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(false)}
+                title="Close navigation drawer (Esc)"
+                aria-label="Close navigation drawer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Navigation Links */}
+        <nav className="space-y-0.5">
+          {navItems.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateToTab(item.id)}
+                title={
+                  collapsed
+                    ? `${item.label}${
+                        item.badge !== undefined ? ` (${item.badge})` : ""
+                      }`
+                    : undefined
+                }
+                className={`w-full relative flex items-center cursor-pointer ${
+                  collapsed
+                    ? "justify-center p-2.5"
+                    : `justify-between ${
+                        isCompact
+                          ? "px-2.5 py-2 text-xs"
+                          : "px-3 py-2 text-[13px]"
+                      }`
+                } rounded-xl font-medium transition-all ${
+                  active
+                    ? "bg-slate-900 text-white dark:bg-white/[0.075] dark:text-white font-semibold"
+                    : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.035] hover:text-slate-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                <span
+                  className={`flex items-center ${
+                    collapsed ? "justify-center" : "gap-2.5 truncate"
                   }`}
                 >
                   <span
-                    className={`flex items-center ${
-                      sidebarCollapsed ? "justify-center" : "gap-2.5 truncate"
+                    className={
+                      active
+                        ? "text-emerald-400"
+                        : "text-slate-400 dark:text-zinc-500"
+                    }
+                  >
+                    {item.icon}
+                  </span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </span>
+                {!collapsed && item.badge !== undefined && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium shrink-0 ${
+                      item.badge === "Live" || item.badge === "Update"
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : String(item.badge).endsWith("!")
+                        ? "bg-rose-500/15 text-rose-400 font-semibold"
+                        : active
+                        ? "bg-white/15 text-white"
+                        : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400"
                     }`}
                   >
-                    <span
-                      className={
-                        active
-                          ? "text-emerald-400"
-                          : "text-slate-400 dark:text-zinc-500"
-                      }
-                    >
-                      {item.icon}
-                    </span>
-                    {!sidebarCollapsed && (
-                      <span className="truncate">{item.label}</span>
-                    )}
+                    {item.badge}
                   </span>
-                  {!sidebarCollapsed && item.badge !== undefined && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium ${
-                        item.badge === "Live" || item.badge === "Update"
-                          ? "bg-emerald-500/15 text-emerald-400"
-                          : String(item.badge).endsWith("!")
-                          ? "bg-rose-500/15 text-rose-400 font-semibold"
-                          : active
-                          ? "bg-white/15 text-white"
-                          : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                  {sidebarCollapsed && item.badge !== undefined && (
-                    <span
-                      className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
-                        item.badge === "Live"
-                          ? "bg-emerald-400"
-                          : item.badge === "Off"
-                          ? "bg-zinc-500"
-                          : String(item.badge).endsWith("!")
-                          ? "bg-rose-400"
-                          : "bg-emerald-400"
-                      }`}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Bottom Sidebar Section: Unsettled Dues + Subtle AI Agent Bridge Card */}
-        <div className="space-y-2">
-          {totalUnsettledDues > 0 &&
-            (sidebarCollapsed ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const highestDue = [...snapshot.cardDues].sort(
-                    (a, b) => b.outstandingDue - a.outstandingDue
-                  )[0];
-                  if (highestDue && highestDue.outstandingDue > 0) {
-                    handleQuickSettleCard(highestDue);
-                    showToast(
-                      `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
-                    );
-                  } else {
-                    setActiveTab("dashboard");
-                  }
-                }}
-                title={`Unsettled Card Dues: ${formatCurrency(
-                  totalUnsettledDues,
-                  currency
-                )} — Click to Settle`}
-                className="w-full p-2.5 rounded-xl orven-card orven-glow-amber flex items-center justify-center text-amber-600 dark:text-amber-300 transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
-              >
-                <CreditCard className="w-4 h-4" />
+                )}
+                {collapsed && item.badge !== undefined && (
+                  <span
+                    className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                      item.badge === "Live"
+                        ? "bg-emerald-400"
+                        : item.badge === "Off"
+                        ? "bg-zinc-500"
+                        : String(item.badge).endsWith("!")
+                        ? "bg-rose-400"
+                        : "bg-emerald-400"
+                    }`}
+                  />
+                )}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  const highestDue = [...snapshot.cardDues].sort(
-                    (a, b) => b.outstandingDue - a.outstandingDue
-                  )[0];
-                  if (highestDue && highestDue.outstandingDue > 0) {
-                    handleQuickSettleCard(highestDue);
-                    showToast(
-                      `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
-                    );
-                  } else {
-                    setActiveTab("dashboard");
-                  }
-                }}
-                className="w-full p-3 rounded-xl orven-card orven-glow-amber text-left transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
-              >
-                <div className="flex items-center justify-between text-xs font-medium text-amber-600 dark:text-amber-300">
-                  <span className="flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5" />
-                    Unsettled Card Dues
-                  </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 font-semibold">
-                    Settle
-                  </span>
-                </div>
-                <div className="tabular-nums font-bold text-sm text-slate-900 dark:text-white mt-1">
-                  {formatCurrency(totalUnsettledDues, currency)}
-                </div>
-              </button>
-            ))}
+            );
+          })}
+        </nav>
+      </div>
 
-          {/* Bottom-Left AI Agent Bridge Card */}
-          {sidebarCollapsed ? (
-            <div
-              onContextMenu={openAgentCardContextMenu}
-              className="orven-spotlight-card rounded-2xl p-2 flex flex-col items-center gap-1.5 relative overflow-hidden"
+      {/* Bottom Sidebar Section: Unsettled Dues + Subtle AI Agent Bridge Card */}
+      <div className="space-y-2">
+        {totalUnsettledDues > 0 &&
+          (collapsed ? (
+            <button
+              type="button"
+              onClick={() => {
+                const highestDue = [...snapshot.cardDues].sort(
+                  (a, b) => b.outstandingDue - a.outstandingDue
+                )[0];
+                if (highestDue && highestDue.outstandingDue > 0) {
+                  handleQuickSettleCard(highestDue);
+                  showToast(
+                    `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
+                  );
+                } else {
+                  navigateToTab("dashboard");
+                }
+              }}
+              title={`Unsettled Card Dues: ${formatCurrency(
+                totalUnsettledDues,
+                currency
+              )} — Click to Settle`}
+              className="w-full p-2.5 rounded-xl orven-card orven-glow-amber flex items-center justify-center text-amber-600 dark:text-amber-300 transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
             >
+              <CreditCard className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                const highestDue = [...snapshot.cardDues].sort(
+                  (a, b) => b.outstandingDue - a.outstandingDue
+                )[0];
+                if (highestDue && highestDue.outstandingDue > 0) {
+                  handleQuickSettleCard(highestDue);
+                  showToast(
+                    `Pre-filled Bill Settlement for ${highestDue.paymentMethodName}`
+                  );
+                } else {
+                  navigateToTab("dashboard");
+                }
+                if (isDrawerViewport) setMobileDrawerOpen(false);
+              }}
+              className="w-full p-3 rounded-xl orven-card orven-glow-amber text-left transition-colors hover:brightness-[0.985] dark:hover:brightness-[1.08] cursor-pointer"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-amber-600 dark:text-amber-300 gap-2">
+                <span className="flex items-center gap-1.5 min-w-0 truncate">
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Unsettled Card Dues</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 font-semibold shrink-0">
+                  Settle
+                </span>
+              </div>
+              <div className="tabular-nums font-bold text-sm text-slate-900 dark:text-white mt-1">
+                {formatCurrency(totalUnsettledDues, currency)}
+              </div>
+            </button>
+          ))}
+
+        {/* Bottom-Left AI Agent Bridge Card */}
+        {collapsed ? (
+          <div
+            onContextMenu={openAgentCardContextMenu}
+            className="orven-spotlight-card rounded-2xl p-2 flex flex-col items-center gap-1.5 relative overflow-hidden"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                navigateToTab("agents");
+                showToast(
+                  "AI Agent Bridge — type a natural-language entry or manage MCP below."
+                );
+              }}
+              title="AI Agent Bridge"
+              className="w-8 h-8 rounded-xl bg-slate-200/80 dark:bg-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-slate-300/70 dark:hover:bg-white/[0.1] transition-colors"
+            >
+              <Terminal className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                bridgeStatus.running
+                  ? handleStopBridge()
+                  : handleStartBridge(snapshot.settings.agentApiPort || 7420)
+              }
+              title={
+                bridgeStatus.running
+                  ? `Bridge Live on 127.0.0.1:${bridgeStatus.port} — Click to Stop`
+                  : "Start AI Agent HTTP Bridge"
+              }
+              className={`h-7 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                bridgeStatus.running
+                  ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
+                  : "orven-btn-glass text-zinc-400 hover:text-white"
+              }`}
+            >
+              <Power className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div
+            onContextMenu={openAgentCardContextMenu}
+            className="orven-spotlight-card rounded-2xl p-3 space-y-2.5 relative overflow-hidden"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Terminal className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 text-left">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <span className="truncate">AI Agent Bridge</span>
+                  {bridgeStatus.running && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                  {bridgeStatus.running
+                    ? `Live on 127.0.0.1:${bridgeStatus.port}`
+                    : "Antigravity · Claude · Hermes"}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab("agents");
+                  navigateToTab("agents");
                   showToast(
                     "AI Agent Bridge — type a natural-language entry or manage MCP below."
                   );
                 }}
-                title="AI Agent Bridge"
-                className="w-8 h-8 rounded-xl bg-slate-200/80 dark:bg-white/[0.06] flex items-center justify-center text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-slate-300/70 dark:hover:bg-white/[0.1] transition-colors"
+                className="flex-1 h-7.5 py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
               >
-                <Terminal className="w-4 h-4" />
+                Ask Agent
               </button>
               <button
                 type="button"
                 onClick={() =>
                   bridgeStatus.running
                     ? handleStopBridge()
-                    : handleStartBridge(
-                        snapshot.settings.agentApiPort || 7420
-                      )
+                    : handleStartBridge(snapshot.settings.agentApiPort || 7420)
                 }
                 title={
                   bridgeStatus.running
-                    ? `Bridge Live on 127.0.0.1:${bridgeStatus.port} — Click to Stop`
+                    ? "Stop AI Agent HTTP Bridge"
                     : "Start AI Agent HTTP Bridge"
                 }
-                className={`h-7 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                className={`h-7.5 w-7.5 p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                   bridgeStatus.running
                     ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
                     : "orven-btn-glass text-zinc-400 hover:text-white"
@@ -1205,212 +1422,248 @@ export function App() {
                 <Power className="w-3.5 h-3.5" />
               </button>
             </div>
-          ) : (
-            <div
-              onContextMenu={openAgentCardContextMenu}
-              className="orven-spotlight-card rounded-2xl p-3 space-y-2.5 relative overflow-hidden"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                  <Terminal className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 text-left">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>AI Agent Bridge</span>
-                    {bridgeStatus.running && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
-                    {bridgeStatus.running
-                      ? `Live on 127.0.0.1:${bridgeStatus.port}`
-                      : "Antigravity · Claude · Hermes"}
-                  </div>
-                </div>
-              </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("agents");
-                    showToast(
-                      "AI Agent Bridge — type a natural-language entry or manage MCP below."
-                    );
-                  }}
-                  className="flex-1 h-7.5 py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
-                >
-                  Ask Agent
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    bridgeStatus.running
-                      ? handleStopBridge()
-                      : handleStartBridge(
-                          snapshot.settings.agentApiPort || 7420
-                        )
-                  }
-                  title={
-                    bridgeStatus.running
-                      ? "Stop AI Agent HTTP Bridge"
-                      : "Start AI Agent HTTP Bridge"
-                  }
-                  className={`h-7.5 w-7.5 p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-                    bridgeStatus.running
-                      ? "bg-emerald-500/15 text-emerald-400 hover:bg-rose-500/15 hover:text-rose-400"
-                      : "orven-btn-glass text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  <Power className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </aside>
+  const periodTabsNode = showPeriodTabs ? (
+    <SegmentedTabs
+      size="xs"
+      scrollable
+      compact={periodTabsCompact}
+      value={filters.datePreset}
+      onChange={(preset) => {
+        setFilters((prev) => ({ ...prev, datePreset: preset }));
+        saveUiPrefs({ datePreset: preset });
+      }}
+      options={DATE_RANGE_PRESET_OPTIONS.map((p) => ({
+        value: p.value,
+        label: p.pillLabel,
+        shortLabel: p.value === "all" ? "All" : p.shortLabel,
+        title: p.pillLabel,
+      }))}
+      ariaLabel="Select cash-flow time period"
+    />
+  ) : null;
+
+  const syncedTxCount = snapshot.transactions.filter(
+    (t) => !t.pendingDelete
+  ).length;
+
+  return (
+    <div
+      onContextMenu={handleRootContextMenu}
+      className={`h-screen overflow-hidden flex bg-[#f7f8fa] dark:bg-[#090b0f] text-slate-900 dark:text-[#f1f3f7] ${
+        isCompact ? "app-density-compact" : "app-density-comfortable"
+      }`}
+    >
+      {/* Adaptive Sidebar: Persistent Rail/Panel on >=768 logical px, Slide-Over Drawer on narrow screens */}
+      {isDrawerViewport ? (
+        mobileDrawerOpen && (
+          <div className="fixed inset-0 z-40 flex">
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileDrawerOpen(false)}
+              className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
+            />
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              className="relative z-10 w-[min(17rem,84vw)] p-3.5 h-full overflow-y-auto overflow-x-hidden border-r border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0d0f14] flex flex-col justify-between gap-3 shadow-2xl"
+            >
+              {renderSidebarContent(false)}
+            </aside>
+          </div>
+        )
+      ) : (
+        <aside
+          className={`${
+            effectiveSidebarCollapsed
+              ? isCompact
+                ? "w-16 p-2"
+                : "w-[4.5rem] p-2.5"
+              : isCompact
+              ? "w-56 p-3"
+              : "w-64 p-3.5"
+          } shrink-0 h-full overflow-y-auto overflow-x-hidden border-r border-slate-200/80 dark:border-white/[0.065] bg-white dark:bg-[#0d0f14] flex flex-col justify-between gap-3 transition-all duration-200`}
+        >
+          {renderSidebarContent(effectiveSidebarCollapsed)}
+        </aside>
+      )}
 
       {/* Edge-to-Edge Main Content Canvas */}
       <div className="flex-1 h-full flex flex-col min-w-0 bg-[#f7f8fa] dark:bg-[#090b0f] overflow-hidden">
-        {/* Decluttered Top Workspace Header */}
-        <header
-          className={`${
-            isCompact ? "min-h-[3.1rem] px-4 py-1.5" : "min-h-[3.5rem] px-5 py-2"
-          } shrink-0 border-b border-slate-200/80 dark:border-white/[0.055] flex flex-wrap items-center justify-between gap-x-3 gap-y-2 z-20 backdrop-blur-md bg-white/90 dark:bg-[#0b0d12]/90`}
-        >
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-            <button
-              type="button"
-              onClick={handleToggleSidebar}
-              title={
-                sidebarCollapsed
-                  ? "Expand Sidebar (Ctrl+B)"
-                  : "Collapse Sidebar (Ctrl+B)"
-              }
-              aria-label={
-                sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"
-              }
-              className="w-8 h-8 -ml-1 rounded-lg flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen className="w-4 h-4" />
-              ) : (
-                <PanelLeftClose className="w-4 h-4" />
-              )}
-            </button>
-            <span
-              aria-hidden="true"
-              className="h-4 w-px bg-slate-200 dark:bg-white/[0.08] shrink-0"
-            />
-            <h1 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
-              {navItems.find((n) => n.id === activeTab)?.label}
-            </h1>
-            <span className="hidden lg:inline text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap">
-              · {todayFormatted}
-            </span>
-            <button
-              type="button"
-              onClick={async () => {
-                await refreshAll();
-                showToast("Synced SQLite WAL database & mirror files.");
-              }}
-              title="Click to force database & mirror sync"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap tabular-nums bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              {snapshot.transactions.filter((t) => !t.pendingDelete).length}{" "}
-              synced
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {(activeTab === "dashboard" || activeTab === "analytics") && (
-              <SegmentedTabs
-                size="xs"
-                value={filters.datePreset}
-                onChange={(preset) => {
-                  setFilters((prev) => ({ ...prev, datePreset: preset }));
-                  saveUiPrefs({ datePreset: preset });
-                }}
-                options={DATE_RANGE_PRESET_OPTIONS.map((p) => ({
-                  value: p.value,
-                  label: p.pillLabel,
-                }))}
-                ariaLabel="Select cash-flow time period"
+        {/* Adaptive Top Workspace Header (Always stays compact & single-row per strip) */}
+        <header className="fl-header-bar shrink-0 border-b border-slate-200/80 dark:border-white/[0.055] z-20 backdrop-blur-md bg-white/90 dark:bg-[#0b0d12]/90">
+          <div
+            className={`${
+              isCompact
+                ? "min-h-[3rem] px-3 sm:px-4 py-1.5"
+                : "min-h-[3.35rem] px-3.5 sm:px-5 py-2"
+            } flex items-center justify-between gap-2`}
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={handleToggleSidebar}
+                title={
+                  isDrawerViewport
+                    ? mobileDrawerOpen
+                      ? "Close Menu (Ctrl+B)"
+                      : "Open Menu (Ctrl+B)"
+                    : effectiveSidebarCollapsed
+                    ? "Expand Sidebar (Ctrl+B)"
+                    : "Collapse Sidebar (Ctrl+B)"
+                }
+                aria-label={
+                  isDrawerViewport
+                    ? mobileDrawerOpen
+                      ? "Close Menu"
+                      : "Open Menu"
+                    : effectiveSidebarCollapsed
+                    ? "Expand Sidebar"
+                    : "Collapse Sidebar"
+                }
+                className="w-8 h-8 -ml-1 rounded-lg flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
+              >
+                {isDrawerViewport ? (
+                  <Menu className="w-4 h-4" />
+                ) : effectiveSidebarCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+              <span
+                aria-hidden="true"
+                className="h-4 w-px bg-slate-200 dark:bg-white/[0.08] shrink-0"
               />
-            )}
+              <h1 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+                {navItems.find((n) => n.id === activeTab)?.label}
+              </h1>
+              {logicalMainWidth >= 900 && (
+                <span className="text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap shrink-0">
+                  · {todayFormatted}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  await refreshAll();
+                  showToast("Synced SQLite WAL database & mirror files.");
+                }}
+                title={`${syncedTxCount} synced — click to force database & mirror sync`}
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap tabular-nums bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors shrink-0"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span>
+                  {logicalMainWidth < 540
+                    ? syncedTxCount
+                    : `${syncedTxCount} synced`}
+                </span>
+              </button>
+            </div>
 
-            {hasSample && (
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+              {periodTabsInline && periodTabsNode}
+
+              {hasSample && (
+                <ActionButton
+                  variant="glass"
+                  size="sm"
+                  className="h-8"
+                  title="Remove the bundled sample transactions"
+                  onClick={async () => {
+                    const s = await backendService.toggleSampleData(false);
+                    setSnapshot(s);
+                    showToast("Cleared sample dataset.");
+                  }}
+                >
+                  {logicalMainWidth < 640 ? "Clear Sample" : "Clear Sample Data"}
+                </ActionButton>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                title="Open Command Palette & Quick-Log (Ctrl+K)"
+                aria-label="Open Command Palette (Ctrl+K)"
+                className={`h-8 ${
+                  logicalMainWidth < 600 ? "w-8 px-0 justify-center" : "px-2.5"
+                } rounded-lg inline-flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-[#eff2f6] hover:bg-[#e4e9f0] dark:bg-white/[0.055] dark:hover:bg-white/[0.095] transition-colors cursor-pointer shrink-0`}
+              >
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                {logicalMainWidth >= 1160 && <span>Command</span>}
+                {logicalMainWidth >= 600 && (
+                  <kbd className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                    Ctrl+K
+                  </kbd>
+                )}
+              </button>
+
               <ActionButton
                 variant="glass"
                 size="sm"
-                className="h-8"
-                title="Remove the bundled sample transactions"
-                onClick={async () => {
-                  const s = await backendService.toggleSampleData(false);
-                  setSnapshot(s);
-                  showToast("Cleared sample dataset.");
-                }}
+                onClick={handleToggleTheme}
+                title="Toggle Dark / Light Theme"
+                aria-label="Toggle Dark / Light Theme"
+                className="h-8 w-8 !p-0"
               >
-                Clear Sample Data
+                {theme === "dark" ? (
+                  <Sun className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 shrink-0 text-slate-700 dark:text-zinc-300" />
+                )}
               </ActionButton>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              title="Open Command Palette & Quick-Log (Ctrl+K)"
-              className="h-8 px-2.5 rounded-lg inline-flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-[#eff2f6] hover:bg-[#e4e9f0] dark:bg-white/[0.055] dark:hover:bg-white/[0.095] transition-colors cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Command</span>
-              <kbd className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
-                Ctrl+K
-              </kbd>
-            </button>
-
-            <ActionButton
-              variant="glass"
-              size="sm"
-              onClick={handleToggleTheme}
-              title="Toggle Dark / Light Theme"
-              aria-label="Toggle Dark / Light Theme"
-              className="h-8 w-8 !p-0"
-            >
-              {theme === "dark" ? (
-                <Sun className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-              ) : (
-                <Moon className="w-3.5 h-3.5 shrink-0 text-slate-700 dark:text-zinc-300" />
-              )}
-            </ActionButton>
-
-            <ActionButton
-              variant="pearl"
-              size="sm"
-              className="h-8"
-              onClick={() => {
-                if (activeTab === "export") {
-                  exportTransactionsToCsv(filteredTransactions);
-                  showToast("Exported current transactions to CSV.");
-                } else {
-                  setActiveTab("export");
-                  showToast("Opened Statement & Report Exporter.");
-                }
-              }}
-              title="Open Export Suite or Quick-Export CSV"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export</span>
-            </ActionButton>
+              <ActionButton
+                variant="pearl"
+                size="sm"
+                className={`h-8 ${logicalMainWidth < 500 ? "w-8 !p-0" : ""}`}
+                onClick={() => {
+                  if (activeTab === "export") {
+                    exportTransactionsToCsv(filteredTransactions);
+                    showToast("Exported current transactions to CSV.");
+                  } else {
+                    navigateToTab("export");
+                    showToast("Opened Statement & Report Exporter.");
+                  }
+                }}
+                title="Open Export Suite or Quick-Export CSV"
+                aria-label="Export"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {logicalMainWidth >= 500 && <span>Export</span>}
+              </ActionButton>
+            </div>
           </div>
+
+          {/* Dedicated Single-Line Period Bar on Narrow/Medium Workspaces */}
+          {showPeriodTabs && !periodTabsInline && (
+            <div
+              className={`${
+                isCompact ? "px-3 sm:px-4 py-1.5" : "px-3.5 sm:px-5 py-1.5"
+              } border-t border-slate-200/60 dark:border-white/[0.045] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar`}
+            >
+              {periodTabsNode}
+            </div>
+          )}
         </header>
 
-        {/* Scrollable Workspace Body */}
+        {/* Scrollable Workspace Body (Container-Query Root) */}
         <main
-          className={`flex-1 min-h-0 overflow-y-auto ${
-            isCompact ? "p-4" : "p-5"
+          ref={mainScrollRef}
+          className={`fl-workspace flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${
+            isCompact ? "p-3 sm:p-4" : "p-3.5 sm:p-5"
           } fl-stack`}
         >
+          <WorkspaceLayoutProvider
+            targetRef={mainScrollRef}
+            uiScale={uiScale}
+          >
           {activeTab === "dashboard" && (
             <>
               <SummaryCards
@@ -1748,7 +2001,11 @@ export function App() {
               settings={{ ...snapshot.settings, density, theme }}
               paymentMethods={snapshot.paymentMethods}
               uiScale={uiScale}
+              onChangeUiScale={(nextScale) => handleSetUiScale(nextScale)}
               updateState={updateState}
+              updateInstallState={updateInstallState}
+              onDownloadAndInstallUpdate={handleDownloadAndInstallUpdate}
+              onInstallReadyUpdate={handleInstallReadyUpdate}
               onOpenReleaseNotes={() => setReleaseNotesOpen(true)}
               onCheckForUpdates={() => checkForUpdates(false)}
               onUpdateSettings={handleUpdateSettings}
@@ -1778,6 +2035,7 @@ export function App() {
               }}
             />
           )}
+          </WorkspaceLayoutProvider>
         </main>
       </div>
 
@@ -1847,6 +2105,9 @@ export function App() {
         open={releaseNotesOpen}
         onClose={() => setReleaseNotesOpen(false)}
         updateState={updateState}
+        updateInstallState={updateInstallState}
+        onDownloadAndInstallUpdate={handleDownloadAndInstallUpdate}
+        onInstallReadyUpdate={handleInstallReadyUpdate}
         onCheckForUpdates={() => checkForUpdates(false)}
       />
 
@@ -1855,7 +2116,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 max-w-[min(32rem,calc(100vw-2.5rem))] pl-4 pr-2 py-2 rounded-2xl orven-card text-sm font-medium shadow-2xl"
+          className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 flex items-center gap-3 max-w-[min(32rem,calc(100vw-1.5rem))] pl-3.5 sm:pl-4 pr-2 py-2 rounded-2xl orven-card text-xs sm:text-sm font-medium shadow-2xl"
         >
           <span className="min-w-0 break-words text-slate-800 dark:text-zinc-100">
             {deletedUndoTx

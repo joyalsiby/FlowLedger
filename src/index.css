@@ -129,6 +129,242 @@
   letter-spacing: -0.025em;
 }
 
+/* ============================================================================
+ * Container-Query Responsive System (adapts to sidebar, window size & UI zoom)
+ * All breakpoints use rem so zooming (75%–150%) reflows grids automatically.
+ * ============================================================================ */
+.fl-workspace {
+  container-type: inline-size;
+  container-name: workspace;
+}
+
+.fl-header-bar {
+  container-type: inline-size;
+  container-name: appheader;
+}
+
+.fl-kpi-surface {
+  container-type: inline-size;
+  container-name: kpicard;
+}
+
+.fl-kpi-surface .fl-metric {
+  font-size: clamp(1.125rem, 11.5cqi, var(--metric-value));
+}
+
+@container workspace (max-width: 34rem) {
+  .fl-panel {
+    padding: max(0.75rem, calc(var(--panel-pad) * 0.78));
+  }
+  .fl-stack {
+    gap: max(0.625rem, calc(var(--panel-gap) * 0.8));
+  }
+  .fl-grid-gap {
+    gap: max(0.625rem, calc(var(--panel-gap) * 0.8));
+  }
+  .fl-cell {
+    padding-left: max(0.55rem, calc(var(--table-px) * 0.72));
+    padding-right: max(0.55rem, calc(var(--table-px) * 0.72));
+  }
+}
+
+/* Workspace-aware responsive grids */
+.fl-grid-kpi-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 27rem) {
+  .fl-grid-kpi-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width: 56rem) {
+  .fl-grid-kpi-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fl-grid-kpi-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 32rem) {
+  .fl-grid-kpi-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-grid-kpi-3 > .fl-span-full-md {
+    grid-column: span 2 / span 2;
+  }
+}
+@container workspace (min-width: 52rem) {
+  .fl-grid-kpi-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fl-grid-kpi-3 > .fl-span-full-md {
+    grid-column: span 1 / span 1;
+  }
+}
+
+.fl-grid-kpi-6 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 25rem) {
+  .fl-grid-kpi-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width: 44rem) {
+  .fl-grid-kpi-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width: 74rem) {
+  .fl-grid-kpi-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.fl-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 48rem) {
+  .fl-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fl-grid-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 34rem) {
+  .fl-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-grid-3 > .fl-span-full-md {
+    grid-column: span 2 / span 2;
+  }
+}
+@container workspace (min-width: 58rem) {
+  .fl-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fl-grid-3 > .fl-span-full-md {
+    grid-column: span 1 / span 1;
+  }
+}
+
+/* 12-column workspace split grids (7/5, 4/8, QuickAdd, Subscriptions) */
+.fl-grid-12 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 56rem) {
+  .fl-grid-12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .fl-col-2 { grid-column: span 2 / span 2; }
+  .fl-col-3 { grid-column: span 3 / span 3; }
+  .fl-col-4 { grid-column: span 4 / span 4; }
+  .fl-col-5 { grid-column: span 5 / span 5; }
+  .fl-col-6 { grid-column: span 6 / span 6; }
+  .fl-col-7 { grid-column: span 7 / span 7; }
+  .fl-col-8 { grid-column: span 8 / span 8; }
+}
+
+.fl-grid-form-12 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 33rem) {
+  .fl-grid-form-12 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-form-span-2-sm {
+    grid-column: span 2 / span 2;
+  }
+}
+@container workspace (min-width: 58rem) {
+  .fl-grid-form-12 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .fl-form-span-2-sm {
+    grid-column: auto;
+  }
+  .fl-form-col-2 { grid-column: span 2 / span 2; }
+  .fl-form-col-3 { grid-column: span 3 / span 3; }
+  .fl-form-col-4 { grid-column: span 4 / span 4; }
+  .fl-form-col-6 { grid-column: span 6 / span 6; }
+}
+
+/* Health diagnostic 4-metric subgrid */
+.fl-grid-diag-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 24rem) {
+  .fl-grid-diag-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container workspace (min-width: 48rem) {
+  .fl-grid-diag-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Export filter 5-col grid */
+.fl-grid-filters-5 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 28rem) {
+  .fl-grid-filters-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-grid-filters-5 > .fl-span-last-sm {
+    grid-column: span 2 / span 2;
+  }
+}
+@container workspace (min-width: 44rem) {
+  .fl-grid-filters-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fl-grid-filters-5 > .fl-span-last-sm {
+    grid-column: span 1 / span 1;
+  }
+}
+@container workspace (min-width: 62rem) {
+  .fl-grid-filters-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Category budget row 12-col inside card */
+.fl-grid-cat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container workspace (min-width: 34rem) {
+  .fl-grid-cat-row {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .fl-cat-col-4 { grid-column: span 4 / span 4; }
+  .fl-cat-col-5 { grid-column: span 5 / span 5; justify-content: flex-end; }
+  .fl-cat-col-3 { grid-column: span 3 / span 3; }
+}
+
+/* Hide scrollbars cleanly on horizontal pill rails */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Orven Tonal Surface Tokens — Borderless Elevation (Obsidian & Alabaster) */
 .orven-card {
   background: linear-gradient(180deg, #151820 0%, #11141b 100%);

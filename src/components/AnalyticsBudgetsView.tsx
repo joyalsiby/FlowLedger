@@ -923,8 +923,8 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       {/* 1. Compact Dimension Slicer Bar (Period tabs live in top header bar) */}
       <SurfaceCard className="!py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-400 dark:text-zinc-500 mr-1">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <span className="text-xs font-medium text-slate-400 dark:text-zinc-500 mr-0.5 shrink-0">
               Slice by:
             </span>
             <OrvenSelect
@@ -932,14 +932,14 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
               value={filterCategoryId}
               onChange={setFilterCategoryId}
               options={categoryFilterOptions}
-              className="w-48"
+              className="flex-1 min-w-[140px] sm:flex-none sm:w-48"
             />
             <OrvenSelect
               size="sm"
               value={filterPaymentMethodId}
               onChange={setFilterPaymentMethodId}
               options={pmFilterOptions}
-              className="w-52"
+              className="flex-1 min-w-[145px] sm:flex-none sm:w-52"
             />
             {hasDimensionFilter && (
               <ActionButton
@@ -954,7 +954,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 <span>Reset Slice</span>
               </ActionButton>
             )}
-            <span className="text-xs text-slate-400 dark:text-zinc-500 tabular-nums ml-1">
+            <span className="text-xs text-slate-400 dark:text-zinc-500 tabular-nums">
               · {periodTxs.length}{" "}
               {periodTxs.length === 1 ? "entry" : "entries"} in{" "}
               {periodInfo.periodDescription}
@@ -962,23 +962,31 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
           </div>
 
           {datePreset === "custom" ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-500 dark:text-zinc-400">From:</span>
-              <OrvenDatePicker
-                size="sm"
-                value={customStartDate}
-                onChange={(val) => onChangeCustomDates(val, customEndDate)}
-                placeholder="Start date..."
-                className="w-36"
-              />
-              <span className="text-slate-500 dark:text-zinc-400">To:</span>
-              <OrvenDatePicker
-                size="sm"
-                value={customEndDate}
-                onChange={(val) => onChangeCustomDates(customStartDate, val)}
-                placeholder="End date..."
-                className="w-36"
-              />
+            <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+              <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+                <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                  From:
+                </span>
+                <OrvenDatePicker
+                  size="sm"
+                  value={customStartDate}
+                  onChange={(val) => onChangeCustomDates(val, customEndDate)}
+                  placeholder="Start date..."
+                  className="flex-1 sm:w-36"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+                <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                  To:
+                </span>
+                <OrvenDatePicker
+                  size="sm"
+                  value={customEndDate}
+                  onChange={(val) => onChangeCustomDates(customStartDate, val)}
+                  placeholder="End date..."
+                  className="flex-1 sm:w-36"
+                />
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
@@ -1007,13 +1015,15 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       {/* 1.5. Cash-Flow Health & Pacing Diagnostics (Actionable Drivers) */}
       <SurfaceCard
         glow={healthDiagnostics.tone}
-        className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center"
+        className="fl-grid-12 gap-4 items-center"
       >
-        <div className="xl:col-span-4 space-y-2 min-w-0">
+        <div className="fl-col-4 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-200">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 min-w-0">
               <Activity className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              Cash-flow health · {periodInfo.shortLabel}
+              <span className="truncate">
+                Cash-flow health · {periodInfo.shortLabel}
+              </span>
             </span>
             <StatusPill tone={healthDiagnostics.tone}>
               {healthDiagnostics.verdict}
@@ -1035,7 +1045,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
           />
         </div>
 
-        <div className="xl:col-span-8 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div className="fl-col-8 fl-grid-diag-4 gap-2.5 text-xs">
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
             <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
               Budget headroom
@@ -1128,9 +1138,10 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       </SurfaceCard>
 
       {/* 2. 6-Card Financial Intelligence & Velocity KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 fl-grid-gap">
+      <div className="fl-grid-kpi-6 fl-grid-gap">
         {/* Card 1: Period Expense & Budget Pacing */}
         <SurfaceCard
+          kpi
           glow={
             budgetUsedPct >= 100
               ? "rose"
@@ -1165,7 +1176,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Card 2: Daily Burn Velocity & 30D Run-Rate */}
-        <SurfaceCard className="flex flex-col justify-between">
+        <SurfaceCard kpi className="flex flex-col justify-between">
           <KpiCardHeader
             title={`Daily burn · ${periodInfo.shortLabel}`}
             tooltip={`Average daily expense across ${effectiveElapsedDays} active day(s) in window, plus 30-day projected run-rate`}
@@ -1197,7 +1208,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Card 3: Period Income & Net Savings Rate */}
-        <SurfaceCard className="flex flex-col justify-between">
+        <SurfaceCard kpi className="flex flex-col justify-between">
           <KpiCardHeader
             title={`Income & net · ${periodInfo.shortLabel}`}
             tooltip={`Total income and net savings rate (Income − Expenses) for ${periodInfo.periodDescription}`}
@@ -1227,7 +1238,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Card 4: Peak Expense & Average Ticket Size */}
-        <SurfaceCard className="flex flex-col justify-between">
+        <SurfaceCard kpi className="flex flex-col justify-between">
           <KpiCardHeader
             title={`Avg & peak ticket · ${periodInfo.shortLabel}`}
             tooltip="Average expense transaction amount and largest single expense in the selected window"
@@ -1259,7 +1270,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Card 5: Credit & Pay Later Share vs Unsettled Dues */}
-        <SurfaceCard className="flex flex-col justify-between">
+        <SurfaceCard kpi className="flex flex-col justify-between">
           <KpiCardHeader
             title={`Card spend · ${periodInfo.shortLabel}`}
             tooltip="Credit Card & Pay Later spend during this period and current unsettled bill balance"
@@ -1270,8 +1281,8 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
           >
             {formatCurrency(metrics.creditAndPayLaterSpend, currency, true)}
           </div>
-          <div className="flex items-center justify-between gap-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
-            <span className="text-amber-600 dark:text-amber-300 font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
+            <span className="text-amber-600 dark:text-amber-300 font-medium whitespace-nowrap">
               {cardSharePct}% of spend
             </span>
             <span
@@ -1284,7 +1295,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Card 6: Other In / Out */}
-        <SurfaceCard className="flex flex-col justify-between">
+        <SurfaceCard kpi className="flex flex-col justify-between">
           <KpiCardHeader
             title={`Other in / out · ${periodInfo.shortLabel}`}
             tooltip={`Transfers, friend splits, loans & refunds (${otherInTxs.length} in, ${otherOutTxs.length} out)`}
@@ -1299,14 +1310,14 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             {metrics.otherNet >= 0 ? "+" : ""}
             {formatCurrency(metrics.otherNet, currency, true)}
           </div>
-          <div className="flex items-center justify-between gap-1 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
-            <span className="truncate">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs tabular-nums text-slate-500 dark:text-zinc-400">
+            <span className="whitespace-nowrap">
               In:{" "}
               <strong className="font-medium text-emerald-600 dark:text-emerald-400">
                 {formatCurrency(metrics.otherIn, currency, true)}
               </strong>
             </span>
-            <span className="truncate">
+            <span className="whitespace-nowrap">
               Out:{" "}
               <strong className="font-medium text-amber-600 dark:text-amber-300">
                 {formatCurrency(metrics.otherOut, currency, true)}
@@ -1317,8 +1328,8 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       </div>
 
       {/* 3. Row 1: Interactive Cash-Flow Trajectory Chart (7 cols) + Multi-Mode Ring Chart (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 fl-grid-gap">
-        <SurfaceCard className="lg:col-span-7 flex flex-col justify-between space-y-3.5">
+      <div className="fl-grid-12 fl-grid-gap">
+        <SurfaceCard className="fl-col-7 flex flex-col justify-between space-y-3.5">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <KpiCardHeader
@@ -1328,6 +1339,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
 
               <SegmentedTabs
                 size="xs"
+                scrollable
                 value={granularity}
                 onChange={setGranularity}
                 options={GRANULARITY_TABS}
@@ -1336,7 +1348,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-baseline gap-3">
+              <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3">
                 <span className="fl-metric font-bold tabular-nums text-slate-900 dark:text-white">
                   {formatCurrency(trajectoryTotals.primary, currency)}
                 </span>
@@ -1367,9 +1379,10 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                 <SegmentedTabs
                   size="xs"
+                  scrollable
                   value={metricMode}
                   onChange={setMetricMode}
                   options={METRIC_MODE_TABS}
@@ -1452,7 +1465,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Right 5 Cols: Multi-Mode Ring Chart */}
-        <SurfaceCard className="lg:col-span-5 flex flex-col justify-between space-y-3">
+        <SurfaceCard className="fl-col-5 flex flex-col justify-between space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <KpiCardHeader
               title={`Distribution · ${periodInfo.shortLabel}`}
@@ -1460,6 +1473,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             />
             <SegmentedTabs
               size="xs"
+              scrollable
               value={ringMode}
               onChange={setRingMode}
               options={RING_MODE_TABS}
@@ -1484,9 +1498,9 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       </div>
 
       {/* 4. Row 2: Period-Scoped Category Budget Matrix + Top Sources Leaderboard & Spending Rhythm */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 fl-grid-gap">
+      <div className="fl-grid-12 fl-grid-gap">
         {/* Left 7 Cols: Category Budget Health Matrix */}
-        <SurfaceCard className="lg:col-span-7 space-y-3.5">
+        <SurfaceCard className="fl-col-7 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <KpiCardHeader
@@ -1498,6 +1512,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedTabs
                 size="xs"
+                scrollable
                 value={budgetFilter}
                 onChange={setBudgetFilter}
                 options={BUDGET_FILTER_TABS}
@@ -1579,10 +1594,10 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 return (
                   <div
                     key={cat.id}
-                    className="py-2.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-2.5 text-sm"
+                    className="py-2.5 fl-grid-cat-row items-center gap-2 text-sm"
                   >
                     {/* Category Color Node & Name (4 cols) */}
-                    <div className="sm:col-span-4 flex items-center gap-2.5 min-w-0">
+                    <div className="fl-cat-col-4 flex items-center gap-2.5 min-w-0">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: cat.color }}
@@ -1610,7 +1625,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     </div>
 
                     {/* Spent vs Prorated Period Cap + Inline Monthly Cap Editor (5 cols) */}
-                    <div className="sm:col-span-5 flex flex-wrap items-center sm:justify-end gap-1.5 tabular-nums whitespace-nowrap text-xs">
+                    <div className="fl-cat-col-5 flex flex-wrap items-center gap-1.5 tabular-nums whitespace-nowrap text-xs">
                       {isEditing ? (
                         <div className="flex items-center gap-1">
                           <span className="text-[11px] text-zinc-400">
@@ -1693,7 +1708,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     </div>
 
                     {/* Segmented LED Progress Bar + Clean Tabular Percentage (3 cols) */}
-                    <div className="sm:col-span-3 flex items-center gap-2">
+                    <div className="fl-cat-col-3 flex items-center gap-2">
                       <div className="flex-1">
                         <SegmentedMeter
                           percent={pct}
@@ -1725,7 +1740,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
         </SurfaceCard>
 
         {/* Right 5 Cols: Stacked Top Sources Leaderboard + Day-of-Week / Time-of-Day Rhythm */}
-        <div className="lg:col-span-5 fl-stack">
+        <div className="fl-col-5 fl-stack min-w-0">
           <SurfaceCard className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <KpiCardHeader
@@ -1734,6 +1749,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
               />
               <SegmentedTabs
                 size="xs"
+                scrollable
                 value={sourceMode}
                 onChange={setSourceMode}
                 options={SOURCE_MODE_TABS}

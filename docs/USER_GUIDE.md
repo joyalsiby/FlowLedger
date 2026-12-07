@@ -46,10 +46,10 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
 - **AI Agent Bridge Spotlight Card (Sidebar Bottom):**
   - Displays live status of the local Agent HTTP server (`127.0.0.1:7420`).
   - Click **`Ask Agent`** to open the natural-language entry & MCP setup view, or click the **`Power`** button to start/stop the HTTP bridge from anywhere.
-- **Top Header Controls:**
+- **Adaptive Responsive Sidebar & Top Header:**
+  - Automatically adapts to window width and active UI Zoom: displays a full persistent sidebar on wide screens, auto-collapses to a compact icon rail on medium/half-screen widths, and switches to a slide-over navigation drawer (`Menu` button or `Ctrl+B`) on narrow windows so the workspace keeps 100% width.
   - **`Clear Sample Data` (Contextual):** Appears in the top header only while the sample dataset is loaded so you can clear sample entries in one click from any screen (loading sample data is available anytime in **Settings → Sample Personal Finance Dataset**).
-  - **`Zoom (100% / 105% / 110% / 115%)`:** Scales the entire application's typography and controls for your monitor resolution.
-  - **`Comfortable` / `Compact` (`Ctrl+Shift+D`):** Instant 0ms app-wide density toggle between spacious cards/rows and high-density financial workstation mode.
+  - **Command Palette (`Ctrl+K`):** Quick-log transactions, switch views, settle cards, adjust zoom, or open release notes.
   - **`Sun / Moon`:** Switches between **Orven Obsidian (Dark)** and **Alabaster (Light)** themes.
   - **`Export` (3D Pearl Button):** Jumps directly to the Statement & Report Exporter (or immediately exports CSV if already on the Export tab).
 
@@ -189,8 +189,10 @@ FlowLedger uses a **flat transaction model** designed for real-world personal ca
   - Clicking **`Browse Folder`** opens a native Windows folder dialog; clicking **`Migrate & Verify`** flushes SQLite WAL checkpoints, copies the database, runs `PRAGMA integrity_check`, and writes fresh mirrors.
 - **Payment Instruments, Credit Cards & Pay Later Accounts:**
   - Add custom named cards or apps (e.g., `ICICI Sapphiro Card`, `Flipkart Pay Later`, `Simpl`) and classify them as `Credit Card`, `Pay Later Account`, or `Standard Method`.
-- **Currency, Monthly Budget Target, Theme & Row Density:**
-  - Configure default currency (`INR` with `1,00,000.00` grouping, `USD`, `EUR`, `GBP`, `AED`), overall monthly budget cap, theme, and row density.
+- **Currency, Budget Target, Theme, Density & Display Scale:**
+  - Configure default currency (`INR` with `1,00,000.00` grouping, `USD`, `EUR`, `GBP`, `AED`), overall monthly budget cap, theme, row density, and **UI Zoom & Display Scale (`75%–150%`)** via a clean dropdown.
+- **Keyboard Shortcuts Reference & In-App Updates:**
+  - Quick reference for zoom and navigation shortcuts, plus **About & Updates** with in-app update download (live progress bar) and automatic installer launch without leaving FlowLedger.
 
 ---
 

@@ -43,6 +43,35 @@ export interface UpdateCheckState {
   errorMessage: string | null;
 }
 
+export interface UpdateDownloadProgress {
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  phase: "downloading" | "ready";
+}
+
+export interface UpdateInstallState {
+  phase: "idle" | "downloading" | "ready" | "installing" | "error";
+  version: string | null;
+  assetName: string | null;
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  installerPath: string | null;
+  errorMessage: string | null;
+}
+
+export const INITIAL_UPDATE_INSTALL_STATE: UpdateInstallState = {
+  phase: "idle",
+  version: null,
+  assetName: null,
+  downloadedBytes: 0,
+  totalBytes: 0,
+  percent: 0,
+  installerPath: null,
+  errorMessage: null,
+};
+
 /**
  * Strips any local `file:///` links that may appear in CHANGELOG.md so notes
  * render cleanly inside the app and in GitHub Releases.
@@ -210,6 +239,53 @@ export async function openExternalUrl(url: string): Promise<void> {
     }
   }
   window.open(url, "_blank", "noopener,noreferrer");
+}
+
+export async function downloadAppUpdate(
+  asset: GithubReleaseAsset,
+  onProgress?: (progress: UpdateDownloadProgress) => void
+): Promise<string> {
+  if (!isTauriRuntime()) {
+    const a = document.createElement("a");
+    a.href = asset.downloadUrl;
+    a.download = asset.name;
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return "";
+  }
+
+  let unlisten: (() => void) | undefined;
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    unlisten = await listen<UpdateDownloadProgress>(
+      "update-download-progress",
+      (event) => {
+        if (event.payload) {
+          onProgress?.(event.payload);
+        }
+      }
+    );
+
+    const installerPath = await invoke<string>("download_app_update", {
+      url: asset.downloadUrl,
+      fileName: asset.name,
+      expectedSize: asset.size || null,
+    });
+    return installerPath;
+  } finally {
+    unlisten?.();
+  }
+}
+
+export async function installDownloadedUpdate(
+  installerPath: string
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    throw new Error("In-app installation is available in the FlowLedger desktop app.");
+  }
+  await invoke("install_downloaded_update", { installerPath });
 }
 
 export function getLastSeenVersion(): string | null {

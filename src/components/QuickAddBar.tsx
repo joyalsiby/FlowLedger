@@ -38,6 +38,7 @@ import {
   OrvenSelect,
   SegmentedTabs,
   SurfaceCard,
+  useWorkspaceLayout,
 } from "./ui/OrvenUI";
 
 interface QuickAddBarProps {
@@ -63,6 +64,7 @@ const FOCUS_RING =
 const TX_TYPES: {
   value: TransactionType;
   label: string;
+  shortLabel?: string;
   dotColor: string;
 }[] = [
   { value: "Expense", label: "Expense", dotColor: "#f87171" },
@@ -72,6 +74,7 @@ const TX_TYPES: {
   {
     value: "BillSettlement",
     label: "Bill Settlement",
+    shortLabel: "Settle",
     dotColor: "#38bdf8",
   },
 ];
@@ -102,6 +105,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
   onClearPrefill,
   inputRef,
 }) => {
+  const { isCompactWidth } = useWorkspaceLayout();
   const localAmountRef = useRef<HTMLInputElement>(null);
   const amountRef = inputRef || localAmountRef;
   const [amountError, setAmountError] = useState(false);
@@ -433,16 +437,18 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
         {/* Top Row: Recessed Transaction Type Track + Uniform Payment Instrument Chips */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SegmentedTabs
+            scrollable
+            compact={isCompactWidth}
             value={txType}
             onChange={handleTxTypeChange}
             options={TX_TYPES}
             ariaLabel="Transaction type"
           />
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             {autoFilledHint && (
               <span
-                className="inline-flex items-center gap-1 max-w-[260px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium mr-1"
+                className="inline-flex items-center gap-1 max-w-full sm:max-w-[260px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium mr-1"
                 title={autoFilledHint}
               >
                 <Check className="w-3 h-3 shrink-0" />
@@ -450,7 +456,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               </span>
             )}
             <span
-              className={`text-xs font-medium mr-1 ${
+              className={`text-xs font-medium mr-0.5 ${
                 txType === "BillSettlement"
                   ? "text-sky-600 dark:text-sky-400"
                   : "text-slate-400 dark:text-zinc-500"
@@ -593,7 +599,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   onClose={() => setNewPmOpen(false)}
                   align="right"
                   preferredMaxHeight={240}
-                  className="w-72 rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl space-y-3"
+                  className="w-[min(18rem,calc(100vw-24px))] rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -663,10 +669,10 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           </div>
         </div>
 
-        {/* Row 1: Amount, Source, Category / Settles Card, Date & Time */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
+        {/* Row 1: Amount, Source, Category / Settles Card, Action Cluster */}
+        <div className="fl-grid-form-12 gap-3 items-end">
           {/* 1. Amount (3 cols) */}
-          <div className="xl:col-span-3 min-w-0">
+          <div className="fl-form-col-3 min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
               <label className="fl-label font-medium text-slate-600 dark:text-zinc-300 truncate">
                 Amount (inline math)
@@ -726,7 +732,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           </div>
 
           {/* 2. Source / Merchant (3 cols) */}
-          <div ref={sourceContainerRef} className="xl:col-span-3 relative min-w-0">
+          <div ref={sourceContainerRef} className="fl-form-col-3 relative min-w-0">
             <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
               Source or merchant
             </label>
@@ -782,7 +788,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
 
           {/* 3. Category or Settles Card Account (3 cols) */}
           {txType === "BillSettlement" ? (
-            <div className="xl:col-span-3 min-w-0">
+            <div className="fl-form-col-3 min-w-0">
               <label className="block fl-label font-medium text-sky-600 dark:text-sky-400 mb-1.5 truncate">
                 Settles card / account
               </label>
@@ -814,7 +820,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               </div>
             </div>
           ) : (
-            <div className="xl:col-span-3 min-w-0">
+            <div className="fl-form-col-3 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5">
                 Category
               </label>
@@ -827,7 +833,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           )}
 
           {/* 4. Compact Action Cluster: Details Toggle + Clear + Primary Pearl Add Button */}
-          <div className="xl:col-span-3 flex items-center justify-end gap-2 min-w-0">
+          <div className="fl-form-col-3 flex items-center justify-end gap-2 min-w-0">
             <ActionButton
               variant={showDetails || isRecurring || notes.trim() ? "emerald" : "glass"}
               size="lg"
@@ -858,7 +864,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               variant="pearl"
               size="lg"
               disabled={isSubmitting}
-              className="flex-1 xl:flex-none whitespace-nowrap"
+              className="flex-1 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Add Entry</span>
@@ -874,7 +880,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               onChange={setTimestamp}
               align="left"
               ariaLabel="Date & time"
-              className="w-56 shrink-0"
+              className="w-full sm:w-56 shrink-0"
             />
 
             <OrvenInput
@@ -885,7 +891,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               clearTitle="Clear note"
               aria-label="Note"
               placeholder="Optional note or context (e.g. Dinner with team, Order #402)..."
-              containerClassName="flex-1 min-w-[200px]"
+              containerClassName="flex-1 min-w-[160px]"
             />
 
             <ActionButton
@@ -903,9 +909,9 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
 
         {/* Expandable Recurring Rule Configuration Strip */}
         {isRecurring && (
-          <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-zinc-200">
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-slate-500 dark:text-zinc-400">
+          <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-2.5 sm:gap-3 text-sm text-slate-700 dark:text-zinc-200">
+            <div className="flex items-center gap-2 flex-1 min-w-[180px] sm:flex-none">
+              <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
                 Frequency:
               </span>
               <OrvenSelect
@@ -913,7 +919,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                 value={frequency}
                 onChange={(val) => setFrequency(val as SubscriptionFrequency)}
                 options={FREQUENCY_OPTIONS}
-                className="w-44"
+                className="flex-1 sm:w-44"
               />
             </div>
 
@@ -931,9 +937,9 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               </div>
             )}
 
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-              <span className="text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center gap-2 flex-1 min-w-[180px] sm:flex-none">
+              <Calendar className="w-4 h-4 text-slate-400 dark:text-zinc-400 shrink-0" />
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 Next due:
               </span>
               <OrvenDatePicker
@@ -941,12 +947,12 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                 value={nextDueDate}
                 onChange={setNextDueDate}
                 ariaLabel="Next due date"
-                className="w-40"
+                className="flex-1 sm:w-40"
               />
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center gap-2 flex-1 min-w-[210px] sm:flex-none">
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 Handling:
               </span>
               <OrvenSelect
@@ -954,7 +960,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                 value={subMode}
                 onChange={(val) => setSubMode(val as SubscriptionMode)}
                 options={MODE_OPTIONS}
-                className="w-60"
+                className="flex-1 sm:w-60"
               />
             </div>
           </div>

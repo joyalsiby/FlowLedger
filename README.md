@@ -120,7 +120,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | :--- | :--- |
 | ⬇️ **Windows Installer (`.exe` / `.msi`)** | Download `FlowLedger-v*-x64-setup.exe` (or `.msi`) from the [latest GitHub Release](https://github.com/joyalsiby/FlowLedger/releases/latest) and run it. |
 | 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and launch **[scripts/launch-flowledger.vbs](scripts/launch-flowledger.vbs)** (or run `scripts/create-shortcut.ps1` to generate a local `FlowLedger.lnk`) for a chromeless Windows 11 window. |
-| 🔄 **Release Notes & Updates** | Built in: open **Settings → Release Notes / Check for Updates** or press `Ctrl+K` → **Release Notes**. |
+| 🔄 **In-App Updates & Release Notes** | Built in: open **Settings → About & Updates** or press `Ctrl+K` → **Release Notes** to download and install new releases directly inside FlowLedger with live progress. |
 
 > [!TIP]
 > Want to preview all charts, card dues, budgets, and AI audit timelines right away? Open **Settings → Sample Personal Finance Dataset** and click **Load Sample Data** (removable in one click anytime).
@@ -140,8 +140,8 @@ npm run tauri build
 #   1s (+001 fix) | 10s (+010 polish) | 100s (+100 feature) | minor (+0.1.000) | major (+1.0.000)
 npm run version:bump -- 1s
 # Edit release/v<version>.md & CHANGELOG.md, commit, then push tag:
-git tag -a v1.0.101 -m "FlowLedger v1.0.101"
-git push origin main dev v1.0.101
+git tag -a v1.0.200 -m "FlowLedger v1.0.200"
+git push origin main dev v1.0.200
 ```
 
 ---
@@ -199,7 +199,7 @@ FlowLedger/
 │   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
 ├── release/                            # X.X.XXX version.json, per-version release notes & builds/
 ├── scripts/                            # sync-version, generate-release-notes & Windows launchers
-└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.100)
+└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.200)
 ```
 
 </details>
@@ -211,13 +211,13 @@ FlowLedger/
 
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
-2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.100`).
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.200`).
 3. **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
 4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.
 
 **Repository Rules:**
-1. **Reuse `src/components/ui/OrvenUI.tsx`**: Do not create ad-hoc card styles or unstyled buttons. Always import primitives (`SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `ConfirmModal`, `OrvenContextMenuProvider`) and Orven density/theme classes so UI automatically respects **Comfortable / Compact** density, **UI Zoom (`100%–115%`)**, and **Dark / Light** themes.
+1. **Reuse `src/components/ui/OrvenUI.tsx`**: Do not create ad-hoc card styles or unstyled buttons. Always import primitives (`SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `ConfirmModal`, `OrvenContextMenuProvider`, `useWorkspaceLayout`) and Orven container-query/density/theme classes so UI automatically respects **narrow/half-screen/desktop layouts**, **Comfortable / Compact** density, **UI Zoom (`75%–150%`)**, and **Dark / Light** themes.
 2. **Keep `src-tauri/src/db.rs` and `agent-bridge/http-bridge.mjs` Synchronized**: Both operate on the same SQLite WAL database (`expenses.db`) and atomic mirror files (`expenses_mirror.json`, `expenses_mirror.csv`). Any schema or query rule change must be reflected in both files.
 3. **Update `CHANGELOG.md`**: Record every new feature or schema change in `CHANGELOG.md`.
 

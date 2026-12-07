@@ -39,6 +39,7 @@ import {
   SurfaceCard,
   TrendBadge,
   useContextMenu,
+  useWorkspaceLayout,
 } from "./ui/OrvenUI";
 
 interface SubscriptionsViewProps {
@@ -78,6 +79,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   onNotify,
 }) => {
   const { openContextMenu } = useContextMenu();
+  const { isNarrow } = useWorkspaceLayout();
   const [editingId, setEditingId] = useState<string>("");
   const [editingIsActive, setEditingIsActive] = useState<boolean>(true);
   const [sourceName, setSourceName] = useState("");
@@ -185,13 +187,13 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   return (
     <div className="fl-stack">
       {/* Top 3 KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 fl-grid-gap">
-        <SurfaceCard glow={monthlyBurnRate > 0 ? "emerald" : "none"}>
+      <div className="fl-grid-kpi-3 fl-grid-gap">
+        <SurfaceCard kpi glow={monthlyBurnRate > 0 ? "emerald" : "none"}>
           <KpiCardHeader
             title="Normalized monthly burn"
             tooltip="Estimated monthly recurring commitment across all active subscriptions"
           />
-          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white">
+          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate">
             {formatCurrency(monthlyBurnRate, currency)}
             <span className="text-sm font-normal text-slate-400 dark:text-zinc-500">
               {" "}
@@ -206,7 +208,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           />
         </SurfaceCard>
 
-        <SurfaceCard>
+        <SurfaceCard kpi>
           <KpiCardHeader
             title="Active recurring rules"
             tooltip="Subscriptions and recurring bills currently scheduled"
@@ -226,12 +228,12 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
           />
         </SurfaceCard>
 
-        <SurfaceCard className="md:col-span-2 xl:col-span-1">
+        <SurfaceCard kpi className="fl-span-full-md">
           <KpiCardHeader
             title="Annualized projection"
             tooltip="12-month projected cash-flow commitment"
           />
-          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white">
+          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate">
             {formatCurrency(monthlyBurnRate * 12, currency)}
             <span className="text-sm font-normal text-slate-400 dark:text-zinc-500">
               {" "}
@@ -266,8 +268,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
-            <div className="xl:col-span-3 min-w-0">
+          <div className="fl-grid-form-12 gap-3 items-end">
+            <div className="fl-form-col-3 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Service or payee
               </label>
@@ -287,7 +289,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               </datalist>
             </div>
 
-            <div className="xl:col-span-2 min-w-0">
+            <div className="fl-form-col-2 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Amount
               </label>
@@ -303,7 +305,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
             </div>
 
-            <div className="xl:col-span-3 min-w-0">
+            <div className="fl-form-col-3 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Category
               </label>
@@ -314,7 +316,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
             </div>
 
-            <div className="xl:col-span-2 min-w-0">
+            <div className="fl-form-col-2 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Payment instrument
               </label>
@@ -325,7 +327,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               />
             </div>
 
-            <div className="xl:col-span-2 min-w-0">
+            <div className="fl-form-col-2 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Next due date
               </label>
@@ -338,8 +340,8 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3 items-end pt-1">
-            <div className="xl:col-span-2 min-w-0">
+          <div className="fl-grid-form-12 gap-3 items-end pt-1">
+            <div className="fl-form-col-2 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Frequency
               </label>
@@ -351,7 +353,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </div>
 
             {frequency === "CustomDays" && (
-              <div className="xl:col-span-2 min-w-0">
+              <div className="fl-form-col-2 min-w-0">
                 <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                   Interval (days)
                 </label>
@@ -365,7 +367,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               </div>
             )}
 
-            <div className="xl:col-span-4 min-w-0">
+            <div className="fl-form-col-4 min-w-0">
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5 truncate">
                 Due date behavior
               </label>
@@ -379,14 +381,14 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             <div
               className={
                 frequency === "CustomDays"
-                  ? "sm:col-span-2 xl:col-span-4"
-                  : "sm:col-span-2 xl:col-span-6"
+                  ? "fl-form-span-2-sm fl-form-col-4 min-w-0"
+                  : "fl-form-span-2-sm fl-form-col-6 min-w-0"
               }
             >
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5">
                 Note (optional)
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
                 <OrvenInput
                   type="text"
                   value={notes}
@@ -394,7 +396,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   onClear={() => setNotes("")}
                   clearTitle="Clear note"
                   placeholder="Optional note..."
-                  containerClassName="flex-1 min-w-0"
+                  containerClassName="flex-1 min-w-[160px]"
                 />
                 {(editingId ||
                   sourceName.trim() !== "" ||
@@ -443,8 +445,139 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
         </SurfaceCard>
       </form>
 
-      {/* Subscriptions Table */}
+      {/* Subscriptions Table (Desktop) / Stacked Cards (Narrow Workspaces) */}
       <SurfaceCard noPadding className="overflow-hidden">
+        {isNarrow ? (
+          <div className="divide-y divide-slate-200/60 dark:divide-white/[0.045]">
+            {subscriptions.length > 0 && (
+              <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-slate-50/70 dark:bg-white/[0.015]">
+                <span className="font-medium">
+                  {subscriptions.length} recurring{" "}
+                  {subscriptions.length === 1 ? "rule" : "rules"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSortAsc(!sortAsc)}
+                  className="inline-flex items-center gap-1 text-slate-700 dark:text-zinc-200 cursor-pointer"
+                >
+                  <span>Next Due</span>
+                  {sortAsc ? (
+                    <ArrowUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <ArrowDown className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                </button>
+              </div>
+            )}
+            {subscriptions.length === 0 ? (
+              <EmptyStateBox
+                icon={<Repeat className="w-4 h-4" />}
+                title="No recurring subscriptions configured yet"
+                subtitle="Add a monthly bill, streaming subscription, or rent rule above to track normalized burn and get due-date reminders."
+              />
+            ) : (
+              [...subscriptions]
+                .sort((a, b) =>
+                  sortAsc
+                    ? a.nextDueDate.localeCompare(b.nextDueDate)
+                    : b.nextDueDate.localeCompare(a.nextDueDate)
+                )
+                .map((sub) => (
+                  <div
+                    key={sub.id}
+                    className={`p-3.5 space-y-2 ${
+                      !sub.isActive ? "opacity-55" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                          {sub.sourceName}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>{sub.categoryName}</span>
+                          <span>·</span>
+                          <span>{sub.paymentMethodName}</span>
+                          <span>·</span>
+                          <span>
+                            {sub.frequency === "CustomDays"
+                              ? `Every ${sub.customIntervalDays}d`
+                              : sub.frequency}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="tabular-nums text-sm font-semibold text-slate-900 dark:text-white">
+                          {formatCurrency(sub.amount, currency)}
+                        </div>
+                        <div className="inline-flex items-center gap-1 text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">
+                          <Calendar className="w-3 h-3" />
+                          {sub.nextDueDate}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {sub.mode === "AutoLog" ? (
+                        <StatusPill tone="emerald">
+                          <Zap className="w-3 h-3" /> Auto-log
+                        </StatusPill>
+                      ) : (
+                        <StatusPill tone="amber">
+                          <BellRing className="w-3 h-3" /> Remind & confirm
+                        </StatusPill>
+                      )}
+                      <div className="inline-flex items-center gap-1">
+                        <ActionButton
+                          variant="glass"
+                          size="sm"
+                          onClick={() => onTriggerNow(sub.id)}
+                        >
+                          Log Now
+                        </ActionButton>
+                        <IconActionButton
+                          variant="glass"
+                          size="sm"
+                          onClick={() => startEditSubscription(sub)}
+                          title="Edit recurring rule"
+                          aria-label="Edit recurring rule"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </IconActionButton>
+                        <IconActionButton
+                          variant="glass"
+                          size="sm"
+                          onClick={() =>
+                            onSaveSubscription({
+                              ...sub,
+                              isActive: !sub.isActive,
+                            })
+                          }
+                          title={sub.isActive ? "Pause rule" : "Resume rule"}
+                          aria-label={sub.isActive ? "Pause rule" : "Resume rule"}
+                        >
+                          {sub.isActive ? (
+                            <Pause className="w-3.5 h-3.5" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5" />
+                          )}
+                        </IconActionButton>
+                        <IconActionButton
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setPendingDeleteSub(sub)}
+                          title="Delete rule"
+                          aria-label="Delete rule"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </IconActionButton>
+                      </div>
+                    </div>
+                  </div>
+                ))
+            )}
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -657,6 +790,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             </tbody>
           </table>
         </div>
+        )}
       </SurfaceCard>
 
       <ConfirmModal

@@ -322,7 +322,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
           }
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="fl-grid-filters-5 gap-2.5">
           <OrvenSelect
             value={exportFilters.datePreset}
             onChange={(val) =>
@@ -367,54 +367,62 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               }))
             }
             options={pmFilterOptions}
-            className="sm:col-span-2 lg:col-span-1"
+            className="fl-span-last-sm"
           />
         </div>
 
         {exportFilters.datePreset === "custom" && (
           <div className="flex flex-wrap items-center gap-2.5 text-sm">
-            <span className="text-slate-500 dark:text-zinc-400">From:</span>
-            <OrvenDatePicker
-              value={exportFilters.customStartDate}
-              onChange={(val) =>
-                setExportFilters((p) => ({
-                  ...p,
-                  customStartDate: val,
-                }))
-              }
-              placeholder="Start date..."
-              className="w-44"
-            />
-            <span className="text-slate-500 dark:text-zinc-400">To:</span>
-            <OrvenDatePicker
-              value={exportFilters.customEndDate}
-              onChange={(val) =>
-                setExportFilters((p) => ({
-                  ...p,
-                  customEndDate: val,
-                }))
-              }
-              placeholder="End date..."
-              className="w-44"
-            />
+            <div className="flex items-center gap-2 flex-1 min-w-[160px] sm:flex-none">
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                From:
+              </span>
+              <OrvenDatePicker
+                value={exportFilters.customStartDate}
+                onChange={(val) =>
+                  setExportFilters((p) => ({
+                    ...p,
+                    customStartDate: val,
+                  }))
+                }
+                placeholder="Start date..."
+                className="flex-1 sm:w-44"
+              />
+            </div>
+            <div className="flex items-center gap-2 flex-1 min-w-[160px] sm:flex-none">
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                To:
+              </span>
+              <OrvenDatePicker
+                value={exportFilters.customEndDate}
+                onChange={(val) =>
+                  setExportFilters((p) => ({
+                    ...p,
+                    customEndDate: val,
+                  }))
+                }
+                placeholder="End date..."
+                className="flex-1 sm:w-44"
+              />
+            </div>
           </div>
         )}
 
         {/* 4-Column Totals Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 tabular-nums">
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex items-center justify-between gap-2 text-xs">
+        <div className="fl-grid-kpi-4 gap-2.5 tabular-nums">
+          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
             <span className="text-slate-500 dark:text-zinc-400">Income</span>
             <strong className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
               {formatCurrency(exportMetrics.totalIncome, currency)}
             </strong>
           </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex items-center justify-between gap-2 text-xs">
+          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
             <span className="text-slate-500 dark:text-zinc-400">Expenses</span>
             <strong className="text-sm font-semibold text-rose-600 dark:text-rose-400">
               {formatCurrency(exportMetrics.totalExpenses, currency)}
             </strong>
           </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex items-center justify-between gap-2 text-xs">
+          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
             <span className="text-slate-500 dark:text-zinc-400">
               Net Cash Flow
             </span>
@@ -422,7 +430,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               {formatCurrency(exportMetrics.netBalance, currency)}
             </strong>
           </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex items-center justify-between gap-2 text-xs">
+          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
             <span className="text-slate-500 dark:text-zinc-400">
               Card & Pay Later
             </span>
@@ -433,7 +441,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         </div>
 
         {/* 3 Uniform Export Format Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="fl-grid-3 gap-3">
           <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -485,7 +493,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             </ActionButton>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3 md:col-span-2 xl:col-span-1">
+          <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3 fl-span-full-md">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
                 <FileText className="w-4 h-4" />
@@ -544,7 +552,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
         {importHeaders.length > 0 && (
           <div className="space-y-3 pt-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2.5 items-end">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-2.5 items-end">
               {[
                 { label: "Amount *", val: colAmount, set: setColAmount },
                 { label: "Source / Payee", val: colSource, set: setColSource },
@@ -606,16 +614,19 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             </span>
             <SegmentedTabs
               size="xs"
+              scrollable
               value={restoreMode}
               onChange={setRestoreMode}
               options={[
                 {
                   value: "merge",
-                  label: "Merge (keep existing + upsert backup)",
+                  label: "Merge (keep existing)",
+                  title: "Merge (keep existing + upsert backup)",
                 },
                 {
                   value: "replace",
-                  label: "Replace (snapshot current DB, then replace)",
+                  label: "Replace (snapshot first)",
+                  title: "Replace (snapshot current DB, then replace)",
                 },
               ]}
             />

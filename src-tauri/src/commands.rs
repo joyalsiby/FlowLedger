@@ -11,7 +11,7 @@ use rusqlite::params;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
 pub struct AppState {
@@ -880,5 +880,221 @@ pub fn open_external_url(url: String) -> Result<(), String> {
             .spawn()
             .map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateDownloadProgress {
+    pub downloaded_bytes: u64,
+    pub total_bytes: u64,
+    pub percent: u8,
+    pub phase: String,
+}
+
+fn is_allowed_update_url(url: &str) -> bool {
+    url.starts_with("https://github.com/joyalsiby/FlowLedger/releases/download/")
+        || url.starts_with("https://objects.githubusercontent.com/")
+}
+
+fn sanitize_installer_filename(name: &str) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+    {
+        return Err("Invalid installer filename.".into());
+    }
+    let clean: String = trimmed
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
+        .collect();
+    let lower = clean.to_ascii_lowercase();
+    if !(lower.ends_with(".exe") || lower.ends_with(".msi")) {
+        return Err("Only .exe and .msi installer packages are supported.".into());
+    }
+    Ok(clean)
+}
+
+#[tauri::command]
+pub async fn download_app_update(
+    app: AppHandle,
+    url: String,
+    file_name: String,
+    expected_size: Option<u64>,
+) -> Result<String, String> {
+    let trimmed_url = url.trim().to_string();
+    if !is_allowed_update_url(&trimmed_url) {
+        return Err("Update URL must point to an official FlowLedger GitHub Release asset.".into());
+    }
+    let safe_name = sanitize_installer_filename(&file_name)?;
+    let total_bytes = expected_size.unwrap_or(0);
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let updates_dir = std::env::temp_dir().join("FlowLedger-Updates");
+        fs::create_dir_all(&updates_dir).map_err(|e| e.to_string())?;
+
+        let final_path = updates_dir.join(&safe_name);
+        let part_path = updates_dir.join(format!("{}.part", safe_name));
+        let _ = fs::remove_file(&part_path);
+
+        let _ = app.emit(
+            "update-download-progress",
+            UpdateDownloadProgress {
+                downloaded_bytes: 0,
+                total_bytes,
+                percent: 0,
+                phase: "downloading".into(),
+            },
+        );
+
+        let mut cmd = std::process::Command::new("curl.exe");
+        cmd.args([
+            "-fL",
+            "--retry",
+            "2",
+            "--connect-timeout",
+            "20",
+            "-sS",
+            "-o",
+            &part_path.to_string_lossy(),
+            &trimmed_url,
+        ])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped());
+
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Could not start Windows downloader (curl.exe): {}", e))?;
+
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    if !status.success() {
+                        let _ = fs::remove_file(&part_path);
+                        let mut err_text = String::new();
+                        if let Some(mut stderr) = child.stderr.take() {
+                            use std::io::Read;
+                            let _ = stderr.read_to_string(&mut err_text);
+                        }
+                        let msg = err_text.trim();
+                        return Err(if msg.is_empty() {
+                            format!("Download failed with exit status {}.", status)
+                        } else {
+                            format!("Download failed: {}", msg)
+                        });
+                    }
+                    break;
+                }
+                Ok(None) => {
+                    let downloaded = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
+                    let pct = if total_bytes > 0 {
+                        ((downloaded.saturating_mul(100)) / total_bytes).min(99) as u8
+                    } else {
+                        0
+                    };
+                    let _ = app.emit(
+                        "update-download-progress",
+                        UpdateDownloadProgress {
+                            downloaded_bytes: downloaded,
+                            total_bytes,
+                            percent: pct,
+                            phase: "downloading".into(),
+                        },
+                    );
+                    std::thread::sleep(std::time::Duration::from_millis(120));
+                }
+                Err(e) => {
+                    let _ = fs::remove_file(&part_path);
+                    return Err(format!("Download monitor error: {}", e));
+                }
+            }
+        }
+
+        let final_size = fs::metadata(&part_path).map(|m| m.len()).unwrap_or(0);
+        if final_size < 65_536 {
+            let _ = fs::remove_file(&part_path);
+            return Err("Downloaded update package appears incomplete. Please retry.".into());
+        }
+
+        let _ = fs::remove_file(&final_path);
+        fs::rename(&part_path, &final_path).map_err(|e| e.to_string())?;
+
+        let _ = app.emit(
+            "update-download-progress",
+            UpdateDownloadProgress {
+                downloaded_bytes: final_size,
+                total_bytes: final_size.max(total_bytes),
+                percent: 100,
+                phase: "ready".into(),
+            },
+        );
+
+        Ok(final_path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("Update download task failed: {}", e))?
+}
+
+#[tauri::command]
+pub fn install_downloaded_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    installer_path: String,
+) -> Result<(), String> {
+    let updates_dir = std::env::temp_dir().join("FlowLedger-Updates");
+    let canonical_dir = fs::canonicalize(&updates_dir)
+        .map_err(|_| "Update staging directory does not exist.".to_string())?;
+    let canonical_file = fs::canonicalize(installer_path.trim())
+        .map_err(|_| "Downloaded installer file was not found.".to_string())?;
+
+    if !canonical_file.starts_with(&canonical_dir) {
+        return Err("Refusing to execute installer outside FlowLedger-Updates.".into());
+    }
+
+    let lower = canonical_file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !(lower.ends_with(".exe") || lower.ends_with(".msi")) {
+        return Err("Installer must be an .exe or .msi package.".into());
+    }
+
+    // Flush SQLite mirrors and stop local HTTP agent bridge before exiting for in-place upgrade
+    let folder = state.current_folder();
+    let _ = write_mirrors_now(&folder);
+    let _ = stop_controllable_agent_server(&state.agent_controller, &folder);
+
+    #[cfg(target_os = "windows")]
+    {
+        let raw_path = canonical_file.to_string_lossy().to_string();
+        let launch_path = raw_path.strip_prefix(r"\\?\").unwrap_or(&raw_path);
+        if lower.ends_with(".msi") {
+            std::process::Command::new("msiexec")
+                .args(["/i", launch_path])
+                .spawn()
+                .map_err(|e| format!("Failed to launch MSI installer: {}", e))?;
+        } else {
+            std::process::Command::new(launch_path)
+                .spawn()
+                .map_err(|e| format!("Failed to launch FlowLedger installer: {}", e))?;
+        }
+    }
+
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(450));
+        app_handle.exit(0);
+    });
+
     Ok(())
 }

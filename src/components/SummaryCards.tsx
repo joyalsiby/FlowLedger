@@ -204,34 +204,42 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
     <div className="fl-stack">
       {/* Custom Date Range Strip (Primary period tabs live in top header bar) */}
       {datePreset === "custom" && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
           <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
             Custom window · {periodTransactions.length}{" "}
             {periodTransactions.length === 1 ? "entry" : "entries"}
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-slate-500 dark:text-zinc-400">From:</span>
-            <OrvenDatePicker
-              size="sm"
-              value={customStartDate}
-              onChange={(val) => onChangeCustomDates(val, customEndDate)}
-              placeholder="Start date..."
-              className="w-36"
-            />
-            <span className="text-slate-500 dark:text-zinc-400">To:</span>
-            <OrvenDatePicker
-              size="sm"
-              value={customEndDate}
-              onChange={(val) => onChangeCustomDates(customStartDate, val)}
-              placeholder="End date..."
-              className="w-36"
-            />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                From:
+              </span>
+              <OrvenDatePicker
+                size="sm"
+                value={customStartDate}
+                onChange={(val) => onChangeCustomDates(val, customEndDate)}
+                placeholder="Start date..."
+                className="flex-1 sm:w-36"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                To:
+              </span>
+              <OrvenDatePicker
+                size="sm"
+                value={customEndDate}
+                onChange={(val) => onChangeCustomDates(customStartDate, val)}
+                placeholder="End date..."
+                className="flex-1 sm:w-36"
+              />
+            </div>
           </div>
         </div>
       )}
 
       {/* Balanced 4-Card KPI Strip (Health diagnostics live in Analytics & Budgets) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 fl-grid-gap">
+      <div className="fl-grid-kpi-4 fl-grid-gap">
         {/* 1. Period Income */}
         <div
           role="button"
@@ -261,6 +269,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           className="cursor-pointer rounded-2xl"
         >
           <SurfaceCard
+            kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "Income"
                 ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
@@ -317,6 +326,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           className="cursor-pointer rounded-2xl"
         >
           <SurfaceCard
+            kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "Expense"
                 ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
@@ -370,7 +380,10 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           title="Click to view all cash-flow entries"
           className="cursor-pointer rounded-2xl"
         >
-          <SurfaceCard className="h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.09]">
+          <SurfaceCard
+            kpi
+            className="h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.09]"
+          >
             <KpiCardHeader
               title={`Net cash flow · ${periodInfo.cardSuffix}`}
               tooltip={`Income minus Expenses for ${periodInfo.periodDescription}`}
@@ -447,6 +460,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
           className="cursor-pointer rounded-2xl"
         >
           <SurfaceCard
+            kpi
             className={`h-full flex flex-col justify-between transition-all hover:brightness-[0.985] dark:hover:brightness-[1.08] ${
               activeTxTypeFilter === "OtherIn"
                 ? "!bg-slate-100/90 dark:!bg-[#1b202b] ring-1 ring-slate-900/12 dark:ring-white/[0.16]"
@@ -487,23 +501,23 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
 
       {/* Credit Card & Pay Later Unsettled Dues Strip */}
       {cardDues.length > 0 && (
-        <SurfaceCard className="flex flex-wrap items-center justify-between gap-3 !py-2.5">
-          <div className="flex flex-wrap items-center gap-3 text-xs min-w-0">
-            <span className="inline-flex items-center gap-2 font-semibold text-sm text-slate-800 dark:text-white">
+        <SurfaceCard className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 !py-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-0">
+            <span className="inline-flex items-center gap-2 font-semibold text-sm text-slate-800 dark:text-white whitespace-nowrap">
               <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               Credit & Pay Later
             </span>
             <span className="hidden sm:inline text-slate-300 dark:text-white/10">
               |
             </span>
-            <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
+            <span className="text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
               Spend ({periodInfo.shortLabel}):{" "}
               <strong className="text-slate-800 dark:text-zinc-200 font-semibold">
                 {formatCurrency(metrics.creditAndPayLaterSpend, currency)}
               </strong>
             </span>
             <span className="text-slate-300 dark:text-white/10">·</span>
-            <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
+            <span className="text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
               Unsettled:{" "}
               <strong
                 className={
@@ -517,7 +531,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             {cardDues.map((due) => {
               const isFiltered =
                 activePaymentMethodFilter === due.paymentMethodId;
@@ -527,7 +541,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
                   onContextMenu={(e) =>
                     openCardChipContextMenu(e, due, isFiltered)
                   }
-                  className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs transition-all ${
+                  className={`inline-flex items-center gap-2 max-w-full px-2.5 py-1 rounded-lg text-xs transition-all ${
                     isFiltered
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold"
                       : "bg-slate-100/90 dark:bg-white/[0.035] hover:bg-slate-200/70 dark:hover:bg-white/[0.06]"

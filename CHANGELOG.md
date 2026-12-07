@@ -1,6 +1,29 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.111 Streamlined Settings Keyboard Shortcuts Reference**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.200 App-Wide Responsive Overhaul, In-App Updater & UI Zoom Dropdown**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.200] — 2026-12-07: App-Wide Responsive Overhaul, In-App Updater & UI Zoom Dropdown
+
+- **In-App Update Download & Install (`src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, `src/utils/releaseNotes.ts`, `src/App.tsx`, `src/components/SettingsView.tsx`, `src/components/ReleaseNotesModal.tsx`)**:
+  - Added native Tauri commands `download_app_update` (downloads official GitHub Release `.exe`/`.msi` assets atomically into `%TEMP%\FlowLedger-Updates` while emitting live `update-download-progress` events) and `install_downloaded_update` (flushes SQLite WAL mirrors, stops the local HTTP agent bridge, launches the installer, and exits cleanly for in-place upgrades).
+  - Updated **Settings → About & Updates** and **Release Notes & Updates** so clicking **Update to vX.X.XXX** / **Update Now** downloads with a live segmented progress bar and launches the installer directly inside the app.
+- **UI Zoom & Display Scale Dropdown + Clean Typography (`src/components/SettingsView.tsx`)**:
+  - Added a clean **UI Zoom & Display Scale** `OrvenSelect` dropdown (`75%–150%`) inside **Settings → Currency, Budget Target, Theme & Display Scale** (no slider or horizontal pill strip).
+  - Standardized Keyboard Shortcuts and zoom badges on clean native UI sans-serif typography with plain ASCII `-` symbols instead of monospace/unicode glyphs.
+- **3-Tier Adaptive Sidebar & Compact Header (`src/App.tsx`, `src-tauri/tauri.conf.json`)**:
+  - Added zoom-normalized logical viewport breakpoints (`innerWidth / (uiScale / 100)`) so the sidebar automatically switches between **Slide-Over Navigation Drawer** (`< 768` logical px, giving the workspace 100% width with backdrop + `Esc`/tap-outside dismiss), **Auto-Collapsed Icon Rail** (`768–1119` logical px, expandable on demand via `Ctrl+B`), and **Full Persistent Sidebar** (`>= 1120` logical px).
+  - Rebuilt the top header so the primary bar always stays on a crisp single row across all widths (progressively condensing synced/command/export labels) and places the period selector into a dedicated single-line sub-strip whenever inline space is tight.
+  - Lowered the Tauri window minimum dimensions from `1024×680` to `420×540` so FlowLedger can snap cleanly into narrow Windows 11 companion panes.
+- **Container-Query Grid System & Fluid KPI Typography (`src/index.css`, `src/components/ui/OrvenUI.tsx`)**:
+  - Added `rem`-based CSS Container Queries (`.fl-workspace`, `.fl-kpi-surface`) and a thresholded `WorkspaceLayoutProvider` / `useWorkspaceLayout` context so every grid, padding token, and card adapts to the **actual workspace width and active UI Zoom (`75%–150%`)**.
+  - Enabled fluid container-relative KPI typography (`clamp(1.125rem, 11.5cqi, var(--metric-value))`) and non-truncating `TrendBadge` primary values so large currency figures and percentages never clip to `₹33,03...` or `5...`.
+  - Upgraded `SegmentedTabs` (`scrollable` + `compact`/`shortLabel`), `SectionHeader` (wrapping titles), `OrvenTrajectoryChart` (adaptive height & label density), `OrvenDonutRing`, `OrvenRhythmMatrix`, `FloatingPortalPopover` (`maxWidth` clamping), `OrvenContextMenuProvider`, `ConfirmModal`, `CommandPalette`, and `ReleaseNotesModal`.
+- **Every View Upgraded for Narrow, Half-Screen & Wide Layouts**:
+  - **Dashboard, Quick-Add & Ledger (`SummaryCards.tsx`, `QuickAddBar.tsx`, `LedgerView.tsx`)**: Container-responsive KPI and form grids, scrollable single-line transaction type tabs, responsive filter bar, and a full-parity **Date-Grouped Responsive Card-List Mode** for narrow workspaces (`< 680` logical px) with inline editing, sorting, selection mode, and cell-aware context menus.
+  - **Subscriptions & Sources/Categories (`SubscriptionsView.tsx`, `SourcesCategoriesView.tsx`)**: Container-responsive KPI/form/split grids plus stacked mobile/narrow card lists replacing cramped horizontal tables below `680` logical px.
+  - **Analytics, Import/Export, AI Agents & Settings (`AnalyticsBudgetsView.tsx`, `ImportExportView.tsx`, `AiAgentsView.tsx`, `SettingsView.tsx`)**: Stepped `1 → 2 → 3 → 6` Analytics KPI grid, workspace-aware `7/5` chart & budget splits, auto-fit CSV importer mapper, non-overflowing Bearer token pill, and responsive Settings forms & grids.
 
 ---
 

@@ -505,7 +505,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9995] flex items-start justify-center pt-[13vh] px-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-[9995] flex items-start justify-center pt-[6vh] sm:pt-[13vh] px-3 sm:px-4 bg-black/50 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -514,9 +514,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
-        className="w-full max-w-xl rounded-2xl overflow-hidden bg-white/95 dark:bg-[#13161d]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.55)]"
+        className="w-full max-w-xl max-h-[86vh] flex flex-col rounded-2xl overflow-hidden bg-white/95 dark:bg-[#13161d]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.55)]"
       >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.07]">
+        <div className="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 border-b border-slate-200/80 dark:border-white/[0.07] shrink-0">
           <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
           <input
             ref={inputRef}
@@ -524,14 +524,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder='Type a command or quick-log (e.g. "340 swiggy upi")...'
-            className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
+            className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
           />
-          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400">
+          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto p-1.5">
+        <div className="flex-1 min-h-0 max-h-[55vh] overflow-y-auto p-1.5">
           {commands.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 dark:text-zinc-500">
               No matching commands. Try typing{" "}
@@ -590,7 +590,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500">
+        <div className="px-3.5 sm:px-4 py-2 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-zinc-500 shrink-0">
           <span>↑↓ Navigate · ↵ Run · Esc Close</span>
           <span className="font-mono">Ctrl+K</span>
         </div>

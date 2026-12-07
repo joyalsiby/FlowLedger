@@ -87,6 +87,8 @@ pub fn run() {
             start_agent_bridge,
             stop_agent_bridge,
             open_external_url,
+            download_app_update,
+            install_downloaded_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowLedger Tauri application");

@@ -32,6 +32,91 @@ import {
  * interactive trajectory bar charts, donut ring charts, and rhythm matrices.
  */
 
+/**
+ * ============================================================================
+ * Workspace Layout Context (Container-Aware & Zoom-Normalized Breakpoints)
+ * ============================================================================
+ * Tracks logical workspace width (physical width normalized by root font scale)
+ * in discrete tiers so views only re-render when crossing a layout breakpoint.
+ */
+export type WorkspaceTier = "xs" | "sm" | "md" | "lg" | "xl";
+
+export interface WorkspaceLayoutInfo {
+  tier: WorkspaceTier;
+  isCompactWidth: boolean; // < 480 logical px (< 30rem)
+  isNarrow: boolean; // < 680 logical px (< 42.5rem)
+  isMedium: boolean; // < 920 logical px (< 57.5rem)
+}
+
+function tierFromLogicalWidth(logicalWidth: number): WorkspaceTier {
+  if (logicalWidth < 480) return "xs";
+  if (logicalWidth < 680) return "sm";
+  if (logicalWidth < 920) return "md";
+  if (logicalWidth < 1184) return "lg";
+  return "xl";
+}
+
+function makeLayoutInfo(tier: WorkspaceTier): WorkspaceLayoutInfo {
+  return {
+    tier,
+    isCompactWidth: tier === "xs",
+    isNarrow: tier === "xs" || tier === "sm",
+    isMedium: tier === "xs" || tier === "sm" || tier === "md",
+  };
+}
+
+const WorkspaceLayoutContext = createContext<WorkspaceLayoutInfo>(
+  makeLayoutInfo("xl")
+);
+
+export function useWorkspaceLayout(): WorkspaceLayoutInfo {
+  return useContext(WorkspaceLayoutContext);
+}
+
+export const WorkspaceLayoutProvider: React.FC<{
+  targetRef: React.RefObject<HTMLElement | null>;
+  uiScale?: number;
+  children: React.ReactNode;
+}> = ({ targetRef, uiScale = 100, children }) => {
+  const [tier, setTier] = useState<WorkspaceTier>(() => {
+    if (typeof window === "undefined") return "xl";
+    const scaleFactor = Math.max(0.5, uiScale / 100);
+    return tierFromLogicalWidth(window.innerWidth / scaleFactor);
+  });
+
+  useEffect(() => {
+    const el = targetRef.current;
+    const measure = () => {
+      const rootPx =
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const scaleFactor = Math.max(0.5, rootPx / 16);
+      const pxWidth = el ? el.clientWidth : window.innerWidth;
+      const nextTier = tierFromLogicalWidth(pxWidth / scaleFactor);
+      setTier((prev) => (prev === nextTier ? prev : nextTier));
+    };
+
+    measure();
+    const ro =
+      el && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [targetRef, uiScale]);
+
+  const value = React.useMemo(() => makeLayoutInfo(tier), [tier]);
+
+  return (
+    <WorkspaceLayoutContext.Provider value={value}>
+      {children}
+    </WorkspaceLayoutContext.Provider>
+  );
+};
+
 export type GlowVariant = "none" | "emerald" | "amber" | "rose";
 
 interface SurfaceCardProps {
@@ -39,6 +124,7 @@ interface SurfaceCardProps {
   glow?: GlowVariant;
   className?: string;
   noPadding?: boolean;
+  kpi?: boolean;
 }
 
 export const SurfaceCard: React.FC<SurfaceCardProps> = ({
@@ -46,6 +132,7 @@ export const SurfaceCard: React.FC<SurfaceCardProps> = ({
   glow = "none",
   className = "",
   noPadding = false,
+  kpi = false,
 }) => {
   const glowClass =
     glow === "emerald"
@@ -58,9 +145,9 @@ export const SurfaceCard: React.FC<SurfaceCardProps> = ({
 
   return (
     <div
-      className={`orven-card rounded-2xl ${glowClass} ${
-        noPadding ? "" : "fl-panel"
-      } ${className}`}
+      className={`orven-card rounded-2xl min-w-0 ${glowClass} ${
+        kpi ? "fl-kpi-surface" : ""
+      } ${noPadding ? "" : "fl-panel"} ${className}`}
     >
       {children}
     </div>
@@ -168,6 +255,7 @@ export const IconActionButton: React.FC<IconActionButtonProps> = ({
 export interface SegmentedTabItem<T extends string = string> {
   value: T;
   label: string;
+  shortLabel?: string;
   dotColor?: string;
   badge?: string | number;
   title?: string;
@@ -179,6 +267,8 @@ interface SegmentedTabsProps<T extends string = string> {
   options: SegmentedTabItem<T>[];
   size?: "xs" | "sm" | "md";
   tone?: "pearl" | "emerald";
+  compact?: boolean;
+  scrollable?: boolean;
   ariaLabel?: string;
   className?: string;
 }
@@ -189,21 +279,28 @@ export function SegmentedTabs<T extends string = string>({
   options,
   size = "sm",
   tone = "pearl",
+  compact = false,
+  scrollable = false,
   ariaLabel,
   className = "",
 }: SegmentedTabsProps<T>) {
-  const itemPad =
-    size === "xs"
-      ? "px-2.5 py-1 rounded-md text-[11px]"
-      : size === "md"
-      ? "px-3 py-1.5 rounded-lg text-xs"
-      : "px-2.5 py-1 rounded-lg text-xs";
+  const itemPad = compact
+    ? "px-2 py-1 rounded-md text-[11px]"
+    : size === "xs"
+    ? "px-2.5 py-1 rounded-md text-[11px]"
+    : size === "md"
+    ? "px-3 py-1.5 rounded-lg text-xs"
+    : "px-2.5 py-1 rounded-lg text-xs";
 
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex flex-wrap items-center gap-0.5 p-1 rounded-xl bg-slate-200/70 dark:bg-[#090b0e] border border-slate-300/40 dark:border-white/[0.055] ${className}`}
+      className={`inline-flex ${
+        scrollable
+          ? "flex-nowrap max-w-full overflow-x-auto no-scrollbar"
+          : "flex-wrap max-w-full"
+      } items-center gap-0.5 p-1 rounded-xl bg-slate-200/70 dark:bg-[#090b0e] border border-slate-300/40 dark:border-white/[0.055] ${className}`}
     >
       {options.map((opt) => {
         const active = value === opt.value;
@@ -218,7 +315,7 @@ export function SegmentedTabs<T extends string = string>({
             onClick={() => onChange(opt.value)}
             aria-pressed={active}
             title={opt.title || opt.label}
-            className={`${itemPad} inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer select-none transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+            className={`${itemPad} shrink-0 inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer select-none transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
               active
                 ? activeCls
                 : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200"
@@ -230,7 +327,7 @@ export function SegmentedTabs<T extends string = string>({
                 style={{ backgroundColor: opt.dotColor }}
               />
             )}
-            <span>{opt.label}</span>
+            <span>{compact && opt.shortLabel ? opt.shortLabel : opt.label}</span>
             {opt.badge !== undefined && (
               <span className="px-1.5 py-0.2 rounded text-[10px] tabular-nums bg-black/5 dark:bg-white/[0.08]">
                 {opt.badge}
@@ -357,7 +454,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             {icon}
           </span>
         )}
-        <h3 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+        <h3 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white leading-snug break-words">
           {title}
         </h3>
         {badge}
@@ -504,37 +601,42 @@ export const TrendBadge: React.FC<TrendBadgeProps> = ({
     : !positiveIsGood;
 
   return (
-    <div className="inline-flex items-center gap-1.5 text-xs min-w-0">
-      {isNeutral ? (
-        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-500 shrink-0" />
-      ) : (
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs min-w-0">
+      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+        {isNeutral ? (
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-zinc-500 shrink-0" />
+        ) : (
+          <span
+            className={`inline-flex items-center justify-center shrink-0 ${
+              isGood
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400"
+            }`}
+          >
+            {direction === "down" ? (
+              <ArrowDownRight className="w-3.5 h-3.5 stroke-[2.25]" />
+            ) : (
+              <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.25]" />
+            )}
+          </span>
+        )}
         <span
-          className={`inline-flex items-center justify-center shrink-0 ${
-            isGood
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-rose-600 dark:text-rose-400"
+          className={`font-medium tabular-nums whitespace-nowrap ${
+            isNeutral
+              ? "text-slate-700 dark:text-zinc-300"
+              : isGood
+              ? "text-emerald-700 dark:text-emerald-300"
+              : "text-rose-600 dark:text-rose-300"
           }`}
         >
-          {direction === "down" ? (
-            <ArrowDownRight className="w-3.5 h-3.5 stroke-[2.25]" />
-          ) : (
-            <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.25]" />
-          )}
+          {text}
         </span>
-      )}
-      <span
-        className={`font-medium tabular-nums truncate ${
-          isNeutral
-            ? "text-slate-700 dark:text-zinc-300"
-            : isGood
-            ? "text-emerald-700 dark:text-emerald-300"
-            : "text-rose-600 dark:text-rose-300"
-        }`}
-      >
-        {text}
       </span>
       {subtext && (
-        <span className="text-slate-400 dark:text-zinc-500 truncate">
+        <span
+          className="text-slate-400 dark:text-zinc-500 min-w-0 truncate"
+          title={subtext}
+        >
           {subtext}
         </span>
       )}
@@ -682,6 +784,7 @@ export const OrvenTrajectoryChart: React.FC<OrvenTrajectoryChartProps> = ({
   formatAxisLabel,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const { isCompactWidth } = useWorkspaceLayout();
 
   const count = Math.max(1, buckets.length);
   const plotLeft = 48;
@@ -751,7 +854,7 @@ export const OrvenTrajectoryChart: React.FC<OrvenTrajectoryChartProps> = ({
       </div>
 
       {/* SVG Plot */}
-      <div className="w-full h-56 pt-1">
+      <div className="w-full h-48 sm:h-56 pt-1">
         <svg
           viewBox="0 0 640 212"
           className="w-full h-full overflow-visible select-none"
@@ -985,18 +1088,24 @@ export const OrvenTrajectoryChart: React.FC<OrvenTrajectoryChartProps> = ({
                 )}
 
                 {/* X-Axis Label */}
-                <text
-                  x={centerX}
-                  y={200}
-                  textAnchor="middle"
-                  className={`text-[10px] tabular-nums transition-colors ${
-                    isHovered || (b.isHighlight && hasPri)
-                      ? "fill-slate-900 dark:fill-white font-semibold"
-                      : "fill-slate-400 dark:fill-zinc-500"
-                  }`}
-                >
-                  {b.label}
-                </text>
+                {(!isCompactWidth ||
+                  buckets.length <= 8 ||
+                  idx % 2 === 0 ||
+                  isHovered ||
+                  (b.isHighlight && hasPri)) && (
+                  <text
+                    x={centerX}
+                    y={200}
+                    textAnchor="middle"
+                    className={`text-[10px] tabular-nums transition-colors ${
+                      isHovered || (b.isHighlight && hasPri)
+                        ? "fill-slate-900 dark:fill-white font-semibold"
+                        : "fill-slate-400 dark:fill-zinc-500"
+                    }`}
+                  >
+                    {b.label}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -1040,7 +1149,7 @@ export const OrvenDonutRing: React.FC<OrvenDonutRingProps> = ({
   return (
     <div className="space-y-3">
       <div className="my-1 flex flex-col items-center justify-center">
-        <div className="relative w-44 h-44 flex items-center justify-center">
+        <div className="relative w-36 h-36 sm:w-44 sm:h-44 flex items-center justify-center">
           <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
             <circle
               cx={60}
@@ -1138,7 +1247,7 @@ export const OrvenDonutRing: React.FC<OrvenDonutRingProps> = ({
                     {item.count}×
                   </span>
                 </div>
-                <div className="flex-1 min-w-[12px] border-b border-dotted border-slate-200 dark:border-white/[0.07] mx-1.5 translate-y-[-3px]" />
+                <div className="hidden sm:block flex-1 min-w-[12px] border-b border-dotted border-slate-200 dark:border-white/[0.07] mx-1.5 translate-y-[-3px]" />
                 <span className="tabular-nums whitespace-nowrap shrink-0 text-slate-700 dark:text-zinc-200 font-semibold">
                   {formatValue(item.amount)}{" "}
                   <span className="text-slate-400 dark:text-zinc-500 font-normal">
@@ -1189,11 +1298,12 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
   formatValue,
 }) => {
   const ROWS = 8;
+  const { isCompactWidth } = useWorkspaceLayout();
 
   return (
     <div className="space-y-3.5">
       {/* 7-Day Vertical Segmented Equalizer Columns */}
-      <div className="grid grid-cols-7 gap-1.5 pt-1">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 pt-1">
         {days.map((d) => {
           const activeTicks =
             d.amount > 0
@@ -1206,14 +1316,14 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
               title={`${d.label}: ${formatValue(d.amount)} (${d.count} ${
                 d.count === 1 ? "entry" : "entries"
               })`}
-              className={`p-2 rounded-xl flex flex-col items-center gap-1.5 transition-colors ${
+              className={`p-1 sm:p-2 rounded-xl flex flex-col items-center gap-1 sm:gap-1.5 min-w-0 transition-colors ${
                 d.isPeak
                   ? "bg-emerald-500/[0.07] dark:bg-emerald-400/[0.07]"
                   : "bg-slate-100/70 dark:bg-white/[0.02]"
               }`}
             >
               <span
-                className={`text-[10px] tabular-nums font-medium ${
+                className={`text-[9px] sm:text-[10px] tabular-nums font-medium ${
                   d.isPeak
                     ? "text-emerald-600 dark:text-emerald-400 font-semibold"
                     : "text-slate-400 dark:text-zinc-500"
@@ -1222,7 +1332,7 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
                 {d.count > 0 ? `${d.count}×` : "—"}
               </span>
 
-              <div className="w-full max-w-[22px] h-14 flex flex-col-reverse justify-between py-0.5">
+              <div className="w-full max-w-[20px] sm:max-w-[22px] h-12 sm:h-14 flex flex-col-reverse justify-between py-0.5">
                 {Array.from({ length: ROWS }).map((_, tickIdx) => {
                   const isLit = tickIdx < activeTicks;
                   return (
@@ -1241,7 +1351,7 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
               </div>
 
               <span
-                className={`text-xs font-medium ${
+                className={`text-[10px] sm:text-xs font-medium ${
                   d.isPeak
                     ? "text-emerald-600 dark:text-emerald-300 font-semibold"
                     : d.amount > 0
@@ -1249,11 +1359,11 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
                     : "text-slate-400 dark:text-zinc-500"
                 }`}
               >
-                {d.label}
+                {isCompactWidth ? d.label.slice(0, 2) : d.label}
               </span>
 
               <span
-                className={`text-[10px] tabular-nums truncate max-w-full ${
+                className={`text-[9px] sm:text-[10px] tabular-nums truncate max-w-full ${
                   d.isPeak
                     ? "text-slate-900 dark:text-white font-semibold"
                     : "text-slate-500 dark:text-zinc-400"
@@ -1267,7 +1377,11 @@ export const OrvenRhythmMatrix: React.FC<OrvenRhythmMatrixProps> = ({
       </div>
 
       {/* 4 Time-of-Day Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2.5 border-t border-slate-200/60 dark:border-white/[0.05] text-xs">
+      <div
+        className={`grid ${
+          isCompactWidth ? "grid-cols-1" : "grid-cols-2"
+        } gap-2 pt-2.5 border-t border-slate-200/60 dark:border-white/[0.05] text-xs`}
+      >
         {slots.map((s) => (
           <div
             key={s.id}
@@ -1485,6 +1599,7 @@ export const FloatingPortalPopover: React.FC<FloatingPortalPopoverProps> = ({
         bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
         left: `${coords.left}px`,
         minWidth: coords.minWidth > 0 ? `${coords.minWidth}px` : undefined,
+        maxWidth: "calc(100vw - 20px)",
         maxHeight: `${coords.maxHeight}px`,
         visibility: coords.ready ? "visible" : "hidden",
       }}
@@ -1674,14 +1789,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl orven-card p-5 space-y-4 shadow-2xl border border-slate-200 dark:border-white/[0.1]"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl orven-card p-4 sm:p-5 space-y-4 shadow-2xl border border-slate-200 dark:border-white/[0.1]"
       >
         <div className="flex items-start gap-3">
           <div
@@ -1703,7 +1818,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
           <ActionButton variant="glass" size="md" onClick={onCancel}>
             {cancelLabel}
           </ActionButton>
@@ -2998,7 +3113,7 @@ export const OrvenContextMenuProvider: React.FC<{
                 top: `${coords.top}px`,
                 visibility: coords.ready ? "visible" : "hidden",
               }}
-              className="z-[9999] min-w-[205px] max-w-[270px] max-h-[82vh] overflow-y-auto rounded-xl p-1.5 bg-white/95 dark:bg-[#14171e]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)] select-none"
+              className="z-[9999] min-w-[185px] max-w-[min(270px,calc(100vw-16px))] max-h-[82vh] overflow-y-auto rounded-xl p-1.5 bg-white/95 dark:bg-[#14171e]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)] select-none"
             >
               {menu.entries.map((entry, idx) =>
                 renderEntryRow(entry, idx, false)
@@ -3023,7 +3138,7 @@ export const OrvenContextMenuProvider: React.FC<{
                   top: `${submenuCoords.top}px`,
                   visibility: submenuCoords.ready ? "visible" : "hidden",
                 }}
-                className="z-[10000] min-w-[190px] max-w-[260px] max-h-[75vh] overflow-y-auto rounded-xl p-1.5 bg-white/95 dark:bg-[#14171e]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)] select-none"
+                className="z-[10000] min-w-[175px] max-w-[min(260px,calc(100vw-16px))] max-h-[75vh] overflow-y-auto rounded-xl p-1.5 bg-white/95 dark:bg-[#14171e]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)] select-none"
               >
                 {submenuState.entries.map((entry, idx) =>
                   renderEntryRow(entry, idx, true)

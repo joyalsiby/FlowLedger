@@ -14,8 +14,10 @@ import {
 import {
   APP_VERSION,
   GITHUB_RELEASES_URL,
+  GithubReleaseAsset,
   LOCAL_RELEASES,
   UpdateCheckState,
+  UpdateInstallState,
   formatBytes,
   openExternalUrl,
 } from "../utils/releaseNotes";
@@ -23,6 +25,7 @@ import {
   ActionButton,
   FlowLedgerLogo,
   IconActionButton,
+  SegmentedMeter,
   SegmentedTabs,
   StatusPill,
 } from "./ui/OrvenUI";
@@ -31,6 +34,15 @@ interface ReleaseNotesModalProps {
   open: boolean;
   onClose: () => void;
   updateState: UpdateCheckState;
+  updateInstallState: UpdateInstallState;
+  onDownloadAndInstallUpdate: (
+    asset: GithubReleaseAsset,
+    version: string
+  ) => Promise<void>;
+  onInstallReadyUpdate: (
+    installerPath: string,
+    version: string | null
+  ) => Promise<void>;
   onCheckForUpdates: () => Promise<void>;
 }
 
@@ -187,6 +199,9 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
   open,
   onClose,
   updateState,
+  updateInstallState,
+  onDownloadAndInstallUpdate,
+  onInstallReadyUpdate,
   onCheckForUpdates,
 }) => {
   const [activeView, setActiveView] = useState<"whats-new" | "history">(
@@ -230,7 +245,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm"
+      className="fixed inset-0 z-[9995] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -239,14 +254,14 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="FlowLedger Release Notes & Updates"
-        className="w-full max-w-2xl max-h-[84vh] flex flex-col rounded-2xl bg-white dark:bg-[#11141b] border border-slate-200/90 dark:border-white/[0.09] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.65)] overflow-hidden"
+        className="w-full max-w-2xl max-h-[88vh] sm:max-h-[84vh] flex flex-col rounded-2xl bg-white dark:bg-[#11141b] border border-slate-200/90 dark:border-white/[0.09] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.65)] overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <FlowLedgerLogo size={34} className="shrink-0" />
+        <div className="px-3.5 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <FlowLedgerLogo size={32} className="shrink-0" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
                   Release Notes & Updates
                 </h2>
@@ -278,7 +293,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                   updateState.status === "checking" ? "animate-spin" : ""
                 }`}
               />
-              <span>
+              <span className="hidden sm:inline">
                 {updateState.status === "checking"
                   ? "Checking..."
                   : "Check Updates"}
@@ -296,9 +311,10 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
         </div>
 
         {/* Subheader Tabs */}
-        <div className="px-5 py-2.5 border-b border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-white/[0.015]">
+        <div className="px-3.5 sm:px-5 py-2.5 border-b border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-white/[0.015]">
           <SegmentedTabs
             size="sm"
+            scrollable
             value={activeView}
             onChange={(val) => setActiveView(val as "whats-new" | "history")}
             options={[
@@ -325,7 +341,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-5 py-3.5 sm:py-4 space-y-4">
           {activeView === "whats-new" ? (
             <>
               {/* Live GitHub Update Card (when newer release is available) */}
@@ -356,16 +372,45 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                       <ActionButton
                         variant="pearl"
                         size="sm"
-                        onClick={() =>
-                          openExternalUrl(latest.setupExeAsset!.downloadUrl)
+                        disabled={
+                          updateInstallState.phase === "downloading" ||
+                          updateInstallState.phase === "installing"
                         }
+                        onClick={() => {
+                          if (
+                            updateInstallState.phase === "ready" &&
+                            updateInstallState.installerPath
+                          ) {
+                            onInstallReadyUpdate(
+                              updateInstallState.installerPath,
+                              latest.version
+                            );
+                          } else {
+                            onDownloadAndInstallUpdate(
+                              latest.setupExeAsset!,
+                              latest.version
+                            );
+                          }
+                        }}
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        {updateInstallState.phase === "downloading" ||
+                        updateInstallState.phase === "installing" ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
                         <span>
-                          Download Installer (.exe)
-                          {latest.setupExeAsset.size
-                            ? ` · ${formatBytes(latest.setupExeAsset.size)}`
-                            : ""}
+                          {updateInstallState.phase === "downloading"
+                            ? `Downloading ${updateInstallState.percent}%...`
+                            : updateInstallState.phase === "installing"
+                            ? "Installing..."
+                            : updateInstallState.phase === "ready"
+                            ? `Install v${latest.version}`
+                            : `Update Now (.exe)${
+                                latest.setupExeAsset.size
+                                  ? ` · ${formatBytes(latest.setupExeAsset.size)}`
+                                  : ""
+                              }`}
                         </span>
                       </ActionButton>
                     )}
@@ -373,13 +418,20 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                       <ActionButton
                         variant="glass"
                         size="sm"
+                        disabled={
+                          updateInstallState.phase === "downloading" ||
+                          updateInstallState.phase === "installing"
+                        }
                         onClick={() =>
-                          openExternalUrl(latest.msiAsset!.downloadUrl)
+                          onDownloadAndInstallUpdate(
+                            latest.msiAsset!,
+                            latest.version
+                          )
                         }
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>
-                          MSI Package
+                          Install MSI
                           {latest.msiAsset.size
                             ? ` · ${formatBytes(latest.msiAsset.size)}`
                             : ""}
@@ -395,6 +447,40 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </ActionButton>
                   </div>
+
+                  {updateInstallState.phase !== "idle" && (
+                    <div className="p-2.5 rounded-lg bg-white/70 dark:bg-black/25 space-y-1.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-slate-800 dark:text-zinc-200">
+                          {updateInstallState.phase === "downloading"
+                            ? `Downloading ${updateInstallState.assetName || "update"}...`
+                            : updateInstallState.phase === "installing"
+                            ? "Launching installer — FlowLedger will close to finish updating..."
+                            : updateInstallState.phase === "ready"
+                            ? "Download complete. Ready to install."
+                            : updateInstallState.errorMessage ||
+                              "Update download failed."}
+                        </span>
+                        {updateInstallState.phase === "downloading" &&
+                          updateInstallState.totalBytes > 0 && (
+                            <span className="tabular-nums text-slate-500 dark:text-zinc-400">
+                              {formatBytes(updateInstallState.downloadedBytes)}{" "}
+                              / {formatBytes(updateInstallState.totalBytes)}
+                            </span>
+                          )}
+                      </div>
+                      {(updateInstallState.phase === "downloading" ||
+                        updateInstallState.phase === "ready" ||
+                        updateInstallState.phase === "installing") && (
+                        <SegmentedMeter
+                          percent={updateInstallState.percent}
+                          segments={24}
+                          tone="emerald"
+                          label={`${updateInstallState.percent}%`}
+                        />
+                      )}
+                    </div>
+                  )}
 
                   {latest.body.trim() && (
                     <div className="pt-2 border-t border-emerald-500/15">
@@ -506,7 +592,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-zinc-400">
+        <div className="px-3.5 sm:px-5 py-3 border-t border-slate-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400 shrink-0">
           <span>
             Installed: <strong className="font-mono">v{APP_VERSION}</strong> ·
             SQLite WAL · Tauri v2 + React

@@ -328,8 +328,8 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
         className="space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-80">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
                 Connect your AI Agent instruments
               </h2>
@@ -339,8 +339,8 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               >
                 <span className="tabular-nums whitespace-nowrap">
                   {bridgeStatus.running
-                    ? `Running on http://127.0.0.1:${bridgeStatus.port}`
-                    : `Bridge Stopped (Port ${portInput})`}
+                    ? `Live :${bridgeStatus.port}`
+                    : `Stopped (Port ${portInput})`}
                 </span>
               </StatusPill>
             </div>
@@ -398,8 +398,8 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
         </div>
 
         {/* 3 Clean Instrument Cards (Antigravity, Claude Code, Hermes) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {AGENT_INSTRUMENTS.map((inst) => {
+        <div className="fl-grid-3 gap-3">
+          {AGENT_INSTRUMENTS.map((inst, idx) => {
             const active = selectedAgent === inst.id;
             return (
               <button
@@ -409,6 +409,8 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
                 aria-pressed={active}
                 title={`${inst.name} — ${inst.subtitle}`}
                 className={`w-full text-left p-3.5 rounded-xl cursor-pointer transition-all flex items-center justify-between gap-3 focus:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                  idx === 2 ? "fl-span-full-md" : ""
+                } ${
                   active
                     ? "bg-white dark:bg-[#1e2330] shadow-sm dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)]"
                     : "bg-slate-100/70 dark:bg-white/[0.025] hover:bg-slate-200/60 dark:hover:bg-white/[0.05]"
@@ -454,19 +456,19 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               Automatically start the AI Agent Bridge when FlowLedger launches
             </label>
 
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.03]">
+            <div className="inline-flex items-center gap-1.5 max-w-full min-w-0 px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-white/[0.03]">
               <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="text-slate-500 dark:text-zinc-400">
-                Bearer Token:
+              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
+                Token:
               </span>
-              <code className="font-mono text-slate-800 dark:text-zinc-200 select-all">
+              <code className="font-mono text-slate-800 dark:text-zinc-200 select-all truncate min-w-0">
                 {bridgeToken}
               </code>
               <button
                 type="button"
                 onClick={() => copyToClipboard("token", bridgeToken)}
                 title="Copy bearer token"
-                className="ml-1 text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer font-medium"
+                className="ml-1 text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer font-medium shrink-0"
               >
                 {copiedKey === "token" ? "Copied" : "Copy"}
               </button>
@@ -548,7 +550,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               key={tx.id}
               className="flex flex-wrap items-center justify-between gap-2 bg-rose-500/[0.06] p-3.5 rounded-xl text-sm"
             >
-              <div className="min-w-0 flex-1 basis-64">
+              <div className="min-w-0 flex-1">
                 <span
                   className="font-semibold text-slate-900 dark:text-white"
                   title={tx.sourceName}
@@ -585,7 +587,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
       )}
 
       {/* 4. MCP Config & SKILL.md Exporter */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 fl-grid-gap">
+      <div className="fl-grid-2 fl-grid-gap">
         <SurfaceCard className="space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
@@ -692,7 +694,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               >
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-4 ring-white dark:ring-[#13161b] absolute -left-[13px] top-1.5" />
 
-                <div className="space-y-1 min-w-0 flex-1 basis-64">
+                <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
                       {entry.timestamp.replace("T", " · ")}

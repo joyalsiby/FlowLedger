@@ -26,6 +26,7 @@ import {
   SegmentedMeter,
   SurfaceCard,
   useContextMenu,
+  useWorkspaceLayout,
 } from "./ui/OrvenUI";
 
 interface SourcesCategoriesViewProps {
@@ -86,6 +87,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
   onFilterLedgerByCategory,
 }) => {
   const { openContextMenu } = useContextMenu();
+  const { isNarrow } = useWorkspaceLayout();
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
 
@@ -169,9 +171,9 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 fl-grid-gap">
+    <div className="fl-grid-12 fl-grid-gap">
       {/* Left 7 Columns: Saved Sources Registry */}
-      <div className="xl:col-span-7 fl-stack">
+      <div className="fl-col-7 fl-stack min-w-0">
         <SurfaceCard className="space-y-3.5">
           <SectionHeader
             title={`Saved Sources (${sources.length})`}
@@ -233,13 +235,13 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                   <GitMerge className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   Consolidate duplicates:
                 </span>
-                <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[240px]">
+                <div className="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-0">
                   <OrvenSelect
                     size="sm"
                     value={mergeFromId}
                     onChange={setMergeFromId}
                     placeholder="Duplicate source..."
-                    className="w-44"
+                    className="flex-1 min-w-[130px] sm:flex-none sm:w-44"
                     options={[
                       { value: "", label: "Duplicate source..." },
                       ...sources.map((s) => ({
@@ -255,7 +257,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     value={mergeIntoId}
                     onChange={setMergeIntoId}
                     placeholder="Target source..."
-                    className="w-44"
+                    className="flex-1 min-w-[130px] sm:flex-none sm:w-44"
                     options={[
                       { value: "", label: "Target source..." },
                       ...sources
@@ -280,7 +282,166 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
             )}
           </div>
 
-          {/* Sources Table (Borderless tonal container inside card) */}
+          {/* Sources Table (Desktop) / Compact List (Narrow Workspaces) */}
+          {isNarrow ? (
+            <div className="rounded-xl bg-slate-50/70 dark:bg-black/20 divide-y divide-slate-200/60 dark:divide-white/[0.045]">
+              {filteredSources.length === 0 ? (
+                <EmptyStateBox
+                  title="No saved sources match this view"
+                  subtitle="Sources are saved automatically when you log transactions."
+                />
+              ) : (
+                filteredSources.map((src) => {
+                  const isEditing = editingSourceId === src.id;
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={src.id}
+                        className="p-3 bg-emerald-50/50 dark:bg-white/[0.025] space-y-2"
+                      >
+                        <input
+                          type="text"
+                          value={editSourceName}
+                          onChange={(e) => setEditSourceName(e.target.value)}
+                          className="w-full h-8 px-2.5 rounded-lg orven-input text-xs"
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <OrvenSelect
+                            size="sm"
+                            value={editSourceCatId}
+                            onChange={setEditSourceCatId}
+                            options={categoryOptions}
+                          />
+                          <OrvenSelect
+                            size="sm"
+                            value={editSourcePmId}
+                            onChange={setEditSourcePmId}
+                            options={paymentMethodOptions}
+                          />
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <ActionButton
+                            variant="glass"
+                            size="sm"
+                            onClick={() => setEditingSourceId(null)}
+                          >
+                            Cancel
+                          </ActionButton>
+                          <ActionButton
+                            variant="emerald"
+                            size="sm"
+                            onClick={async () => {
+                              await onRenameSource(
+                                src.id,
+                                editSourceName,
+                                editSourceCatId,
+                                editSourcePmId
+                              );
+                              setEditingSourceId(null);
+                            }}
+                          >
+                            Save
+                          </ActionButton>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={src.id}
+                      className={`p-3 flex items-start justify-between gap-2.5 ${
+                        src.isArchived ? "opacity-50" : ""
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="font-semibold text-sm text-slate-900 dark:text-white truncate"
+                            title={src.name}
+                          >
+                            {src.name}
+                          </span>
+                          <span className="tabular-nums text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+                            {formatCurrency(src.totalSpent, currency)}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span>{src.defaultCategoryName || "General"}</span>
+                          <span>·</span>
+                          <span>{src.lastPaymentMethodName || "UPI"}</span>
+                          <span>·</span>
+                          <span className="tabular-nums">
+                            {src.txCount}{" "}
+                            {src.txCount === 1 ? "entry" : "entries"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        <IconActionButton
+                          size="sm"
+                          onClick={() => {
+                            setEditingSourceId(src.id);
+                            setEditSourceName(src.name);
+                            setEditSourceCatId(
+                              src.defaultCategoryId || "cat-food"
+                            );
+                            setEditSourcePmId(
+                              src.lastPaymentMethodId || "pm-upi"
+                            );
+                          }}
+                          title="Edit source defaults"
+                          aria-label="Edit source defaults"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </IconActionButton>
+                        <IconActionButton
+                          size="sm"
+                          variant="amber"
+                          onClick={() =>
+                            onToggleArchiveSource(src.id, !src.isArchived)
+                          }
+                          title={
+                            src.isArchived
+                              ? "Unarchive source"
+                              : "Archive source"
+                          }
+                          aria-label={
+                            src.isArchived
+                              ? "Unarchive source"
+                              : "Archive source"
+                          }
+                        >
+                          <Archive className="w-3.5 h-3.5" />
+                        </IconActionButton>
+                        <IconActionButton
+                          size="sm"
+                          variant="danger"
+                          onClick={() => {
+                            if (src.txCount === 0) {
+                              onDeleteSource(src.id);
+                            } else {
+                              setConfirmState({
+                                title: `Delete source "${src.name}"?`,
+                                description: `This source has ${src.txCount} transaction(s). Deleting it removes it from auto-fill suggestions while keeping your past transactions intact.`,
+                                confirmLabel: "Delete Source",
+                                onConfirm: () => onDeleteSource(src.id),
+                              });
+                            }
+                          }}
+                          title="Delete source"
+                          aria-label="Delete source"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </IconActionButton>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
           <div className="overflow-x-auto rounded-xl bg-slate-50/70 dark:bg-black/20">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -545,11 +706,12 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
               </tbody>
             </table>
           </div>
+          )}
         </SurfaceCard>
       </div>
 
       {/* Right 5 Columns: Categories & Monthly Budgets */}
-      <div className="xl:col-span-5 fl-stack">
+      <div className="fl-col-5 fl-stack min-w-0">
         <SurfaceCard className="space-y-3.5">
           <SectionHeader
             icon={<Tag className="w-4 h-4" />}
@@ -721,7 +883,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                   className="py-2.5 flex items-center justify-between gap-3 text-sm"
                 >
                   <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                       <div className="flex items-center gap-2.5 font-medium text-slate-800 dark:text-zinc-100 min-w-0">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"

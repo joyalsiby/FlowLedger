@@ -21,7 +21,10 @@ import { AppSettings, PaymentMethod, PaymentMethodGroup } from "../types";
 import { CURRENCY_CONFIG } from "../utils/formatters";
 import {
   APP_VERSION,
+  GithubReleaseAsset,
   UpdateCheckState,
+  UpdateInstallState,
+  formatBytes,
   openExternalUrl,
 } from "../utils/releaseNotes";
 import { backendService } from "../services/backend";
@@ -32,6 +35,7 @@ import {
   OrvenInput,
   OrvenSelect,
   SectionHeader,
+  SegmentedMeter,
   StatusPill,
   SurfaceCard,
 } from "./ui/OrvenUI";
@@ -40,7 +44,17 @@ interface SettingsViewProps {
   settings: AppSettings;
   paymentMethods: PaymentMethod[];
   uiScale: number;
+  onChangeUiScale: (nextScale: number) => void;
   updateState: UpdateCheckState;
+  updateInstallState: UpdateInstallState;
+  onDownloadAndInstallUpdate: (
+    asset: GithubReleaseAsset,
+    version: string
+  ) => Promise<void>;
+  onInstallReadyUpdate: (
+    installerPath: string,
+    version: string | null
+  ) => Promise<void>;
   onOpenReleaseNotes: () => void;
   onCheckForUpdates: () => Promise<void>;
   onUpdateSettings: (newSettings: AppSettings) => Promise<void>;
@@ -83,13 +97,29 @@ const DENSITY_OPTIONS = [
   { value: "compact", label: "Compact (High-Density)" },
 ];
 
+const BASE_UI_SCALE_OPTIONS = [
+  { value: "75", label: "75% (Compact)" },
+  { value: "80", label: "80%" },
+  { value: "85", label: "85%" },
+  { value: "90", label: "90%" },
+  { value: "95", label: "95%" },
+  { value: "100", label: "100% (Default)" },
+  { value: "105", label: "105%" },
+  { value: "110", label: "110%" },
+  { value: "115", label: "115%" },
+  { value: "120", label: "120%" },
+  { value: "125", label: "125% (Large)" },
+  { value: "135", label: "135%" },
+  { value: "150", label: "150% (Extra Large)" },
+];
+
 const KEYBOARD_SHORTCUTS: { label: string; keys: string }[] = [
   { label: "Zoom In (+5%)", keys: "Ctrl + +" },
-  { label: "Zoom Out (−5%)", keys: "Ctrl + −" },
+  { label: "Zoom Out (-5%)", keys: "Ctrl + -" },
   { label: "Reset Zoom (100%)", keys: "Ctrl + 0" },
   { label: "Smooth Zoom", keys: "Ctrl + Scroll" },
   { label: "Command Palette", keys: "Ctrl + K" },
-  { label: "Quick-Add Entry", keys: "Ctrl + N  or  /" },
+  { label: "Quick-Add Entry", keys: "Ctrl + N or /" },
   { label: "Search Ledger", keys: "Ctrl + F" },
   { label: "Toggle Row Density", keys: "Ctrl + Shift + D" },
   { label: "Toggle Sidebar", keys: "Ctrl + B" },
@@ -99,7 +129,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   paymentMethods,
   uiScale,
+  onChangeUiScale,
   updateState,
+  updateInstallState,
+  onDownloadAndInstallUpdate,
+  onInstallReadyUpdate,
   onOpenReleaseNotes,
   onCheckForUpdates,
   onUpdateSettings,
@@ -205,6 +239,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     })
   );
 
+  const uiScaleOptions = BASE_UI_SCALE_OPTIONS.some(
+    (opt) => opt.value === String(uiScale)
+  )
+    ? BASE_UI_SCALE_OPTIONS
+    : [
+        ...BASE_UI_SCALE_OPTIONS,
+        { value: String(uiScale), label: `${uiScale}%` },
+      ].sort((a, b) => Number(a.value) - Number(b.value));
+
+  const primaryUpdateAsset =
+    updateState.latestRelease?.setupExeAsset ||
+    updateState.latestRelease?.msiAsset ||
+    null;
+  const isUpdatingInApp =
+    updateInstallState.phase === "downloading" ||
+    updateInstallState.phase === "installing";
+
   const isBudgetDirty =
     (overallBudgetInput.trim() ? Number(overallBudgetInput) : null) !==
     (settings.overallMonthlyBudget ?? null);
@@ -221,7 +272,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <form
           onSubmit={handleApplyMigration}
-          className="flex flex-col sm:flex-row gap-2.5"
+          className="flex flex-wrap items-center gap-2.5"
         >
           <input
             ref={folderInputRef}
@@ -234,27 +285,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               setMigrationStatus(null);
             }}
             placeholder="e.g. D:\MyExpenses"
-            className="flex-1 min-w-0 fl-input px-3.5 rounded-xl orven-input font-mono"
+            className="flex-1 min-w-[200px] fl-input px-3.5 rounded-xl orven-input font-mono"
           />
-          <ActionButton
-            variant="glass"
-            size="lg"
-            onClick={handleBrowseFolder}
-            disabled={pickingFolder}
-            className="whitespace-nowrap"
-          >
-            <FolderOpen className="w-4 h-4" />
-            <span>{pickingFolder ? "Choosing..." : "Browse"}</span>
-          </ActionButton>
-          <ActionButton
-            type="submit"
-            variant={isFolderDirty ? "pearl" : "glass"}
-            size="lg"
-            disabled={!isFolderDirty}
-            className="whitespace-nowrap"
-          >
-            Apply
-          </ActionButton>
+          <div className="flex items-center gap-2 shrink-0">
+            <ActionButton
+              variant="glass"
+              size="lg"
+              onClick={handleBrowseFolder}
+              disabled={pickingFolder}
+              className="whitespace-nowrap"
+            >
+              <FolderOpen className="w-4 h-4" />
+              <span>{pickingFolder ? "Choosing..." : "Browse"}</span>
+            </ActionButton>
+            <ActionButton
+              type="submit"
+              variant={isFolderDirty ? "pearl" : "glass"}
+              size="lg"
+              disabled={!isFolderDirty}
+              className="whitespace-nowrap"
+            >
+              Apply
+            </ActionButton>
+          </div>
         </form>
 
         {isFolderDirty && (
@@ -307,7 +360,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <form
           onSubmit={handleAddPaymentMethod}
-          className="flex flex-col sm:flex-row gap-2.5"
+          className="flex flex-wrap items-center gap-2.5"
         >
           <OrvenInput
             type="text"
@@ -316,13 +369,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onClear={() => setNewPmName("")}
             clearTitle="Clear instrument name"
             placeholder="e.g. ICICI Sapphiro Card, Flipkart Pay Later, Simpl..."
-            containerClassName="flex-1 min-w-0"
+            containerClassName="flex-1 min-w-[200px]"
           />
           <OrvenSelect
             value={newPmGroup}
             onChange={(val) => setNewPmGroup(val as PaymentMethodGroup)}
             options={PM_GROUP_OPTIONS}
-            className="sm:w-64 lg:w-72 shrink-0"
+            className="flex-1 min-w-[200px] sm:flex-none sm:w-64 lg:w-72 shrink-0"
           />
           <ActionButton
             type="submit"
@@ -335,7 +388,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </ActionButton>
         </form>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-2.5 pt-1">
+        <div className="fl-grid-3 gap-2.5 pt-1">
           {paymentMethods.map((pm) => {
             const isEditing = editingPmId === pm.id;
             const isCard =
@@ -478,14 +531,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </SurfaceCard>
 
-      {/* 3. Currency, Monthly Budget Target, Theme & Density */}
+      {/* 3. Currency, Monthly Budget Target, Theme, Density & Display Scale */}
       <SurfaceCard className="space-y-3.5">
         <SectionHeader
           icon={<Layout className="w-4 h-4" />}
-          title="Currency, Monthly Budget Target & Layout Density"
+          title="Currency, Budget Target, Theme & Display Scale"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3.5 items-end">
+        <div className="fl-grid-filters-5 gap-3.5 items-end">
           <div className="min-w-0">
             <label
               className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5 truncate"
@@ -510,7 +563,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5 truncate"
               title="Overall Monthly Budget Target"
             >
-              Overall Monthly Budget Target
+              Monthly Budget Target
             </label>
             <div className="flex gap-2">
               <input
@@ -562,7 +615,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5 truncate"
               title="Row Density (Ctrl+Shift+D)"
             >
-              Row Density (Ctrl+Shift+D)
+              Row Density
             </label>
             <OrvenSelect
               value={settings.density}
@@ -575,6 +628,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               options={DENSITY_OPTIONS}
             />
           </div>
+
+          <div className="min-w-0 fl-span-last-sm">
+            <label
+              className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5 truncate"
+              title="UI Zoom & Display Scale (75%-150%)"
+            >
+              UI Zoom & Display Scale
+            </label>
+            <OrvenSelect
+              value={String(uiScale)}
+              onChange={(val) => onChangeUiScale(Number(val) || 100)}
+              options={uiScaleOptions}
+              ariaLabel="UI Zoom & Display Scale"
+            />
+          </div>
         </div>
       </SurfaceCard>
 
@@ -585,13 +653,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           title="Keyboard Shortcuts"
           description="Use keyboard or scroll shortcuts anywhere in FlowLedger to navigate and scale the UI."
           actions={
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums bg-slate-200/70 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-sans font-medium tabular-nums bg-slate-200/70 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300">
               UI Zoom: {uiScale}%
             </span>
           }
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        <div className="fl-grid-3 gap-2">
           {KEYBOARD_SHORTCUTS.map((item) => (
             <div
               key={item.label}
@@ -600,9 +668,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 truncate">
                 {item.label}
               </span>
-              <kbd className="px-2 py-0.5 rounded-md text-[11px] font-mono text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0">
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-sans font-medium text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0">
                 {item.keys}
-              </kbd>
+              </span>
             </div>
           ))}
         </div>
@@ -672,18 +740,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <ActionButton
                   variant="pearl"
                   size="md"
-                  onClick={() =>
-                    openExternalUrl(
-                      updateState.latestRelease!.setupExeAsset?.downloadUrl ||
-                        updateState.latestRelease!.htmlUrl
-                    )
-                  }
+                  disabled={isUpdatingInApp}
+                  onClick={() => {
+                    if (
+                      updateInstallState.phase === "ready" &&
+                      updateInstallState.installerPath
+                    ) {
+                      onInstallReadyUpdate(
+                        updateInstallState.installerPath,
+                        updateState.latestRelease!.version
+                      );
+                    } else if (primaryUpdateAsset) {
+                      onDownloadAndInstallUpdate(
+                        primaryUpdateAsset,
+                        updateState.latestRelease!.version
+                      );
+                    } else {
+                      openExternalUrl(updateState.latestRelease!.htmlUrl);
+                    }
+                  }}
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  {isUpdatingInApp ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
                   <span>
-                    Download v{updateState.latestRelease.version}
+                    {updateInstallState.phase === "downloading"
+                      ? `Downloading ${updateInstallState.percent}%...`
+                      : updateInstallState.phase === "installing"
+                      ? "Installing..."
+                      : updateInstallState.phase === "ready"
+                      ? `Install v${updateState.latestRelease.version}`
+                      : `Update to v${updateState.latestRelease.version}`}
                   </span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </ActionButton>
               )}
             <ActionButton
@@ -698,7 +788,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               variant="glass"
               size="md"
               onClick={onCheckForUpdates}
-              disabled={updateState.status === "checking"}
+              disabled={updateState.status === "checking" || isUpdatingInApp}
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
@@ -713,6 +803,56 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </ActionButton>
           </div>
         </div>
+
+        {/* In-App Update Download & Install Progress Bar */}
+        {updateInstallState.phase !== "idle" && (
+          <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-white/[0.03] space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-slate-800 dark:text-zinc-200">
+                {updateInstallState.phase === "downloading"
+                  ? `Downloading FlowLedger v${updateInstallState.version || ""}...`
+                  : updateInstallState.phase === "installing"
+                  ? `Launching FlowLedger v${updateInstallState.version || ""} installer — closing app to finish update...`
+                  : updateInstallState.phase === "ready"
+                  ? `FlowLedger v${updateInstallState.version || ""} is downloaded and ready to install.`
+                  : updateInstallState.errorMessage || "Update download failed."}
+              </span>
+              {updateInstallState.phase === "downloading" &&
+                updateInstallState.totalBytes > 0 && (
+                  <span className="tabular-nums text-slate-500 dark:text-zinc-400">
+                    {formatBytes(updateInstallState.downloadedBytes)} /{" "}
+                    {formatBytes(updateInstallState.totalBytes)}
+                  </span>
+                )}
+              {updateInstallState.phase === "error" &&
+                updateState.latestRelease && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openExternalUrl(
+                        primaryUpdateAsset?.downloadUrl ||
+                          updateState.latestRelease!.htmlUrl
+                      )
+                    }
+                    className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer font-medium"
+                  >
+                    <span>Download via Browser</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </button>
+                )}
+            </div>
+            {(updateInstallState.phase === "downloading" ||
+              updateInstallState.phase === "ready" ||
+              updateInstallState.phase === "installing") && (
+              <SegmentedMeter
+                percent={updateInstallState.percent}
+                segments={28}
+                tone="emerald"
+                label={`${updateInstallState.percent}%`}
+              />
+            )}
+          </div>
+        )}
 
         {updateState.status === "offline" && updateState.errorMessage && (
           <div className="text-xs text-slate-500 dark:text-zinc-400">
