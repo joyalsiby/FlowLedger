@@ -1,6 +1,19 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.300 Security Hardening, Data Integrity, UI Audit Polish & Automated Test Suite**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.301 Uniform UI Zoom Scaling & Control Height Alignment**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.301] — 2026-12-15: Uniform UI Zoom Scaling & Control Height Alignment
+
+- **Unified `rem` Control Heights & OrvenUI Scaling (`src/components/ui/OrvenUI.tsx`, `src/index.css`)**:
+  - Replaced hardcoded pixel heights (`h-[30px]`, `h-[34px]`, `w-[30px]`) on `ActionButton` and `IconActionButton` with uniform `rem` tiers (`sm` = `h-8`, `md` = `h-9`, `lg` = `fl-input`; `IconActionButton` `md` = `w-8 h-8`) and added custom height/size override guards so caller classes never conflict in CSS cascade order.
+  - Standardized `SegmentedTabs` (`xs`/`sm` = `h-8`, `md` = `h-9`) with `h-full` inner segments and `rem`-scaled labels (`text-[0.6875rem]` / `text-xs`), converted `FlowLedgerLogo` sizing to `${size / 16}rem`, and scaled `FloatingPortalPopover`'s `preferredMaxHeight` with root font scale.
+  - Converted all remaining HTML `px` typography, widths, and spacing in `OrvenUI` (`SectionHeader`, `SegmentedMeter`, `StatusPill`, `FormulaBadge`, `OrvenDonutRing`, `OrvenRhythmMatrix`, `OrvenSelect`, `OrvenDatePicker`/`OrvenDateTimePicker`, `OrvenContextMenuProvider`) to `rem` while keeping SVG `viewBox` user-unit labels in `OrvenTrajectoryChart` intact.
+- **Top Bar, Sidebar `Ask Agent` Button & Cross-View Height Parity (`src/App.tsx`, `src/components/*.tsx`)**:
+  - Aligned all top header controls (Period Tabs, **Clear Sample**, **Command `Ctrl+K`**, **Theme Toggle**, and **Export**) to an identical `2rem` (`h-8`) height across `75%–150%` UI Zoom.
+  - Rebuilt the sidebar **Ask Agent** button with `<ActionButton variant="glass" size="sm">` paired with a matching `h-8 w-8` Power button, and converted sidebar `FlowLedger` title/subtitle, `Settle` badge, `N synced` pill, and `Ctrl+K` keycap to `rem`.
+  - Converted remaining fixed-`px` text sizes, heights (`Restore from Backup JSON`), widths, timeline offsets, and markdown indents across `QuickAddBar`, `SummaryCards`, `LedgerView`, `AnalyticsBudgetsView`, `SubscriptionsView`, `SourcesCategoriesView`, `ImportExportView`, `AiAgentsView`, `SettingsView`, `CommandPalette`, `ReleaseNotesModal`, and `ErrorBoundary` to `rem`, aligning neighboring buttons, selects, and inputs to matching heights.
 
 ---
 

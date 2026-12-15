@@ -533,8 +533,8 @@ html:not(.dark) .orven-card .orven-input-active {
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
 }
 
 *::-webkit-scrollbar-track {

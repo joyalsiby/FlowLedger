@@ -251,7 +251,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
       {/* Add / Edit Recurring Rule Form */}
       <form onSubmit={handleAddOrUpdate}>
         <SurfaceCard className="space-y-3.5">
-          <div className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <div className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <span className="flex items-center gap-2 min-w-0">
               <Repeat className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               {editingId
@@ -396,7 +396,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   onClear={() => setNotes("")}
                   clearTitle="Clear note"
                   placeholder="Optional note..."
-                  containerClassName="flex-1 min-w-[160px]"
+                  containerClassName="flex-1 min-w-[10rem]"
                 />
                 {(editingId ||
                   sourceName.trim() !== "" ||
@@ -510,7 +510,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <div className="tabular-nums text-sm font-semibold text-slate-900 dark:text-white">
                           {formatCurrency(sub.amount, currency)}
                         </div>
-                        <div className="inline-flex items-center gap-1 text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">
+                        <div className="inline-flex items-center gap-1 text-[0.6875rem] tabular-nums text-slate-400 dark:text-zinc-500">
                           <Calendar className="w-3 h-3" />
                           {sub.nextDueDate}
                         </div>
@@ -537,7 +537,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         </ActionButton>
                         <IconActionButton
                           variant="glass"
-                          size="sm"
+                          size="md"
                           onClick={() => startEditSubscription(sub)}
                           title="Edit recurring rule"
                           aria-label="Edit recurring rule"
@@ -546,7 +546,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         </IconActionButton>
                         <IconActionButton
                           variant="glass"
-                          size="sm"
+                          size="md"
                           onClick={() =>
                             onSaveSubscription({
                               ...sub,
@@ -564,7 +564,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         </IconActionButton>
                         <IconActionButton
                           variant="danger"
-                          size="sm"
+                          size="md"
                           onClick={() => setPendingDeleteSub(sub)}
                           title="Delete rule"
                           aria-label="Delete rule"
@@ -746,7 +746,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                           </ActionButton>
                           <IconActionButton
                             variant="glass"
-                            size="sm"
+                            size="md"
                             onClick={() => startEditSubscription(sub)}
                             title="Edit recurring rule"
                             aria-label="Edit recurring rule"
@@ -755,7 +755,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                           </IconActionButton>
                           <IconActionButton
                             variant="glass"
-                            size="sm"
+                            size="md"
                             onClick={() =>
                               onSaveSubscription({
                                 ...sub,
@@ -775,7 +775,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                           </IconActionButton>
                           <IconActionButton
                             variant="danger"
-                            size="sm"
+                            size="md"
                             onClick={() => setPendingDeleteSub(sub)}
                             title="Delete rule"
                             aria-label="Delete rule"

@@ -348,7 +348,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white">
                 Connect your AI Agent instruments
               </h2>
               <StatusPill
@@ -386,7 +386,6 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
             <ActionButton
               variant={bridgeStatus.running ? "danger" : "pearl"}
               size="md"
-              className="!h-9"
               disabled={isTogglingBridge}
               onClick={handleToggleBridge}
             >
@@ -406,7 +405,6 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
             <ActionButton
               variant="glass"
               size="md"
-              className="!h-9"
               onClick={handleTestHealth}
             >
               <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -510,7 +508,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
       <form onSubmit={handleSimulateAgentChat}>
         <SurfaceCard className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-semibold text-[15px] tracking-tight text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-[0.9375rem] tracking-tight text-slate-900 dark:text-white flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
               Quick Natural-Language Entry (Simulates {selectedAgent})
             </span>
@@ -702,7 +700,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
             subtitle="Transactions logged via Antigravity, Claude Code, Hermes, or the natural-language entry bar above will appear here with 1-click undo."
           />
         ) : (
-          <div className="relative pl-4 space-y-5 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-slate-200 dark:before:bg-white/[0.1]">
+          <div className="relative pl-4 space-y-5 before:content-[''] before:absolute before:left-[0.4375rem] before:top-2 before:bottom-2 before:w-[1.5px] before:bg-slate-200 dark:before:bg-white/[0.1]">
             {snapshot.auditLog.map((entry) => (
               <div
                 key={entry.id}
@@ -710,7 +708,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
                   entry.isReverted ? "opacity-45 line-through" : ""
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-4 ring-white dark:ring-[#13161b] absolute -left-[13px] top-1.5" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 ring-4 ring-white dark:ring-[#13161b] absolute -left-[0.8125rem] top-1.5" />
 
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -718,7 +716,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
                       {entry.timestamp.replace("T", " · ")}
                     </span>
                     <StatusPill tone="emerald">{entry.agentName}</StatusPill>
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300 font-mono text-[11px]">
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300 font-mono text-[0.6875rem]">
                       event:{entry.actionType}
                     </span>
                   </div>

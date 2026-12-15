@@ -293,7 +293,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               setMigrationStatus(null);
             }}
             placeholder="e.g. D:\MyExpenses"
-            className="flex-1 min-w-[200px] fl-input px-3.5 rounded-xl orven-input font-mono"
+            className="flex-1 min-w-[12.5rem] fl-input px-3.5 rounded-xl orven-input font-mono"
           />
           <div className="flex items-center gap-2 shrink-0">
             <ActionButton
@@ -377,13 +377,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onClear={() => setNewPmName("")}
             clearTitle="Clear instrument name"
             placeholder="e.g. ICICI Sapphiro Card, Flipkart Pay Later, Simpl..."
-            containerClassName="flex-1 min-w-[200px]"
+            containerClassName="flex-1 min-w-[12.5rem]"
           />
           <OrvenSelect
             value={newPmGroup}
             onChange={(val) => setNewPmGroup(val as PaymentMethodGroup)}
             options={PM_GROUP_OPTIONS}
-            className="flex-1 min-w-[200px] sm:flex-none sm:w-64 lg:w-72 shrink-0"
+            className="flex-1 min-w-[12.5rem] sm:flex-none sm:w-64 lg:w-72 shrink-0"
           />
           <ActionButton
             type="submit"
@@ -429,7 +429,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     />
                     <IconActionButton
                       variant="emerald"
-                      size="sm"
+                      size="md"
                       onClick={async () => {
                         if (editPmName.trim()) {
                           await onSavePaymentMethod({
@@ -447,7 +447,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </IconActionButton>
                     <IconActionButton
                       variant="glass"
-                      size="sm"
+                      size="md"
                       onClick={() => setEditingPmId(null)}
                       title="Cancel"
                     >
@@ -501,7 +501,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         ? "Active — click to disable in Quick-Add"
                         : "Inactive — click to enable"
                     }
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer transition-colors mr-0.5 ${
+                    className={`h-7 px-2 inline-flex items-center rounded-lg text-[0.6875rem] leading-none font-medium cursor-pointer transition-colors mr-0.5 ${
                       pm.isActive
                         ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
                         : "bg-slate-200/70 dark:bg-white/[0.05] text-slate-500 dark:text-zinc-400"
@@ -661,7 +661,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           title="Keyboard Shortcuts"
           description="Use keyboard or scroll shortcuts anywhere in FlowLedger to navigate and scale the UI."
           actions={
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-sans font-medium tabular-nums bg-slate-200/70 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300">
+            <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-sans font-medium tabular-nums bg-slate-200/70 dark:bg-white/[0.06] text-slate-700 dark:text-zinc-300">
               UI Zoom: {uiScale}%
             </span>
           }
@@ -676,7 +676,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 truncate">
                 {item.label}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-sans font-medium text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0">
+              <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-sans font-medium text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0">
                 {item.keys}
               </span>
             </div>
@@ -687,7 +687,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* 4. Sample Data Seeder Toggle */}
       <SurfaceCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-0.5">
-          <h3 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+          <h3 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
             <Database className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
             Sample Personal Finance Dataset
           </h3>
@@ -722,7 +722,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <Info className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
-              <span className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+              <span className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white">
                 FlowLedger
               </span>
               <StatusPill tone="neutral">v{APP_VERSION}</StatusPill>

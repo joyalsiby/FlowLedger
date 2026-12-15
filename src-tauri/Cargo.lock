@@ -797,7 +797,7 @@ dependencies = [
 
 [[package]]
 name = "expense-calculator"
-version = "1.0.300"
+version = "1.0.301"
 dependencies = [
  "chrono",
  "dirs 5.0.1",

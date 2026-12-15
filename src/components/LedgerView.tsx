@@ -837,7 +837,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-            <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+            <h2 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               Transactions ledger
             </h2>
             <span className="text-xs text-slate-400 dark:text-zinc-500 tabular-nums whitespace-nowrap">
@@ -845,7 +845,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               {transactions.length === 1 ? "entry" : "entries"} shown
             </span>
             {!isNarrow && (
-              <span className="hidden lg:inline text-[11px] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+              <span className="hidden lg:inline text-[0.6875rem] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
                 · Double-click any cell to edit · Right-click for actions
               </span>
             )}
@@ -873,7 +873,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 />
                 <IconActionButton
                   variant="glass"
-                  size="sm"
+                  size="md"
                   onClick={() => setSortAsc((prev) => !prev)}
                   title={sortAsc ? "Ascending order" : "Descending order"}
                   aria-label="Toggle sort direction"
@@ -913,7 +913,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             leftIcon={<Search className="w-4 h-4" />}
             placeholder="Search source, category, note, or amount... (Ctrl+F)"
             containerClassName={
-              isNarrow ? "w-full" : "flex-1 min-w-[200px]"
+              isNarrow ? "w-full" : "flex-1 min-w-[12.5rem]"
             }
           />
 
@@ -924,7 +924,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, txType: val }))
             }
             options={TX_TYPE_FILTER_OPTIONS}
-            className="flex-1 min-w-[130px] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
           />
 
           <OrvenSelect
@@ -934,7 +934,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, categoryId: val }))
             }
             options={categoryFilterOptions}
-            className="flex-1 min-w-[130px] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
           />
 
           <OrvenSelect
@@ -944,7 +944,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, sourceName: val }))
             }
             options={sourceFilterOptions}
-            className="flex-1 min-w-[125px] sm:flex-none sm:w-32"
+            className="flex-1 min-w-[7.8rem] sm:flex-none sm:w-32"
           />
 
           <OrvenSelect
@@ -954,7 +954,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, paymentMethodId: val }))
             }
             options={pmFilterOptions}
-            className="flex-1 min-w-[130px] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
           />
 
           <ActionButton
@@ -965,7 +965,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 subscriptionsOnly: !prev.subscriptionsOnly,
               }))
             }
-            className={isNarrow ? "flex-1 min-w-[115px] sm:flex-none" : ""}
+            className={isNarrow ? "flex-1 min-w-[7.2rem] sm:flex-none" : ""}
           >
             <Repeat className="w-3.5 h-3.5" />
             <span>Recurring</span>
@@ -1030,7 +1030,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     }}
                     placeholder="Batch Set Category..."
                     options={categoryEditOptions}
-                    className="flex-1 min-w-[140px] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.75rem] sm:flex-none sm:w-44"
                   />
                   <OrvenSelect
                     size="sm"
@@ -1047,7 +1047,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     }}
                     placeholder="Batch Set Instrument..."
                     options={pmEditOptions}
-                    className="flex-1 min-w-[140px] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.75rem] sm:flex-none sm:w-44"
                   />
                   <ActionButton
                     variant="danger"
@@ -1087,7 +1087,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   />
                   <span>Select page ({paginatedTransactions.length})</span>
                 </label>
-                <span className="text-[11px]">Right-click any row for actions</span>
+                <span className="text-[0.6875rem]">Right-click any row for actions</span>
               </div>
             )}
 
@@ -1140,7 +1140,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 return (
                   <React.Fragment key={tx.id}>
                     {showDateDivider && groupStat && (
-                      <div className="px-3.5 py-1.5 bg-slate-50/90 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                      <div className="px-3.5 py-1.5 bg-slate-50/90 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
                         <span className="font-semibold text-slate-700 dark:text-zinc-300">
                           {formatDateGroupHeader(dateKey)}
                         </span>
@@ -1169,7 +1169,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "source") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 Source
                               </label>
                               <input
@@ -1189,7 +1189,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "amount") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 Amount / Formula
                               </label>
                               <input
@@ -1208,7 +1208,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "notes") && (
                             <div className="min-w-0 sm:col-span-2">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 Note
                               </label>
                               <input
@@ -1226,7 +1226,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "timestamp") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 Date & Time
                               </label>
                               <OrvenDateTimePicker
@@ -1240,7 +1240,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "txType") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 Type
                               </label>
                               <OrvenSelect
@@ -1277,7 +1277,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             editingField === "category" ||
                             editingField === "settlesMethod") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 {editTxType === "BillSettlement"
                                   ? "Settles card / account"
                                   : "Category"}
@@ -1303,7 +1303,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           {(editingField === "full" ||
                             editingField === "paymentMethod") && (
                             <div className="min-w-0">
-                              <label className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
                                 {editTxType === "BillSettlement"
                                   ? "Paid from"
                                   : "Instrument"}
@@ -1377,7 +1377,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                                   />
                                 )}
                                 {isAgentCreated && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium shrink-0">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium shrink-0">
                                     <Bot className="w-3 h-3" />
                                     {tx.createdBy.replace("agent:", "")}
                                   </span>
@@ -1433,7 +1433,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                           <span
                             onContextMenu={(e) =>
                               handleCellContextMenu(e, tx, "txType")
@@ -1642,7 +1642,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       >
                         <td
                           colSpan={selectionMode ? 7 : 6}
-                          className="px-4 py-1.5 text-[11px] font-medium text-slate-500 dark:text-zinc-400"
+                          className="px-4 py-1.5 text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-slate-700 dark:text-zinc-300">
@@ -1757,7 +1757,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                         <td className="fl-cell">
                           {editTxType === "BillSettlement" ? (
                             <div className="space-y-1">
-                              <span className="block text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                              <span className="block text-[0.625rem] font-medium text-sky-600 dark:text-sky-400">
                                 Settles card / account
                               </span>
                               <OrvenSelect
@@ -1782,7 +1782,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                         <td className="fl-cell">
                           {editTxType === "BillSettlement" ? (
                             <div className="space-y-1">
-                              <span className="block text-[10px] font-medium text-slate-500 dark:text-zinc-400">
+                              <span className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400">
                                 Paid from
                               </span>
                               <OrvenSelect
@@ -1816,7 +1816,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             />
                             <IconActionButton
                               variant="emerald"
-                              size="sm"
+                              size="md"
                               onClick={() => saveInlineEdit(tx)}
                               title="Save changes (Enter)"
                               aria-label="Save changes"
@@ -1825,7 +1825,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             </IconActionButton>
                             <IconActionButton
                               variant="glass"
-                              size="sm"
+                              size="md"
                               onClick={cancelEditing}
                               title="Cancel editing (Esc)"
                               aria-label="Cancel editing"
@@ -1852,7 +1852,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     <div className="inline-flex items-center gap-1 shrink-0">
                       <IconActionButton
                         variant="emerald"
-                        size="sm"
+                        size="md"
                         onClick={() => saveInlineEdit(tx)}
                         title="Save (Enter)"
                         aria-label="Save field"
@@ -1861,7 +1861,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       </IconActionButton>
                       <IconActionButton
                         variant="glass"
-                        size="sm"
+                        size="md"
                         onClick={cancelEditing}
                         title="Cancel (Esc)"
                         aria-label="Cancel edit"
@@ -1944,7 +1944,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                                 </span>
                               )}
                               {isAgentCreated && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium whitespace-nowrap shrink-0">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium whitespace-nowrap shrink-0">
                                   <Bot className="w-3 h-3" />
                                   {tx.createdBy.replace("agent:", "")}
                                 </span>
@@ -2274,7 +2274,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   title="Previous page"
-                  className="!px-2"
+                  className="w-8 !p-0"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </ActionButton>
@@ -2289,7 +2289,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     setCurrentPage((p) => Math.min(totalPages, p + 1))
                   }
                   title="Next page"
-                  className="!px-2"
+                  className="w-8 !p-0"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </ActionButton>

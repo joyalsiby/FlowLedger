@@ -975,14 +975,14 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
               value={filterCategoryId}
               onChange={setFilterCategoryId}
               options={categoryFilterOptions}
-              className="flex-1 min-w-[140px] sm:flex-none sm:w-48"
+              className="flex-1 min-w-[8.75rem] sm:flex-none sm:w-48"
             />
             <OrvenSelect
               size="sm"
               value={filterPaymentMethodId}
               onChange={setFilterPaymentMethodId}
               options={pmFilterOptions}
-              className="flex-1 min-w-[145px] sm:flex-none sm:w-52"
+              className="flex-1 min-w-[9rem] sm:flex-none sm:w-52"
             />
             {hasDimensionFilter && (
               <ActionButton
@@ -1014,7 +1014,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
 
           {datePreset === "custom" ? (
             <div className="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
-              <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+              <div className="flex items-center gap-1.5 flex-1 min-w-[8.5rem] sm:flex-none">
                 <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                   From:
                 </span>
@@ -1026,7 +1026,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                   className="flex-1 sm:w-36"
                 />
               </div>
-              <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+              <div className="flex items-center gap-1.5 flex-1 min-w-[8.5rem] sm:flex-none">
                 <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                   To:
                 </span>
@@ -1098,7 +1098,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
 
         <div className="fl-col-8 fl-grid-diag-4 gap-2.5 text-xs">
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
               Budget headroom
             </div>
             <div
@@ -1113,7 +1113,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 : `${formatCurrency(Math.abs(budgetHeadroom), currency, true)} over`}
             </div>
             <div
-              className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate"
+              className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate"
               title={
                 budgetHeadroom > 0
                   ? `Remaining headroom spread across ${healthDiagnostics.remainingDaysForPacing} day(s)`
@@ -1127,7 +1127,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
               30D burn pace
             </div>
             <div
@@ -1141,13 +1141,13 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             >
               {healthDiagnostics.pacePct}% of cap
             </div>
-            <div className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
               {formatCurrency(projected30DayBurn, currency, true)} / 30d
             </div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
               Savings rate
             </div>
             <div
@@ -1165,14 +1165,14 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 ? "No income logged"
                 : `${healthDiagnostics.savingsRate}% saved`}
             </div>
-            <div className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
               Net {metrics.netBalance >= 0 ? "+" : ""}
               {formatCurrency(metrics.netBalance, currency, true)}
             </div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
               Unsettled card dues
             </div>
             <div
@@ -1186,7 +1186,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 ? "All settled"
                 : formatCurrency(totalUnsettledDues, currency, true)}
             </div>
-            <div className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
               {monthlyRecurringBurn > 0
                 ? `${formatCurrency(monthlyRecurringBurn, currency, true)}/mo fixed`
                 : `${cardSharePct}% via cards`}
@@ -1225,7 +1225,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
               segments={18}
               label={`${budgetUsedPct}%`}
             />
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums truncate">
               {budgetHeadroom >= 0
                 ? `${formatCurrency(budgetHeadroom, currency, true)} headroom left`
                 : `${formatCurrency(Math.abs(budgetHeadroom), currency, true)} over cap`}
@@ -1455,7 +1455,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                       ? "Currently scaled to full budget cap — click to auto-scale bars to actual data"
                       : "Auto-scaled to actual data — click to include full budget cap line in scale"
                   }
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer transition-all ${
+                  className={`h-8 px-2.5 rounded-lg inline-flex items-center justify-center text-[0.6875rem] leading-none font-medium cursor-pointer transition-all ${
                     scaleToCap
                       ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold"
                       : "orven-btn-glass text-slate-600 dark:text-zinc-300"
@@ -1584,11 +1584,11 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     value={overallCapInput}
                     onChange={(e) => setOverallCapInput(e.target.value)}
                     placeholder="50000"
-                    className="w-24 h-7 px-2 rounded-lg orven-input text-xs tabular-nums"
+                    className="w-24 h-8 px-2.5 rounded-lg orven-input text-xs tabular-nums"
                   />
                   <IconActionButton
                     variant="emerald"
-                    size="sm"
+                    size="md"
                     onClick={async () => {
                       if (onSaveOverallBudget) {
                         const val = Number(overallCapInput);
@@ -1603,7 +1603,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                   </IconActionButton>
                   <IconActionButton
                     variant="glass"
-                    size="sm"
+                    size="md"
                     onClick={() => setEditingOverallCap(false)}
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1617,7 +1617,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     setEditingOverallCap(true);
                   }}
                   title="Click to edit overall monthly budget target"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg orven-btn-glass text-xs tabular-nums cursor-pointer"
+                  className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg orven-btn-glass text-xs tabular-nums cursor-pointer"
                 >
                   <span>
                     {periodInfo.shortLabel} Cap:{" "}
@@ -1667,7 +1667,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                         {cat.name}
                       </span>
                       {txCount > 0 && (
-                        <span className="text-[11px] text-slate-400 dark:text-zinc-500 tabular-nums shrink-0">
+                        <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums shrink-0">
                           {txCount}×
                         </span>
                       )}
@@ -1686,7 +1686,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                     <div className="fl-cat-col-5 flex flex-wrap items-center gap-1.5 tabular-nums whitespace-nowrap text-xs">
                       {isEditing ? (
                         <div className="flex items-center gap-1">
-                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                             Monthly cap:
                           </span>
                           <input
@@ -1776,7 +1776,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                       </div>
                       {scaledCap > 0 && (
                         <span
-                          className={`w-8 text-right text-[11px] tabular-nums font-medium shrink-0 ${
+                          className={`w-8 text-right text-[0.6875rem] tabular-nums font-medium shrink-0 ${
                             over
                               ? "text-rose-600 dark:text-rose-400 font-semibold"
                               : warn
@@ -1834,7 +1834,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                           0{idx + 1}
                         </span>
                         <span className="truncate">{src.name}</span>
-                        <span className="text-[11px] text-slate-400 dark:text-zinc-500 shrink-0 tabular-nums">
+                        <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 shrink-0 tabular-nums">
                           {src.count}×
                         </span>
                       </span>

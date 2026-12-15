@@ -548,7 +548,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             placeholder='Type a command or quick-log (e.g. "340 swiggy upi")...'
             className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
           />
-          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">
+          <kbd className="px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">
             ESC
           </kbd>
         </div>
@@ -570,7 +570,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <React.Fragment key={item.id}>
                   {showGroup && (
-                    <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider uppercase text-slate-400 dark:text-zinc-500">
+                    <div className="px-2.5 pt-2 pb-1 text-[0.625rem] font-semibold tracking-wider uppercase text-slate-400 dark:text-zinc-500">
                       {item.group}
                     </div>
                   )}
@@ -593,13 +593,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       </span>
                       <span className="font-medium truncate">{item.label}</span>
                       {item.sublabel && (
-                        <span className="text-[11px] tabular-nums text-slate-400 dark:text-zinc-500 shrink-0">
+                        <span className="text-[0.6875rem] tabular-nums text-slate-400 dark:text-zinc-500 shrink-0">
                           · {item.sublabel}
                         </span>
                       )}
                     </span>
                     {item.shortcut ? (
-                      <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-200/70 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">
+                      <kbd className="px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-200/70 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">
                         {item.shortcut}
                       </kbd>
                     ) : active ? (
@@ -612,7 +612,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        <div className="px-3.5 sm:px-4 py-2 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-zinc-500 shrink-0">
+        <div className="px-3.5 sm:px-4 py-2 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-slate-400 dark:text-zinc-500 shrink-0">
           <span>↑↓ Navigate · ↵ Run · Esc Close</span>
           <span className="font-mono">Ctrl+K</span>
         </div>

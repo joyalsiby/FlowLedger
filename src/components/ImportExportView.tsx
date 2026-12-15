@@ -379,7 +379,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
         {exportFilters.datePreset === "custom" && (
           <div className="flex flex-wrap items-center gap-2.5 text-sm">
-            <div className="flex items-center gap-2 flex-1 min-w-[160px] sm:flex-none">
+            <div className="flex items-center gap-2 flex-1 min-w-[10rem] sm:flex-none">
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 From:
               </span>
@@ -395,7 +395,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
                 className="flex-1 sm:w-44"
               />
             </div>
-            <div className="flex items-center gap-2 flex-1 min-w-[160px] sm:flex-none">
+            <div className="flex items-center gap-2 flex-1 min-w-[10rem] sm:flex-none">
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 To:
               </span>
@@ -558,7 +558,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
         {importHeaders.length > 0 && (
           <div className="space-y-3 pt-1">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-2.5 items-end">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2.5 items-end">
               {[
                 { label: "Amount *", val: colAmount, set: setColAmount },
                 { label: "Source / Payee", val: colSource, set: setColSource },
@@ -638,7 +638,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             />
           </div>
 
-          <label className="h-[34px] px-3 py-1.5 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+          <label className="h-9 px-3 rounded-xl orven-btn-glass text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Restore from Backup JSON</span>
             <input

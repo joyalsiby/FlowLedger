@@ -1275,14 +1275,14 @@ export function App() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 leading-none">
-                  <span className="text-[18px] font-bold tracking-[-0.025em] text-slate-900 dark:text-white truncate">
+                  <span className="text-lg font-bold tracking-[-0.025em] text-slate-900 dark:text-white truncate">
                     Flow
                     <span className="bg-gradient-to-r from-emerald-600 to-cyan-600 dark:from-emerald-300 dark:to-cyan-300 bg-clip-text text-transparent">
                       Ledger
                     </span>
                   </span>
                 </div>
-                <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                <div className="mt-1 text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 truncate">
                   Personal Cash-Flow
                 </div>
               </div>
@@ -1324,7 +1324,7 @@ export function App() {
                     : `justify-between ${
                         isCompact
                           ? "px-2.5 py-2 text-xs"
-                          : "px-3 py-2 text-[13px]"
+                          : "px-3 py-2 text-[0.8125rem]"
                       }`
                 } rounded-xl font-medium transition-all ${
                   active
@@ -1350,7 +1350,7 @@ export function App() {
                 </span>
                 {!collapsed && item.badge !== undefined && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-medium shrink-0 ${
+                    className={`px-1.5 py-0.5 rounded-md text-[0.625rem] leading-none tabular-nums font-medium shrink-0 ${
                       item.badge === "Live" || item.badge === "Update"
                         ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                         : String(item.badge).endsWith("!")
@@ -1433,7 +1433,7 @@ export function App() {
                   <CreditCard className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">Unsettled Card Dues</span>
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 font-semibold shrink-0">
+                <span className="text-[0.625rem] leading-none px-1.5 py-1 rounded-md bg-amber-500/15 font-semibold shrink-0">
                   Settle
                 </span>
               </div>
@@ -1474,7 +1474,7 @@ export function App() {
                   ? `Bridge Live on 127.0.0.1:${bridgeStatus.port} — Click to Stop`
                   : "Start AI Agent HTTP Bridge"
               }
-              className={`h-7 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 bridgeStatus.running
                   ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
                   : "orven-btn-glass text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
@@ -1499,7 +1499,7 @@ export function App() {
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
+                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
                   {bridgeStatus.running
                     ? `Live on 127.0.0.1:${bridgeStatus.port}`
                     : "Antigravity · Claude · Hermes"}
@@ -1508,18 +1508,19 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
+              <ActionButton
+                variant="glass"
+                size="sm"
                 onClick={() => {
                   navigateToTab("agents");
                   showToast(
                     "AI Agent Bridge — type a natural-language entry or manage MCP below."
                   );
                 }}
-                className="flex-1 h-[30px] py-1 rounded-lg orven-btn-glass text-xs font-medium cursor-pointer"
+                className="flex-1 min-w-0"
               >
-                Ask Agent
-              </button>
+                <span className="truncate">Ask Agent</span>
+              </ActionButton>
               <button
                 type="button"
                 onClick={() =>
@@ -1532,13 +1533,18 @@ export function App() {
                     ? "Stop AI Agent HTTP Bridge"
                     : "Start AI Agent HTTP Bridge"
                 }
-                className={`h-[30px] w-[30px] p-1.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                aria-label={
+                  bridgeStatus.running
+                    ? "Stop AI Agent HTTP Bridge"
+                    : "Start AI Agent HTTP Bridge"
+                }
+                className={`h-8 w-8 shrink-0 rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer ${
                   bridgeStatus.running
                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
                     : "orven-btn-glass text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                <Power className="w-3.5 h-3.5" />
+                <Power className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           </div>
@@ -1675,7 +1681,7 @@ export function App() {
                   showToast("Synced SQLite WAL database & mirror files.");
                 }}
                 title={`${syncedTxCount} synced — click to force database & mirror sync`}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap tabular-nums bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors shrink-0"
+                className="h-6 inline-flex items-center gap-1.5 px-2 rounded-md text-[0.6875rem] leading-none font-medium whitespace-nowrap tabular-nums bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-slate-600 dark:text-zinc-300 cursor-pointer transition-colors shrink-0"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span>
@@ -1717,7 +1723,7 @@ export function App() {
                 <Search className="w-3.5 h-3.5 shrink-0" />
                 {logicalMainWidth >= 1160 && <span>Command</span>}
                 {logicalMainWidth >= 600 && (
-                  <kbd className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                  <kbd className="text-[0.625rem] leading-none font-mono text-slate-400 dark:text-zinc-500">
                     Ctrl+K
                   </kbd>
                 )}

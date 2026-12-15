@@ -483,7 +483,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             {autoFilledHint && (
               <span
-                className="inline-flex items-center gap-1 max-w-full sm:max-w-[260px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium mr-1"
+                className="inline-flex items-center gap-1 max-w-full sm:max-w-[16.25rem] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.6875rem] font-medium mr-1"
                 title={autoFilledHint}
               >
                 <Check className="w-3 h-3 shrink-0" />
@@ -512,7 +512,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   onClick={() => setPaymentMethodId(pm.id)}
                   aria-pressed={selected}
                   title={pm.name}
-                  className={`inline-flex items-center gap-1.5 max-w-[165px] h-7 px-2.5 rounded-lg text-xs cursor-pointer transition-all ${FOCUS_RING} ${
+                  className={`inline-flex items-center gap-1.5 max-w-[10.5rem] h-8 px-2.5 rounded-lg text-xs cursor-pointer transition-all ${FOCUS_RING} ${
                     selected
                       ? "bg-slate-900 text-white font-semibold shadow-sm dark:bg-white/[0.13] dark:text-white"
                       : "bg-slate-100/80 dark:bg-white/[0.03] text-slate-600 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.07] hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
@@ -542,7 +542,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                       ? `Selected: ${selectedOverflowPm.name} (${overflowMethods.length} more instruments)`
                       : `${overflowMethods.length} more instruments`
                   }
-                  className={`inline-flex items-center gap-1.5 max-w-[175px] h-7 px-2.5 rounded-lg text-xs cursor-pointer transition-all ${FOCUS_RING} ${
+                  className={`inline-flex items-center gap-1.5 max-w-[11rem] h-8 px-2.5 rounded-lg text-xs cursor-pointer transition-all ${FOCUS_RING} ${
                     selectedOverflowPm
                       ? "bg-slate-900 text-white font-semibold shadow-sm dark:bg-white/[0.13] dark:text-white"
                       : "bg-slate-100/80 dark:bg-white/[0.03] text-slate-600 dark:text-zinc-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.07] hover:text-slate-900 dark:hover:text-zinc-200 font-medium"
@@ -618,7 +618,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   }}
                   aria-expanded={newPmOpen}
                   title="Create new payment instrument or card"
-                  className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${FOCUS_RING} ${
+                  className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${FOCUS_RING} ${
                     newPmOpen
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                       : "bg-slate-100/80 dark:bg-white/[0.03] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.07]"
@@ -634,7 +634,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   onClose={() => setNewPmOpen(false)}
                   align="right"
                   preferredMaxHeight={240}
-                  className="w-[min(18rem,calc(100vw-24px))] rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl space-y-3"
+                  className="w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-900 dark:text-white">
@@ -812,7 +812,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   <span className="font-semibold text-slate-900 dark:text-white truncate min-w-0">
                     {src.name}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400 shrink-0 whitespace-nowrap">
+                  <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 shrink-0 whitespace-nowrap">
                     {src.defaultCategoryName || "General"} ·{" "}
                     {src.lastPaymentMethodName || "UPI"}
                   </span>
@@ -929,7 +929,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               clearTitle="Clear note"
               aria-label="Note"
               placeholder="Optional note or context (e.g. Dinner with team, Order #402)..."
-              containerClassName="flex-1 min-w-[160px]"
+              containerClassName="flex-1 min-w-[10rem]"
             />
 
             <ActionButton
@@ -948,7 +948,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
         {/* Expandable Recurring Rule Configuration Strip */}
         {isRecurring && (
           <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-2.5 sm:gap-3 text-sm text-slate-700 dark:text-zinc-200">
-            <div className="flex items-center gap-2 flex-1 min-w-[180px] sm:flex-none">
+            <div className="flex items-center gap-2 flex-1 min-w-[11.25rem] sm:flex-none">
               <span className="font-medium text-slate-500 dark:text-zinc-400 shrink-0">
                 Frequency:
               </span>
@@ -975,7 +975,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               </div>
             )}
 
-            <div className="flex items-center gap-2 flex-1 min-w-[180px] sm:flex-none">
+            <div className="flex items-center gap-2 flex-1 min-w-[11.25rem] sm:flex-none">
               <Calendar className="w-4 h-4 text-slate-400 dark:text-zinc-400 shrink-0" />
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 Next due:
@@ -989,7 +989,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-[210px] sm:flex-none">
+            <div className="flex items-center gap-2 flex-1 min-w-[13.125rem] sm:flex-none">
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 Handling:
               </span>

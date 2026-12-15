@@ -241,7 +241,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     value={mergeFromId}
                     onChange={setMergeFromId}
                     placeholder="Duplicate source..."
-                    className="flex-1 min-w-[130px] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-44"
                     options={[
                       { value: "", label: "Duplicate source..." },
                       ...sources.map((s) => ({
@@ -257,7 +257,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     value={mergeIntoId}
                     onChange={setMergeIntoId}
                     placeholder="Target source..."
-                    className="flex-1 min-w-[130px] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-44"
                     options={[
                       { value: "", label: "Target source..." },
                       ...sources
@@ -749,7 +749,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                   type="submit"
                   variant="pearl"
                   size="md"
-                  className="!h-9 !px-3.5"
+                  className="!px-3.5"
                 >
                   {catId ? (
                     <>
@@ -770,7 +770,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     size="md"
                     title="Clear category form"
                     aria-label="Clear category form"
-                    className="!h-9 !px-2.5"
+                    className="w-9 !p-0"
                     onClick={() => {
                       setCatId(null);
                       setCatName("");

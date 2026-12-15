@@ -76,7 +76,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       nodes.push(
         <code
           key={`c-${key++}`}
-          className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
+          className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] font-mono text-[0.6875rem] text-emerald-700 dark:text-emerald-300"
         >
           {token.slice(1, -1)}
         </code>
@@ -130,7 +130,7 @@ const ReleaseMarkdownBody: React.FC<{ markdown: string }> = ({ markdown }) => {
           return (
             <h4
               key={idx}
-              className="pt-2 pb-0.5 text-[13px] font-semibold tracking-tight text-slate-900 dark:text-white"
+              className="pt-2 pb-0.5 text-[0.8125rem] font-semibold tracking-tight text-slate-900 dark:text-white"
             >
               {renderInlineMarkdown(trimmed.slice(4))}
             </h4>
@@ -157,7 +157,7 @@ const ReleaseMarkdownBody: React.FC<{ markdown: string }> = ({ markdown }) => {
             <div
               key={idx}
               className="flex items-start gap-2"
-              style={{ paddingLeft: `${indentLevel * 14}px` }}
+              style={{ paddingLeft: `${indentLevel * 0.875}rem` }}
             >
               <span
                 className={`mt-1.5 rounded-full shrink-0 ${
@@ -295,7 +295,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
             <FlowLedgerLogo size={32} className="shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                <h2 className="text-[0.9375rem] font-semibold tracking-tight text-slate-900 dark:text-white">
                   Release Notes & Updates
                 </h2>
                 <StatusPill tone="neutral">v{APP_VERSION}</StatusPill>
@@ -333,7 +333,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
               </span>
             </ActionButton>
             <IconActionButton
-              size="sm"
+              size="md"
               onClick={onClose}
               title="Close (Esc)"
               aria-label="Close release notes"
@@ -387,7 +387,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                           {latest.name}
                         </span>
                         {publishedDateFormatted && (
-                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                             · {publishedDateFormatted}
                           </span>
                         )}
@@ -555,7 +555,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                     <button
                       type="button"
                       onClick={() => openExternalUrl(latest.htmlUrl)}
-                      className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                      className="text-[0.6875rem] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                     >
                       Open {latest.tagName}
                     </button>
@@ -574,7 +574,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         {currentLocalRelease.title}
                       </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
                       <Calendar className="w-3 h-3" />
                       {currentLocalRelease.date}
                     </span>
@@ -619,7 +619,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
                         {selectedHistoryRelease.title}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
+                    <span className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 shrink-0">
                       {selectedHistoryRelease.date}
                     </span>
                   </div>
@@ -633,7 +633,7 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-3.5 sm:px-5 py-3 border-t border-slate-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400 shrink-0">
+        <div className="px-3.5 sm:px-5 py-3 border-t border-slate-200/80 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-slate-500 dark:text-zinc-400 shrink-0">
           <span>
             Installed: <strong className="font-mono">v{APP_VERSION}</strong> ·
             SQLite WAL · Tauri v2 + React

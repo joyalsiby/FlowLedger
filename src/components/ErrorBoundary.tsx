@@ -44,16 +44,16 @@ export class ErrorBoundary extends React.Component<
 
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-[var(--app-bg)] text-[var(--app-text)] p-6">
-        <div className="w-full max-w-md rounded-[12px] border border-[var(--app-border)] bg-[var(--app-surface)] p-6 shadow-2xl space-y-4">
+        <div className="w-full max-w-md rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-6 shadow-2xl space-y-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-[10px] bg-rose-500/[0.12] text-rose-500 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-rose-500/[0.12] text-rose-500 flex items-center justify-center shrink-0">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[15px] font-semibold tracking-tight">
+              <h1 className="text-[0.9375rem] font-semibold tracking-tight">
                 FlowLedger encountered an unexpected error
               </h1>
-              <p className="text-[12px] text-[var(--app-text-muted)] mt-1 leading-relaxed">
+              <p className="text-xs text-[var(--app-text-muted)] mt-1 leading-relaxed">
                 Your SQLite vault on disk is safe. You can reload the workspace
                 or reset the local browser UI cache below.
               </p>
@@ -61,7 +61,7 @@ export class ErrorBoundary extends React.Component<
           </div>
 
           {this.state.errorMessage && (
-            <div className="rounded-[8px] border border-rose-500/25 bg-rose-500/[0.08] px-3 py-2 text-[11px] font-mono text-rose-500 dark:text-rose-300 break-words">
+            <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.08] px-3 py-2 text-[0.6875rem] font-mono text-rose-500 dark:text-rose-300 break-words">
               {this.state.errorMessage}
             </div>
           )}
@@ -70,7 +70,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={this.handleResetUiCache}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[12px] font-medium hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-2)] text-xs font-medium hover:bg-[var(--app-hover)] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset UI Cache
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[7px] bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Reload Workspace

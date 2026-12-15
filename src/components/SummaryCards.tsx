@@ -217,7 +217,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
             {periodTransactions.length === 1 ? "entry" : "entries"}
           </span>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[8.5rem] sm:flex-none">
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 From:
               </span>
@@ -229,7 +229,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
                 className="flex-1 sm:w-36"
               />
             </div>
-            <div className="flex items-center gap-1.5 flex-1 min-w-[135px] sm:flex-none">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[8.5rem] sm:flex-none">
               <span className="text-slate-500 dark:text-zinc-400 shrink-0">
                 To:
               </span>
@@ -246,7 +246,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
       )}
 
       {distinctCurrencies.length > 1 && (
-        <div className="px-3 py-1.5 rounded-xl bg-amber-500/[0.09] text-amber-700 dark:text-amber-300 text-[11px] flex items-center justify-between gap-2">
+        <div className="px-3 py-1.5 rounded-xl bg-amber-500/[0.09] text-amber-700 dark:text-amber-300 text-[0.6875rem] flex items-center justify-between gap-2">
           <span>
             Mixed currencies in view ({distinctCurrencies.join(", ")}) — KPI
             totals are summed nominally in {currency} without live FX
@@ -575,7 +575,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
                     className="flex items-center gap-1.5 min-w-0 cursor-pointer"
                   >
                     <span
-                      className="font-medium text-slate-700 dark:text-zinc-200 truncate max-w-[165px]"
+                      className="font-medium text-slate-700 dark:text-zinc-200 truncate max-w-[10.5rem]"
                       title={due.paymentMethodName}
                     >
                       {due.paymentMethodName}
@@ -595,7 +595,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
                     <button
                       type="button"
                       onClick={() => onQuickSettleCard(due)}
-                      className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                      className="px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[0.6875rem] font-semibold cursor-pointer transition-colors"
                     >
                       Settle
                     </button>
