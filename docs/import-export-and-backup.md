@@ -8,6 +8,8 @@ Your financial history belongs strictly to you. FlowLedger makes it easy to brin
 
 ## 1. Filtered Statement & Report Exporter
 
+![Import, Export & Backup View](./images/import-export-view.png)
+
 Open **Import, Export & Backup** in the sidebar to filter and export any slice of your ledger:
 
 1. **Choose Export Filters:** Combine `Period` (`1D`, `7D`, `1M`, `1Y`, `Lifetime`, or `Custom`), `Type`, `Category`, `Source`, and `Instrument`.

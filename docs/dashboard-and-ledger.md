@@ -8,6 +8,8 @@
 
 ## 1. Period KPI Strip
 
+![FlowLedger Dashboard & Transactions Ledger](./images/dashboard-overview.png)
+
 Four interactive cards summarize the active time window (`1D`, `7D`, `1M`, `1Y`, `Lifetime`, or `Custom`):
 
 1. **Income · `<Period>`** — Total earned income and entry count for the window.
@@ -25,6 +27,8 @@ Four interactive cards summarize the active time window (`1D`, `7D`, `1M`, `1Y`,
 ## 2. Quick-Add Entry Bar (`Ctrl+N` or `/`)
 
 Designed for rapid keyboard-first logging without modal dialogs.
+
+![Quick-Add Bar with Inline Math Preview and Source Auto-Fill](./images/quick-add-inline-math.png)
 
 ### Choosing Type & Payment Instrument
 - **Transaction Type track (top left):** Switch between `Expense`, `Income`, `Other In`, `Other Out`, and `Bill Settlement`. Switching types automatically selects a sensible default category (e.g., `Salary & Freelance` for Income, `Transfers & Refunds` for Other In/Out).
@@ -73,6 +77,8 @@ In addition to switching views, settling cards, changing time windows, and adjus
 ```
 
 FlowLedger parses the leading amount or math expression, matches the payment instrument, looks up your saved source's default category, and logs the expense when you press **Enter**.
+
+![Command Palette Quick-Log Preview](./images/command-palette.png)
 
 ---
 

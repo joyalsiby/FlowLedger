@@ -8,6 +8,8 @@ FlowLedger lets you log expenses, settle credit card bills, and check budgets di
 
 ## 1. Two Ways AI Assistants Connect
 
+![Local AI Agent Bridge & Safety Guardrails Architecture](./images/diagram-ai-bridge.svg)
+
 FlowLedger provides two synchronized local bridges that read and write the exact same SQLite WAL database (`expenses.db`) and atomic mirrors:
 
 | Bridge | How It Runs | Works When App Is Closed? | Best For |
@@ -18,6 +20,8 @@ FlowLedger provides two synchronized local bridges that read and write the exact
 ---
 
 ## 2. Quick Setup in 3 Steps
+
+![AI & Agents View in FlowLedger](./images/ai-agents-view.png)
 
 1. Open **AI & Agents** in the left sidebar (or click **Ask Agent** at the bottom-left of the sidebar).
 2. Pick your active assistant card (**Antigravity**, **Claude Code**, or **Hermes**).

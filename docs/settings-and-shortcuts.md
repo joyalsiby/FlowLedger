@@ -8,6 +8,8 @@ Configure where your data lives, manage custom cards and payment methods, person
 
 ## 1. Moving Your Storage Folder (Cloud Sync Ready)
 
+![FlowLedger Settings — Storage Folder, Payment Instruments & Preferences](./images/settings-view.png)
+
 By default, FlowLedger stores `expenses.db`, `expenses_mirror.json`, and `expenses_mirror.csv` in `%APPDATA%\FlowLedger`.
 
 To move your vault to another folder (for example, `D:\MyExpenses` or a **Google Drive / OneDrive / Dropbox** folder):
@@ -50,6 +52,8 @@ In **Settings → Preferences**:
 | **Theme** | **Orven Obsidian (Dark)**, **Alabaster (Light)**, or **System Default** (reacts live when Windows switches between Dark and Light mode). You can also toggle Dark/Light anytime from the **Sun / Moon** icon in the top header. |
 | **Layout Density** | **Comfortable (Spacious)** or **Compact (High-Density)**. Toggle anytime with **`Ctrl + Shift + D`**. |
 | **UI Zoom & Display Scale** | **`75%` to `150%`** in `5%` increments via the dropdown, keyboard (`Ctrl + +` / `Ctrl + -` / `Ctrl + 0`), `Ctrl + Scroll Wheel`, `Ctrl+K`, or right-click **View ▸**. All controls, icons, and text scale uniformly. |
+
+![Alabaster Light Theme Preview](./images/theme-light-dashboard.png)
 
 ---
 

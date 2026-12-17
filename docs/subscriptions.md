@@ -8,6 +8,8 @@ Use the **Subscriptions** view to track rent, streaming plans, broadband, gym me
 
 ## 1. Recurring KPIs at the Top
 
+![Subscriptions & Recurring Bills View](./images/subscriptions-view.png)
+
 Three summary cards update automatically from your **active** (non-paused) recurring rules:
 
 1. **Normalized monthly burn (`/ mo`):** Converts every active frequency into an equivalent monthly cost:

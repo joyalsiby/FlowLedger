@@ -88,3 +88,79 @@
 .vp-doc > div > hr:last-of-type + p:has(a[href*="README"]) {
   display: none;
 }
+
+/* Framed product screenshots & diagrams */
+.vp-doc img {
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.35);
+  margin: 1.25rem 0;
+}
+
+.dark .vp-doc img {
+  box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.72);
+}
+
+/* Home page visual showcase section */
+.fl-home-showcase {
+  max-width: 1152px;
+  margin: 2.5rem auto 0;
+  padding: 0 24px 2rem;
+}
+
+.fl-home-showcase h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.5rem;
+  border-top: none;
+  padding-top: 0;
+}
+
+.fl-home-showcase .fl-showcase-sub {
+  color: var(--vp-c-text-2);
+  margin-bottom: 1.5rem;
+  font-size: 0.95rem;
+}
+
+.fl-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.fl-home-card {
+  border-radius: 14px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-elv);
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.fl-home-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.fl-home-card img {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  display: block;
+  width: 100%;
+}
+
+.fl-home-card-caption {
+  padding: 0.85rem 1rem;
+  font-size: 0.85rem;
+  color: var(--vp-c-text-2);
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.fl-home-card-caption strong {
+  color: var(--vp-c-text-1);
+  display: block;
+  margin-bottom: 0.15rem;
+}
+

@@ -8,6 +8,8 @@ The **Sources & Categories** view is split into two panels: **Saved Sources** on
 
 ## 1. Saved Sources & Smart Auto-Fill
 
+![Sources & Categories Registry and Monthly Budget Meters](./images/sources-categories-view.png)
+
 Every time you log a transaction with a new merchant or payee (such as `Swiggy`, `Zepto Instamart`, or `TechCorp Salary`), FlowLedger automatically saves it as a **Source** and remembers:
 - Its **Default Category** (e.g., `Swiggy → Food & Dining`)
 - Its **Last Payment Method** (e.g., `Swiggy → UPI`)

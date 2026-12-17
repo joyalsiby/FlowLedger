@@ -8,6 +8,8 @@ FlowLedger tracks every **Credit Card** (like *HDFC Credit Card*) and **Pay Late
 
 ## 1. The Credit & Pay Later Strip
 
+![Credit & Pay Later Strip and 1-Click Bill Settlement](./images/credit-cards-settle.png)
+
 Right below the 4 KPI cards on the Dashboard, the **Credit & Pay Later** strip displays:
 - **Spend (`<Period>`):** Total card & Pay Later expenses during your active time window.
 - **Unsettled:** Total combined balance currently owed across all active Credit Cards and Pay Later accounts.
@@ -32,6 +34,8 @@ FlowLedger calculates each card's live balance by replaying its transactions **c
 - **`Expense`** paid using that Card / Pay Later → **adds** to the card's due (`due + amount`)
 - **`Bill Settlement`** settling that Card / Pay Later → **reduces** the card's due, floored at zero (`max(0, due − amount)`)
 - **`Other In`** credited directly to that Card / Pay Later *(card refund or cashback)* → **reduces** the card's due, floored at zero (`max(0, due − amount)`)
+
+![Chronological Running Balance Flow for Cards & Pay Later](./images/diagram-zero-double-counting.svg)
 
 ### Why Chronological Flooring Matters
 Imagine you start using FlowLedger on June 1 and immediately log a **₹15,000 Bill Settlement** for *May's* credit card bill (whose purchases happened before you installed FlowLedger):

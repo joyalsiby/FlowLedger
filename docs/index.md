@@ -51,3 +51,54 @@ features:
     link: /import-export-and-backup
     linkText: Import, Export & Backup
 ---
+
+<div class="fl-home-showcase">
+
+## Inside FlowLedger
+
+<p class="fl-showcase-sub">An edge-to-edge native Windows workspace built around Orven Dark Obsidian &amp; Alabaster Light themes.</p>
+
+<div class="fl-home-card">
+
+![FlowLedger Dashboard & Ledger Workspace](./images/dashboard-overview.png)
+
+<div class="fl-home-card-caption">
+  <strong>Dashboard &amp; Transactions Ledger</strong>
+  Period-scoped KPIs, chronological Credit Card &amp; Pay Later dues, inline-math Quick-Add, and date-grouped ledger rows.
+</div>
+</div>
+
+<div class="fl-home-grid">
+  <div class="fl-home-card">
+
+![Analytics & Budgets View](./images/analytics-budgets-view.png)
+
+  <div class="fl-home-card-caption">
+    <strong>Analytics &amp; Budget Diagnostics</strong>
+    Composite Cash-Flow Health pacing, 6 velocity KPIs, trajectory bars, and distribution rings.
+  </div>
+  </div>
+
+  <div class="fl-home-card">
+
+![AI & Agents Bridge View](./images/ai-agents-view.png)
+
+  <div class="fl-home-card-caption">
+    <strong>Local AI Agent Bridge</strong>
+    Connect Antigravity, Claude Code, or Hermes with Bearer token auth, MCP config, and 1-click Undo.
+  </div>
+  </div>
+
+  <div class="fl-home-card">
+
+![Alabaster Light Theme](./images/theme-light-dashboard.png)
+
+  <div class="fl-home-card-caption">
+    <strong>Orven Obsidian &amp; Alabaster Light</strong>
+    Switch Dark, Light, or reactive System Default themes with 75%–150% uniform UI Zoom.
+  </div>
+  </div>
+</div>
+
+</div>
+

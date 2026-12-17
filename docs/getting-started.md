@@ -47,6 +47,8 @@ On first launch, FlowLedger creates your personal local vault automatically:
 
 ## 3. Take a Quick Tour of the Workspace
 
+![FlowLedger Dashboard & Ledger Workspace](./images/dashboard-overview.png)
+
 FlowLedger is organized around **7 focused views** in the left sidebar:
 
 | View | What You Use It For |

@@ -33,6 +33,8 @@ Similarly, if you temporarily lend ₹5,000 to a sibling, logging it as **`Other
    - **Expenses** does **not** change (it was already counted on May 10!).
    - **Amazon Pay Later Unsettled Due** drops back to ₹0.
 
+![How FlowLedger Tracks Credit Cards & Pay Later Without Double-Counting](./images/diagram-zero-double-counting.svg)
+
 See **[Credit Cards & Pay Later](credit-cards-and-pay-later.md)** for full details on partial payments, refunds, and chronological running balances.
 
 ---

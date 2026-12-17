@@ -101,6 +101,33 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 
 ---
 
+## 📸 Interface Preview
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/dashboard-and-ledger.md"><img src="docs/images/dashboard-overview.png" alt="Dashboard & Ledger (Dark Obsidian)" /></a>
+<p align="center"><sub><b>Dashboard &amp; Ledger</b> — KPIs, Credit Card dues, inline-math Quick-Add &amp; date-grouped ledger</sub></p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/analytics-and-budgets.md"><img src="docs/images/analytics-budgets-view.png" alt="Analytics & Budgets" /></a>
+<p align="center"><sub><b>Analytics &amp; Budgets</b> — Cash-Flow Health pacing, 6 velocity KPIs, charts &amp; rhythm</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/ai-agents.md"><img src="docs/images/ai-agents-view.png" alt="AI & Agents Bridge" /></a>
+<p align="center"><sub><b>AI &amp; Agents Bridge</b> — Antigravity, Claude Code &amp; Hermes MCP/HTTP setup with 1-click Undo</sub></p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/settings-and-shortcuts.md"><img src="docs/images/theme-light-dashboard.png" alt="Alabaster Light Theme" /></a>
+<p align="center"><sub><b>Orven Obsidian &amp; Alabaster Light</b> — Switch themes with 75%–150% uniform UI Zoom</sub></p>
+</td>
+</tr>
+</table>
+
+---
+
 ## ⚖️ FlowLedger vs. Spreadsheets & Cloud Trackers
 
 | | Spreadsheets / Cloud Trackers | <img src="public/logo.svg" width="16" height="16" align="top" /> **FlowLedger** |
@@ -206,6 +233,7 @@ FlowLedger/
 │   └── social-preview.png              # 1280×640 Orven Dark Obsidian repository preview banner
 ├── docs/
 │   ├── .vitepress/                     # VitePress config & Orven Obsidian/Alabaster docs theme
+│   ├── images/                         # Live UI screenshots & Orven conceptual SVG diagrams
 │   ├── index.md                        # GitHub Pages documentation site homepage
 │   ├── README.md                       # Linked User Documentation Handbook home (11 topic guides)
 │   ├── getting-started.md              # Install, vault tour, sample data & first transaction

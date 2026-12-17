@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 390" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="980" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b0e14"/>
+      <stop offset="100%" stop-color="#08090c"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171b24"/>
+      <stop offset="100%" stop-color="#11141c"/>
+    </linearGradient>
+    <marker id="arrEm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrSky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrAmb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="390" rx="18" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.08"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="18" font-weight="700">Local AI Agent Bridge &amp; Safety Guardrails Architecture</text>
+  <text x="32" y="61" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="12.5">100% local communication on your PC — zero third-party cloud APIs, Bearer-authenticated, with 1-click Undo</text>
+
+  <!-- Column 1: AI Assistants -->
+  <rect x="32" y="92" width="215" height="258" rx="14" fill="url(#panel)" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="50" y="120" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8">YOUR AI ASSISTANTS</text>
+
+  <rect x="48" y="136" width="183" height="54" rx="10" fill="#0d1016" stroke="#34d399" stroke-opacity="0.35"/>
+  <circle cx="68" cy="163" r="6" fill="#34d399"/>
+  <text x="84" y="159" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Antigravity</text>
+  <text x="84" y="176" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11">MCP · HTTP · SKILL.md</text>
+
+  <rect x="48" y="204" width="183" height="54" rx="10" fill="#0d1016" stroke="#f97316" stroke-opacity="0.35"/>
+  <circle cx="68" cy="231" r="6" fill="#fb923c"/>
+  <text x="84" y="227" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Claude Code</text>
+  <text x="84" y="244" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11">Stdio MCP · Natural Chat</text>
+
+  <rect x="48" y="272" width="183" height="54" rx="10" fill="#0d1016" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <circle cx="68" cy="299" r="6" fill="#38bdf8"/>
+  <text x="84" y="295" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">Hermes / CLI</text>
+  <text x="84" y="312" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11">Local REST · Batch Sync</text>
+
+  <!-- Arrows Col 1 -> Col 2 -->
+  <line x1="252" y1="168" x2="294" y2="168" stroke="#34d399" stroke-width="2" marker-end="url(#arrEm)"/>
+  <line x1="252" y1="286" x2="294" y2="286" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrSky)"/>
+
+  <!-- Column 2: Bridges -->
+  <rect x="302" y="92" width="246" height="122" rx="14" fill="url(#panel)" stroke="#34d399" stroke-opacity="0.35"/>
+  <rect x="318" y="108" width="110" height="20" rx="5" fill="#10b981" fill-opacity="0.16"/>
+  <text x="328" y="122" fill="#6ee7b7" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="600">Stdio MCP Server</text>
+  <text x="318" y="150" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="600">agent-bridge/mcp-server.mjs</text>
+  <text x="318" y="170" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Works even when app is closed</text>
+  <text x="318" y="188" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Notifies open desktop UI live</text>
+
+  <rect x="302" y="228" width="246" height="122" rx="14" fill="url(#panel)" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <rect x="318" y="244" width="138" height="20" rx="5" fill="#0ea5e9" fill-opacity="0.16"/>
+  <text x="328" y="258" fill="#7dd3fc" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="600">Local HTTP Bridge</text>
+  <text x="318" y="286" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13" font-weight="600">http://127.0.0.1:7420</text>
+  <text x="318" y="306" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Bearer Token (fl_...) required</text>
+  <text x="318" y="324" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Exact localhost CORS allowlist</text>
+
+  <!-- Arrows Col 2 -> Col 3 -->
+  <line x1="554" y1="154" x2="598" y2="154" stroke="#34d399" stroke-width="2" marker-end="url(#arrEm)"/>
+  <line x1="554" y1="286" x2="598" y2="286" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrAmb)"/>
+
+  <!-- Column 3: Vault + Guardrails -->
+  <rect x="606" y="92" width="342" height="122" rx="14" fill="url(#panel)" stroke="#ffffff" stroke-opacity="0.12"/>
+  <text x="624" y="118" fill="#34d399" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.6">LOCAL VAULT (%APPDATA%\FlowLedger)</text>
+  <text x="624" y="144" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600">SQLite WAL (expenses.db)</text>
+  <text x="624" y="166" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">Auto-fills Source → Category &amp; updates Card Dues</text>
+  <text x="624" y="188" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">Atomic 1.5s Mirrors: expenses_mirror.json &amp; .csv</text>
+
+  <rect x="606" y="228" width="342" height="122" rx="14" fill="url(#panel)" stroke="#fbbf24" stroke-opacity="0.35"/>
+  <text x="624" y="254" fill="#fbbf24" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.6">BUILT-IN SAFETY GUARDRAILS</text>
+  <text x="624" y="280" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="13.5" font-weight="600">No Silent Permanent Deletions</text>
+  <text x="624" y="301" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Deletes queue for your Confirm / Keep click in app</text>
+  <text x="624" y="322" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Every AI batch logged in Audit Trail with 1-click Undo</text>
+</svg>

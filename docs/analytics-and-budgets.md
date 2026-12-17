@@ -15,6 +15,8 @@ The **Analytics & Budgets** view turns your local ledger into real-time pacing d
 
 ## 2. Cash-Flow Health & Pacing Diagnostics
 
+![Analytics & Budgets — Health Diagnostics and Velocity KPIs](./images/analytics-budgets-view.png)
+
 At the top of Analytics, the **Cash-Flow Health** diagnostic card gives you a composite `10–100` score and verdict (`Healthy`, `On Track`, `Watch Pace`, or `Over Cap`) backed by real drivers — not a black-box number:
 
 - **Budget Utilization:** Starts from how much of your prorated period budget cap remains.
@@ -40,6 +42,8 @@ Below the slicers, 6 velocity KPIs summarize the active window (and active Categ
 ---
 
 ## 4. Cash-Flow Trajectory Chart
+
+![Cash-Flow Trajectory Chart, Distribution Ring, Category Budget Matrix, and Top Sources](./images/analytics-rhythm-budgets.png)
 
 Track how your spending and income move over time:
 

@@ -2,6 +2,8 @@
 
 Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline personal cash-flow calculator for Windows designed around a flat, honest ledger with **zero double-counting** for credit cards and Pay Later accounts.
 
+![FlowLedger Dashboard & Ledger Workspace](./images/dashboard-overview.png)
+
 > [!TIP]
 > **New to FlowLedger?** Start with **[Getting Started](getting-started.md)** and **[Core Concepts](core-concepts.md)** — you'll be up and running in under 3 minutes.
 
