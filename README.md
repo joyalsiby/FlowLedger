@@ -149,6 +149,9 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | 🖥️ **1-Click Dev App Window** | Clone the repo, run `npm install`, and launch **[scripts/launch-flowledger.vbs](scripts/launch-flowledger.vbs)** (or run `scripts/create-shortcut.ps1` to generate a local `FlowLedger.lnk`) for a chromeless Windows 11 window. |
 | 🔄 **In-App Updates & Release Notes** | Built in: open **Settings → About & Updates** or press `Ctrl+K` → **Release Notes** to download, SHA-256 verify, and install new releases directly inside FlowLedger with live progress. |
 
+> [!NOTE]
+> **Full transparency:** FlowLedger is a **vibe-coded** app — designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants, then verified with automated Node/SQLite and Rust test suites. Keep occasional JSON backups (built right into the app) and feel free to open an issue if you spot a quirk.
+
 > [!TIP]
 > Want to preview all charts, card dues, budgets, and AI audit timelines right away? Open **Settings → Sample Personal Finance Dataset** and click **Load Sample Data** (removable in one click anytime).
 
@@ -284,7 +287,7 @@ If you are opening this repository in a fresh session, read in order:
 ### 👨‍💻 Made by Joyal Siby
 
 *Product Designer, UI/UX Specialist & Creative Developer*<br />
-<sub>“I create experiences — not just pixels.”</sub>
+<sub>Vibe-coded with AI assistance · “I create experiences — not just pixels.”</sub>
 
 [![Website](https://img.shields.io/badge/joyalsiby.com-10B981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://joyalsiby.com)
 [![GitHub](https://img.shields.io/badge/@joyalsiby-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/joyalsiby)

@@ -2,6 +2,9 @@
 
 Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline personal cash-flow calculator for Windows designed around a flat, honest ledger with **zero double-counting** for credit cards and Pay Later accounts.
 
+> [!NOTE]
+> **Heads up:** FlowLedger is a **vibe-coded** app, designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants. It includes automated SQLite/Rust tests and built-in automatic mirrors, and you can export a full JSON backup anytime.
+
 ![FlowLedger Dashboard & Ledger Workspace](./images/dashboard-overview.png)
 
 > [!TIP]
@@ -46,4 +49,4 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 
 ---
 
-Made by **[Joyal Siby](https://joyalsiby.com)** · [joyalsiby.com](https://joyalsiby.com) · [GitHub (@joyalsiby)](https://github.com/joyalsiby)
+Vibe-coded with AI assistance by **[Joyal Siby](https://joyalsiby.com)** · [joyalsiby.com](https://joyalsiby.com) · [GitHub (@joyalsiby)](https://github.com/joyalsiby)

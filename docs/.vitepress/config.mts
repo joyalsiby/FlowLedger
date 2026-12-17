@@ -177,7 +177,7 @@ export default defineConfig({
 
     footer: {
       message:
-        "100% offline personal cash-flow ledger for Windows. Built with Tauri v2 and SQLite WAL.",
+        "100% offline personal cash-flow ledger for Windows · Vibe-coded with AI, built with Tauri v2 and SQLite WAL.",
       copyright:
         'Made by <a href="https://joyalsiby.com" target="_blank" rel="noopener noreferrer">Joyal Siby</a> · <a href="https://joyalsiby.com" target="_blank" rel="noopener noreferrer">joyalsiby.com</a>',
     },

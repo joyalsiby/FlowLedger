@@ -410,10 +410,10 @@ function handleSpotlight(e: PointerEvent) {
               </svg>
             </div>
             <div class="fl-maker-copy">
-              <p class="fl-maker-eyebrow">Designed &amp; built by</p>
+              <p class="fl-maker-eyebrow">Designed &amp; vibe-coded by</p>
               <h3 class="fl-maker-name">Joyal Siby</h3>
               <p class="fl-maker-bio">
-                Product designer and creative developer building digital products, brand identities, and native desktop tools.
+                Product designer and creative developer. FlowLedger was vibe-coded with AI coding assistants for real daily offline cash-flow tracking and verified with automated tests.
               </p>
             </div>
           </div>
