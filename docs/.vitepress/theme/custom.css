@@ -197,14 +197,262 @@ html {
 }
 
 .VPNavBarSearch .DocSearch-Button {
+  border: none !important;
   border-radius: 999px !important;
+  padding: 0 12px 0 14px !important;
   background-color: var(--vp-c-bg-elv) !important;
-  box-shadow: 0 6px 18px -10px rgba(17, 19, 25, 0.12);
+  box-shadow: 0 8px 22px -12px rgba(17, 19, 25, 0.14);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.VPNavBarSearch .DocSearch-Button:hover {
+  box-shadow: 0 10px 26px -12px rgba(17, 19, 25, 0.22);
 }
 
 .dark .VPNavBarSearch .DocSearch-Button {
   background-color: rgba(15, 22, 42, 0.72) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+}
+
+.dark .VPNavBarSearch .DocSearch-Button:hover {
+  background-color: rgba(22, 32, 58, 0.85) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 30px -12px rgba(46, 123, 255, 0.28);
+}
+
+.VPNavBarSearch .DocSearch-Button-Key {
+  border: none !important;
+  border-radius: 6px !important;
+  background-color: rgba(17, 19, 25, 0.06) !important;
+  font-family: var(--fl-font-sans) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  padding: 2px 6px !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+.dark .VPNavBarSearch .DocSearch-Button-Key {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--fl-ink-dark-soft) !important;
+}
+
+/* ============================================================================
+   EDITORIAL LOCAL SEARCH MODAL (VPLocalSearchBox — Chrome Glass & Paper)
+   ============================================================================ */
+.VPLocalSearchBox {
+  font-family: var(--fl-font-sans);
+}
+
+.VPLocalSearchBox .backdrop {
+  background: rgba(17, 19, 25, 0.36) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .VPLocalSearchBox .backdrop {
+  background: rgba(3, 6, 15, 0.68) !important;
+}
+
+.VPLocalSearchBox .shell {
+  width: min(100vw - 32px, 680px) !important;
+  margin: clamp(48px, 11vh, 110px) auto !important;
+  padding: 18px 20px 16px !important;
+  gap: 14px !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 34px 90px -22px rgba(17, 19, 25, 0.24) !important;
+}
+
+.dark .VPLocalSearchBox .shell {
+  background: rgba(9, 14, 28, 0.88) !important;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 38px 100px -20px rgba(0, 0, 0, 0.84) !important;
+}
+
+@media (max-width: 767px) {
+  .VPLocalSearchBox .shell {
+    margin: 0 !important;
+    width: 100vw !important;
+    border-radius: 0 !important;
+  }
+}
+
+.VPLocalSearchBox .search-bar {
+  border: none !important;
+  border-radius: 16px !important;
+  padding: 6px 10px 6px 14px !important;
+  background: var(--fl-alabaster) !important;
+  box-shadow: inset 0 0 0 1px rgba(17, 19, 25, 0.06);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.VPLocalSearchBox .search-bar:focus-within {
+  border-color: transparent !important;
+  background: #ffffff !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(17, 19, 25, 0.16),
+    0 10px 26px -14px rgba(17, 19, 25, 0.16);
+}
+
+.dark .VPLocalSearchBox .search-bar {
+  background: rgba(255, 255, 255, 0.055) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .VPLocalSearchBox .search-bar:focus-within {
+  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.18),
+    0 14px 32px -16px rgba(0, 0, 0, 0.55);
+}
+
+.VPLocalSearchBox .search-icon {
+  color: var(--vp-c-text-3);
+  margin: 6px 6px 6px 2px !important;
+}
+
+.VPLocalSearchBox .search-input {
+  font-family: var(--fl-font-sans) !important;
+  font-size: 0.98rem !important;
+  font-weight: 500 !important;
+  color: var(--vp-c-text-1) !important;
+  padding: 8px 8px !important;
+}
+
+.VPLocalSearchBox .search-input:focus,
+.VPLocalSearchBox .search-input:focus-visible {
+  outline: none !important;
+}
+
+.VPLocalSearchBox .search-input::placeholder {
+  color: var(--vp-c-text-3);
+}
+
+.VPLocalSearchBox .search-actions button {
+  border-radius: 10px !important;
+  padding: 7px !important;
+  color: var(--vp-c-text-3);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.VPLocalSearchBox .search-actions button:not([disabled]):hover {
+  background-color: rgba(17, 19, 25, 0.06);
+  color: var(--vp-c-text-1) !important;
+}
+
+.dark .VPLocalSearchBox .search-actions button:not([disabled]):hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #ffffff !important;
+}
+
+.VPLocalSearchBox .toggle-layout-button.detailed-list {
+  background-color: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1) !important;
+}
+
+/* Search Result Cards */
+.VPLocalSearchBox .results {
+  gap: 8px !important;
+  padding: 2px 0;
+}
+
+.VPLocalSearchBox .result {
+  border: none !important;
+  border-radius: 16px !important;
+  background: var(--fl-alabaster) !important;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.dark .VPLocalSearchBox .result {
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+
+.VPLocalSearchBox .result > div {
+  margin: 12px 14px !important;
+}
+
+.VPLocalSearchBox .result.selected {
+  background: #ffffff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(17, 19, 25, 0.08),
+    0 12px 30px -14px rgba(17, 19, 25, 0.18) !important;
+}
+
+.dark .VPLocalSearchBox .result.selected {
+  background: rgba(255, 255, 255, 0.085) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 14px 34px -16px rgba(0, 0, 0, 0.6) !important;
+}
+
+.VPLocalSearchBox .titles {
+  font-family: var(--fl-font-sans);
+  font-size: 0.9rem;
+  letter-spacing: -0.012em;
+}
+
+.VPLocalSearchBox .title.main {
+  font-weight: 650 !important;
+}
+
+.VPLocalSearchBox .titles mark,
+.VPLocalSearchBox .excerpt mark {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+  color: #047857 !important;
+  border-radius: 5px !important;
+  padding: 1px 4px !important;
+  font-weight: 600;
+}
+
+.dark .VPLocalSearchBox .titles mark,
+.dark .VPLocalSearchBox .excerpt mark {
+  background-color: rgba(52, 211, 153, 0.2) !important;
+  color: #6ee7b7 !important;
+}
+
+.VPLocalSearchBox .excerpt-gradient-top,
+.VPLocalSearchBox .excerpt-gradient-bottom {
+  display: none !important;
+}
+
+.VPLocalSearchBox .no-results {
+  color: var(--vp-c-text-2);
+  padding: 22px 12px !important;
+}
+
+/* Refined Footer Keyboard Hints (No Boxy Borders) */
+.VPLocalSearchBox .search-keyboard-shortcuts {
+  border-top: 1px solid var(--vp-c-divider);
+  padding-top: 12px;
+  opacity: 1 !important;
+  color: var(--vp-c-text-3);
+  font-size: 0.78rem !important;
+  font-weight: 500;
+  gap: 18px !important;
+}
+
+.VPLocalSearchBox .search-keyboard-shortcuts kbd {
+  font-family: var(--fl-font-sans) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 7px !important;
+  padding: 3px 7px !important;
+  background: var(--fl-alabaster) !important;
+  color: var(--vp-c-text-2) !important;
+}
+
+.dark .VPLocalSearchBox .search-keyboard-shortcuts kbd {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--fl-ink-dark-soft) !important;
 }
 
 /* ============================================================================
