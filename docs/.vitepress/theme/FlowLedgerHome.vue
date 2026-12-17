@@ -439,9 +439,16 @@ function handleSpotlight(e: PointerEvent) {
               href="https://github.com/joyalsiby"
               target="_blank"
               rel="noopener noreferrer"
-              class="fl-maker-secondary-link"
+              class="fl-btn fl-btn-light group"
             >
-              GitHub @joyalsiby ↗
+              <span class="fl-slot-roll" data-label="GitHub @joyalsiby">
+                <span class="fl-slot-roll-inner">GitHub @joyalsiby</span>
+              </span>
+              <span class="fl-btn-orb fl-orb-light" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17L17 7M7 7h10v10" />
+                </svg>
+              </span>
             </a>
           </div>
         </div>

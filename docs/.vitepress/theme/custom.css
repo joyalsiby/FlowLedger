@@ -1580,16 +1580,25 @@ html {
   background: var(--fl-vermilion);
 }
 
-.fl-maker-secondary-link {
-  color: var(--fl-ink-light) !important;
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-decoration: none !important;
-  transition: color 0.2s ease;
+.fl-btn-light {
+  background: var(--fl-alabaster);
+  color: #111319 !important;
+  box-shadow: 0 12px 30px -14px rgba(17, 19, 25, 0.14);
 }
 
-.fl-maker-secondary-link:hover {
-  color: var(--fl-cobalt-light) !important;
+.fl-btn-light:hover {
+  transform: translateY(-2px);
+  background: #eae4d8;
+  box-shadow: 0 18px 40px -14px rgba(17, 19, 25, 0.2);
+}
+
+.fl-orb-light {
+  background: #111319;
+  color: #ffffff;
+}
+
+.fl-btn-light:hover .fl-orb-light {
+  background: var(--fl-cobalt);
 }
 
 /* Clean Footer Polarity */
