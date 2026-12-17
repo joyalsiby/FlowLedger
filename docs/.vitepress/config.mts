@@ -18,19 +18,55 @@ export default defineConfig({
   lastUpdated: true,
 
   head: [
-    ["link", { rel: "icon", type: "image/svg+xml", href: "/FlowLedger/logo.svg" }],
-    ["link", { rel: "icon", type: "image/png", href: "/FlowLedger/favicon.png" }],
-    ["meta", { name: "theme-color", content: "#10b981" }],
+    ["link", { rel: "preconnect", href: "https://fonts.googleapis.com" }],
+    [
+      "link",
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossorigin: "",
+      },
+    ],
+    [
+      "link",
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap",
+      },
+    ],
+    [
+      "link",
+      { rel: "icon", type: "image/svg+xml", href: "/FlowLedger/logo.svg" },
+    ],
+    [
+      "link",
+      { rel: "icon", type: "image/png", href: "/FlowLedger/favicon.png" },
+    ],
+    ["meta", { name: "theme-color", content: "#050814" }],
   ],
+
+  vite: {
+    define: {
+      __FL_DOC_VERSION__: JSON.stringify(appVersion),
+    },
+  },
 
   themeConfig: {
     logo: { src: "/logo.svg", alt: "FlowLedger" },
     siteTitle: "FlowLedger",
 
     nav: [
-      { text: "Guide", link: "/getting-started", activeMatch: "^/(getting-started|core-concepts|dashboard-and-ledger|credit-cards-and-pay-later|subscriptions|sources-and-categories|analytics-and-budgets|import-export-and-backup)" },
+      {
+        text: "Handbook",
+        link: "/getting-started",
+        activeMatch:
+          "^/(README|getting-started|core-concepts|dashboard-and-ledger|credit-cards-and-pay-later|subscriptions|sources-and-categories|analytics-and-budgets|import-export-and-backup)",
+      },
       { text: "AI & Agents", link: "/ai-agents" },
-      { text: "Shortcuts", link: "/settings-and-shortcuts#5-complete-keyboard-shortcuts-reference" },
+      {
+        text: "Shortcuts",
+        link: "/settings-and-shortcuts#5-complete-keyboard-shortcuts-reference",
+      },
       { text: "FAQ", link: "/troubleshooting-and-faq" },
       {
         text: `v${appVersion}`,
@@ -44,7 +80,7 @@ export default defineConfig({
             link: "https://github.com/joyalsiby/FlowLedger/blob/main/CHANGELOG.md",
           },
           {
-            text: "Dependencies & Architecture",
+            text: "Dependencies & Runtime",
             link: "/DEPENDENCIES",
           },
         ],
@@ -64,7 +100,10 @@ export default defineConfig({
         text: "Daily Cash Flow",
         items: [
           { text: "Dashboard & Ledger", link: "/dashboard-and-ledger" },
-          { text: "Credit Cards & Pay Later Dues", link: "/credit-cards-and-pay-later" },
+          {
+            text: "Credit Cards & Pay Later Dues",
+            link: "/credit-cards-and-pay-later",
+          },
           { text: "Subscriptions & Recurring Bills", link: "/subscriptions" },
           { text: "Sources & Categories", link: "/sources-and-categories" },
         ],
@@ -80,7 +119,10 @@ export default defineConfig({
         text: "Power Features",
         items: [
           { text: "AI & Agents Integration", link: "/ai-agents" },
-          { text: "Settings, Customization & Shortcuts", link: "/settings-and-shortcuts" },
+          {
+            text: "Settings, Customization & Shortcuts",
+            link: "/settings-and-shortcuts",
+          },
           { text: "Troubleshooting & FAQ", link: "/troubleshooting-and-faq" },
         ],
       },
@@ -123,13 +165,14 @@ export default defineConfig({
     ],
 
     footer: {
-      message: "100% offline personal cash-flow ledger for Windows · Built with Tauri v2 & SQLite WAL",
+      message:
+        "100% offline personal cash-flow ledger for Windows. Built with Tauri v2 and SQLite WAL.",
       copyright: "Made by Joyal Siby · joyalsiby.com",
     },
 
     docFooter: {
-      prev: "Previous Guide",
-      next: "Next Guide",
+      prev: "Previous guide",
+      next: "Next guide",
     },
   },
 });

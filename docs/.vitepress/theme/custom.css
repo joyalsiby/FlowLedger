@@ -1,85 +1,386 @@
-/* FlowLedger Orven Theme Tokens (Light Alabaster & Dark Obsidian + Emerald) */
+/* ============================================================================
+   FLOWLEDGER DOCS — EDITORIAL POLARITY DESIGN SYSTEM
+   Inspired by joyal-siby-portfolio:
+   Midnight Obsidian (#050814) <-> Warm Museum Alabaster (#F4F1EA)
+   Display: Syne (700/800) · Editorial Sans: Plus Jakarta Sans
+   Multi-Hue Accents: Emerald (#10B981), Electric Cobalt (#2E7BFF),
+                      Sky Cyan (#38BDF8), Warm Vermilion (#FF542E), Amber (#F59E0B)
+   ============================================================================ */
 
 :root {
-  --vp-font-family-base: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --vp-font-family-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fl-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --fl-font-hero: "Syne", "Plus Jakarta Sans", sans-serif;
+  --fl-font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Editorial Polarity Tokens */
+  --fl-obsidian: #050814;
+  --fl-obsidian-surface: #0b1122;
+  --fl-obsidian-elevated: #121a32;
+  --fl-alabaster: #f4f1ea;
+  --fl-paper: #ffffff;
+  --fl-alabaster-elevated: #ebe6dc;
+
+  --fl-ink-light: #111319;
+  --fl-ink-light-soft: #3b4252;
+  --fl-ink-light-muted: #687082;
+
+  --fl-ink-dark: #f6f8fd;
+  --fl-ink-dark-soft: #9aa6c0;
+  --fl-ink-dark-muted: #6e7b98;
+
+  --fl-emerald: #10b981;
+  --fl-emerald-deep: #059669;
+  --fl-cobalt: #2e7bff;
+  --fl-cobalt-light: #2563eb;
+  --fl-cyan: #38bdf8;
+  --fl-vermilion: #ff542e;
+  --fl-amber: #f59e0b;
+
+  /* VitePress Light Mode -> Warm Museum Alabaster */
+  --vp-font-family-base: var(--fl-font-sans);
+  --vp-font-family-mono: var(--fl-font-mono);
 
   --vp-c-brand-1: #059669;
   --vp-c-brand-2: #10b981;
   --vp-c-brand-3: #047857;
   --vp-c-brand-soft: rgba(16, 185, 129, 0.12);
 
-  --vp-c-bg: #f8fafc;
-  --vp-c-bg-alt: #f1f5f9;
-  --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #f1f5f9;
+  --vp-c-bg: var(--fl-alabaster);
+  --vp-c-bg-alt: #ede9e0;
+  --vp-c-bg-elv: var(--fl-paper);
+  --vp-c-bg-soft: var(--fl-paper);
 
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(135deg, #0f172a 0%, #059669 65%, #0ea5e9 100%);
-  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.1) 45%, transparent 72%);
-  --vp-home-hero-image-filter: blur(44px);
+  --vp-c-text-1: var(--fl-ink-light);
+  --vp-c-text-2: var(--fl-ink-light-soft);
+  --vp-c-text-3: var(--fl-ink-light-muted);
+
+  --vp-c-divider: rgba(17, 19, 25, 0.08);
+  --vp-c-gutter: rgba(17, 19, 25, 0.07);
+  --vp-c-border: rgba(17, 19, 25, 0.1);
+
+  --vp-nav-bg-color: rgba(244, 241, 234, 0.82);
+  --vp-sidebar-bg-color: #ede9e0;
+  --vp-local-nav-bg-color: rgba(244, 241, 234, 0.88);
+  --vp-code-block-bg: #0b1122;
+  --vp-code-tab-bg: #0b1122;
+  --vp-code-bg: rgba(17, 19, 25, 0.065);
+  --vp-code-color: #1f2430;
 }
 
 .dark {
+  /* VitePress Dark Mode -> Midnight Obsidian */
   --vp-c-brand-1: #34d399;
   --vp-c-brand-2: #10b981;
   --vp-c-brand-3: #059669;
   --vp-c-brand-soft: rgba(52, 211, 153, 0.14);
 
-  --vp-c-bg: #08090c;
-  --vp-c-bg-alt: #0d1016;
-  --vp-c-bg-elv: #13161d;
-  --vp-c-bg-soft: #11141b;
+  --vp-c-bg: var(--fl-obsidian);
+  --vp-c-bg-alt: #080d1c;
+  --vp-c-bg-elv: var(--fl-obsidian-surface);
+  --vp-c-bg-soft: #0c1327;
+
+  --vp-c-text-1: var(--fl-ink-dark);
+  --vp-c-text-2: var(--fl-ink-dark-soft);
+  --vp-c-text-3: var(--fl-ink-dark-muted);
 
   --vp-c-divider: rgba(255, 255, 255, 0.08);
   --vp-c-gutter: rgba(255, 255, 255, 0.06);
   --vp-c-border: rgba(255, 255, 255, 0.1);
 
-  --vp-home-hero-name-background: linear-gradient(135deg, #ffffff 10%, #34d399 65%, #38bdf8 100%);
-  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(56, 189, 248, 0.12) 48%, transparent 72%);
+  --vp-nav-bg-color: rgba(5, 8, 20, 0.78);
+  --vp-sidebar-bg-color: #070b18;
+  --vp-local-nav-bg-color: rgba(5, 8, 20, 0.85);
+  --vp-code-block-bg: #0a1020;
+  --vp-code-tab-bg: #0a1020;
+  --vp-code-bg: rgba(255, 255, 255, 0.08);
+  --vp-code-color: #e2e8f8;
 }
 
-/* Display typography for headings & metrics */
-.VPHero .name,
-.VPHero .text,
-.vp-doc h1,
-.vp-doc h2,
-.vp-doc h3 {
-  font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -0.015em;
+html {
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Tabular numbers in docs tables */
-.vp-doc table {
-  font-variant-numeric: tabular-nums;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
-/* Subtle Orven tonal cards on Home feature grid */
-.VPFeature {
-  border: 1px solid var(--vp-c-divider) !important;
-  background-color: var(--vp-c-bg-elv) !important;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+:focus-visible {
+  outline: 2px solid var(--fl-cobalt);
+  outline-offset: 3px;
 }
 
-.VPFeature:hover {
-  border-color: var(--vp-c-brand-1) !important;
+/* ============================================================================
+   NATIVE CSS SCROLL-DRIVEN PROGRESS LINE
+   ============================================================================ */
+@keyframes fl-scroll-progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
-/* Clean pearl-inspired primary CTA on dark mode */
-.dark .VPButton.brand {
-  background: linear-gradient(180deg, #ffffff 0%, #e9ecf1 60%, #d4dae3 100%);
-  color: #090b0f;
-  border-color: transparent;
+.fl-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2.5px;
+  z-index: 100;
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #10b981 0%, #38bdf8 36%, #2e7bff 72%, #ff542e 100%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .fl-scroll-progress {
+      animation: fl-scroll-progress-grow auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* ============================================================================
+   CHROME-GLASS TOP NAVBAR & SIDEBAR POLISH
+   ============================================================================ */
+.VPNavBar {
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+.VPNavBarTitle .title {
+  font-family: var(--fl-font-hero);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  font-size: 1.05rem;
+}
+
+.VPNavBar .content-body {
+  background: transparent !important;
+}
+
+.VPSidebar {
+  border-right: none !important;
+}
+
+.VPSidebarItem.level-0 > .item > .text {
+  font-family: var(--fl-font-sans);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: -0.01em;
+  color: var(--vp-c-text-1);
+}
+
+.VPSidebarItem.level-1 .link {
+  border-radius: 10px;
+  padding: 5px 10px;
+  margin: 1px -10px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.VPSidebarItem.level-1.is-active > .item > .link {
+  background-color: var(--vp-c-bg-elv);
+  box-shadow: 0 6px 18px -10px rgba(17, 19, 25, 0.16);
   font-weight: 600;
 }
 
-.dark .VPButton.brand:hover {
-  background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 65%, #dfe4ec 100%);
-  color: #090b0f;
+.dark .VPSidebarItem.level-1.is-active > .item > .link {
+  background-color: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* Hide the GitHub-only top/bottom manual breadcrumb lines inside the VitePress web UI
-   since VitePress renders a native sidebar + prev/next footer */
+.VPNavBarSearch .DocSearch-Button {
+  border-radius: 999px !important;
+  background-color: var(--vp-c-bg-elv) !important;
+  box-shadow: 0 6px 18px -10px rgba(17, 19, 25, 0.12);
+}
+
+.dark .VPNavBarSearch .DocSearch-Button {
+  background-color: rgba(15, 22, 42, 0.72) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* ============================================================================
+   INTERIOR DOCUMENTATION READING EXPERIENCE (EDITORIAL PROSE)
+   ============================================================================ */
+.vp-doc h1 {
+  font-family: var(--fl-font-sans);
+  font-weight: 800;
+  font-size: clamp(2.1rem, 3.8vw, 2.85rem);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  padding-bottom: 0.06em;
+  margin-bottom: 0.9rem;
+}
+
+.vp-doc h2 {
+  font-family: var(--fl-font-sans);
+  font-weight: 800;
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+  letter-spacing: -0.032em;
+  border-top: 1px solid var(--vp-c-divider);
+  margin-top: 2.75rem;
+  padding-top: 1.65rem;
+}
+
+.vp-doc hr + h2 {
+  border-top: none;
+  margin-top: 1.5rem;
+  padding-top: 0.25rem;
+}
+
+.vp-doc h3 {
+  font-family: var(--fl-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-top: 2rem;
+}
+
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.8;
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc strong {
+  color: var(--vp-c-text-1);
+  font-weight: 650;
+}
+
+.vp-doc a {
+  font-weight: 600;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* Editorial Sculpted Tables */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: var(--vp-c-bg-elv);
+  box-shadow: 0 18px 46px -22px rgba(17, 19, 25, 0.14);
+  font-variant-numeric: tabular-nums;
+  margin: 1.75rem 0;
+}
+
+.dark .vp-doc table {
+  background-color: #0b1122;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 60px -24px rgba(0, 0, 0, 0.72);
+}
+
+.vp-doc th,
+.vp-doc td {
+  border: none;
+  border-bottom: 1px solid var(--vp-c-divider);
+  padding: 0.85rem 1rem;
+}
+
+.vp-doc tr:last-child td {
+  border-bottom: none;
+}
+
+.vp-doc tr:nth-child(2n) {
+  background-color: rgba(17, 19, 25, 0.02);
+}
+
+.dark .vp-doc tr:nth-child(2n) {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.vp-doc th {
+  background-color: rgba(17, 19, 25, 0.035);
+  color: var(--vp-c-text-1);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.dark .vp-doc th {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+/* Sculpted Callout / Alert Blocks */
+.vp-doc .custom-block {
+  border: none;
+  border-left: 3.5px solid var(--fl-cobalt);
+  border-radius: 14px;
+  padding: 1.1rem 1.35rem;
+  background-color: var(--vp-c-bg-elv);
+  box-shadow: 0 16px 40px -20px rgba(17, 19, 25, 0.12);
+  margin: 1.5rem 0;
+}
+
+.dark .vp-doc .custom-block {
+  background-color: #0b1122;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px -22px rgba(0, 0, 0, 0.65);
+}
+
+.vp-doc .custom-block.tip {
+  border-left-color: var(--fl-emerald);
+}
+
+.vp-doc .custom-block.warning {
+  border-left-color: var(--fl-amber);
+}
+
+.vp-doc .custom-block.danger {
+  border-left-color: var(--fl-vermilion);
+}
+
+.vp-doc .custom-block-title {
+  font-family: var(--fl-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Framed Product Screenshots & Diagrams */
+.vp-doc img {
+  border-radius: 18px;
+  border: 1px solid rgba(17, 19, 25, 0.08);
+  box-shadow: 0 26px 64px -24px rgba(17, 19, 25, 0.24);
+  margin: 1.75rem 0;
+}
+
+.dark .vp-doc img {
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 28px 72px -24px rgba(0, 0, 0, 0.78);
+}
+
+/* Code blocks stay dark obsidian even in light Alabaster mode */
+.vp-doc div[class*="language-"] {
+  border-radius: 16px !important;
+  box-shadow: 0 18px 46px -22px rgba(5, 8, 20, 0.35);
+}
+
+/* Sculpted Prev / Next Pager Cards */
+.VPDocFooter .pager-link {
+  border: none !important;
+  border-radius: 16px !important;
+  background-color: var(--vp-c-bg-elv) !important;
+  box-shadow: 0 14px 36px -18px rgba(17, 19, 25, 0.14);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease !important;
+}
+
+.dark .VPDocFooter .pager-link {
+  background-color: #0b1122 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 44px -20px rgba(0, 0, 0, 0.65);
+}
+
+.VPDocFooter .pager-link:hover {
+  transform: translateY(-2px);
+}
+
+/* Hide GitHub-only top/bottom manual breadcrumb lines inside VitePress web UI */
 .vp-doc > div > p:first-child:has(a[href*="README"]) {
   display: none;
 }
@@ -89,78 +390,806 @@
   display: none;
 }
 
-/* Framed product screenshots & diagrams */
-.vp-doc img {
+/* ============================================================================
+   BESPOKE EDITORIAL HOMEPAGE (FlowLedgerHome.vue)
+   ============================================================================ */
+.fl-editorial-home {
+  font-family: var(--fl-font-sans);
+  overflow-x: clip;
+  margin-top: calc(var(--vp-nav-height) * -1);
+}
+
+.fl-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+/* Slot-Roll Hover Micro-Interaction (from joyal-siby-portfolio) */
+.fl-slot-roll {
+  position: relative;
+  display: inline-flex;
+  overflow: clip;
+  line-height: 1.25;
+}
+
+.fl-slot-roll-inner {
+  display: inline-block;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fl-slot-roll::after {
+  content: attr(data-label);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 100%;
+  display: inline-block;
+  color: inherit;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .group:hover .fl-slot-roll .fl-slot-roll-inner {
+    transform: translateY(-106%);
+  }
+  .group:hover .fl-slot-roll::after {
+    transform: translateY(-100%);
+  }
+}
+
+/* ButtonV1-Style Pill CTAs with Concentric Circular Arrow Orb */
+.fl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 3.35rem;
+  padding: 0 0.55rem 0 1.5rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-decoration: none !important;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  cursor: pointer;
+}
+
+.fl-btn:active {
+  transform: scale(0.97);
+}
+
+.fl-btn-compact {
+  height: 3rem;
+  padding: 0 0.45rem 0 1.25rem;
+  font-size: 0.875rem;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.fl-btn-primary {
+  background: #ffffff;
+  color: #0b1020 !important;
+  box-shadow: 0 18px 46px -14px rgba(0, 0, 0, 0.55);
+}
+
+.fl-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 24px 56px -14px rgba(16, 185, 129, 0.42);
+}
+
+.fl-btn-glass {
+  background: rgba(13, 19, 36, 0.72);
+  color: #f6f8fd !important;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 46px -14px rgba(0, 0, 0, 0.55);
+}
+
+.fl-btn-glass:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 22px 54px -14px rgba(46, 123, 255, 0.4);
+}
+
+.fl-btn-orb {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fl-btn-compact .fl-btn-orb {
+  width: 2.05rem;
+  height: 2.05rem;
+}
+
+.fl-orb-primary {
+  background: var(--fl-emerald);
+  color: #ffffff;
+}
+
+.fl-btn-primary:hover .fl-orb-primary {
+  background: var(--fl-vermilion);
+}
+
+.fl-orb-glass {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.fl-btn-glass:hover .fl-orb-glass {
+  background: var(--fl-cobalt);
+}
+
+.fl-btn:hover .fl-btn-orb svg {
+  transform: translate(1.5px, -1.5px);
+}
+
+.fl-btn-orb svg {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ============================================================================
+   CHAPTER 1: MIDNIGHT OBSIDIAN HERO STAGE
+   ============================================================================ */
+.fl-hero-stage {
+  position: relative;
+  background: var(--fl-obsidian);
+  color: var(--fl-ink-dark);
+  padding-top: calc(var(--vp-nav-height) + clamp(3.25rem, 6vw, 5.25rem));
+  padding-bottom: clamp(5rem, 9vw, 7.5rem);
+  overflow: hidden;
+}
+
+/* Pure multi-stop radial studio lighting (zero heavy blur() RAM cost) */
+.fl-hero-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fl-glow-emerald {
+  position: absolute;
+  top: -18%;
+  left: -8%;
+  width: min(760px, 72vw);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.22) 0%,
+    rgba(16, 185, 129, 0.06) 38%,
+    transparent 68%
+  );
+}
+
+.fl-glow-cobalt {
+  position: absolute;
+  top: -10%;
+  right: -10%;
+  width: min(820px, 75vw);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(46, 123, 255, 0.24) 0%,
+    rgba(56, 189, 248, 0.06) 40%,
+    transparent 68%
+  );
+}
+
+.fl-glow-vermilion {
+  position: absolute;
+  bottom: 12%;
+  right: 16%;
+  width: min(520px, 50vw);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 84, 46, 0.11) 0%,
+    rgba(255, 84, 46, 0.025) 40%,
+    transparent 68%
+  );
+}
+
+.fl-hero-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.fl-hero-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.fl-hero-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+
+.fl-eyebrow-dark {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--fl-ink-dark-soft);
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.fl-eyebrow-light {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--fl-ink-light-muted);
+  letter-spacing: -0.01em;
+  margin: 0 0 0.75rem;
+}
+
+.fl-hero-display {
+  font-family: var(--fl-font-hero);
+  font-weight: 800;
+  font-size: clamp(2.65rem, 6.8vw, 5.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  margin: 0 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-hero-line-1 {
+  color: #f6f8fd;
+  padding-bottom: 0.06em;
+}
+
+.fl-hero-line-2 {
+  background: linear-gradient(95deg, #34d399 0%, #38bdf8 52%, #7cc4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.fl-hero-lead {
+  max-width: 640px;
+  font-size: clamp(1.02rem, 1.5vw, 1.2rem);
+  line-height: 1.68;
+  color: var(--fl-ink-dark-soft);
+  margin: 0 0 2.25rem;
+}
+
+.fl-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.15rem;
+}
+
+.fl-text-link-dark {
+  color: #c8d3e8 !important;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  padding: 0.5rem 0.25rem;
+  transition: color 0.2s ease;
+}
+
+.fl-text-link-dark:hover {
+  color: #34d399 !important;
+}
+
+.fl-hero-frame {
+  position: relative;
+  margin-top: clamp(2.75rem, 5vw, 4.25rem);
+  padding: clamp(0.6rem, 1.4vw, 1rem);
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(20, 29, 54, 0.85) 0%, rgba(11, 17, 34, 0.95) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 36px 96px -26px rgba(0, 0, 0, 0.82);
+  overflow: hidden;
+}
+
+.fl-hero-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background: radial-gradient(
+    520px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(52, 211, 153, 0.15),
+    transparent 65%
+  );
+}
+
+.fl-hero-frame:hover::before {
+  opacity: 1;
+}
+
+.fl-hero-shot {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+/* ============================================================================
+   CHAPTER 2: WARM MUSEUM ALABASTER CHAPTER
+   ============================================================================ */
+.fl-chapter-alabaster {
+  position: relative;
+  z-index: 20;
+  margin-top: -2.25rem;
+  border-radius: 40px 40px 0 0;
+  background: var(--fl-alabaster);
+  color: var(--fl-ink-light);
+  padding: clamp(4rem, 7vw, 6.25rem) 0 clamp(5rem, 8vw, 7.5rem);
+}
+
+@media (min-width: 640px) {
+  .fl-chapter-alabaster,
+  .fl-chapter-obsidian,
+  .fl-closing-alabaster {
+    border-radius: 56px 56px 0 0;
+  }
+}
+
+.fl-chapter-header {
+  max-width: 920px;
+  margin-bottom: clamp(2.25rem, 4vw, 3.25rem);
+}
+
+.fl-section-display {
+  font-family: var(--fl-font-hero);
+  font-weight: 800;
+  font-size: clamp(1.85rem, 3.8vw, 3.1rem);
+  line-height: 1.04;
+  letter-spacing: -0.036em;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-line-ink {
+  color: var(--fl-ink-light);
+  padding-bottom: 0.05em;
+}
+
+.fl-line-white {
+  color: #f6f8fd;
+  padding-bottom: 0.05em;
+}
+
+.fl-line-grad-light {
+  background: linear-gradient(95deg, #059669 0%, #2563eb 75%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.fl-line-grad-dark {
+  background: linear-gradient(95deg, #34d399 0%, #38bdf8 60%, #7cc4ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.fl-line-grad-cta {
+  background: linear-gradient(95deg, #34d399 0%, #38bdf8 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.fl-chapter-copy-light {
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--fl-ink-light-soft);
+  margin: 0;
+}
+
+/* Sculpted White Paper Feature Cards (Borderless Depth Elevation) */
+.fl-card-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.35rem;
+}
+
+.fl-paper-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem;
+  border-radius: 24px;
+  background: var(--fl-paper);
+  color: var(--fl-ink-light) !important;
+  text-decoration: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 60px -22px rgba(17, 19, 25, 0.11);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+  overflow: hidden;
+}
+
+.fl-paper-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(16, 185, 129, 0.11),
+    transparent 65%
+  );
+}
+
+.fl-paper-card[data-accent="cobalt"]::before {
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(46, 123, 255, 0.11),
+    transparent 65%
+  );
+}
+
+.fl-paper-card[data-accent="vermilion"]::before {
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 84, 46, 0.1),
+    transparent 65%
+  );
+}
+
+.fl-paper-card[data-accent="amber"]::before {
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(245, 158, 11, 0.12),
+    transparent 65%
+  );
+}
+
+.fl-paper-card:hover::before {
+  opacity: 1;
+}
+
+.fl-paper-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 32px 72px -24px rgba(17, 19, 25, 0.18);
+}
+
+.fl-paper-card-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.35rem;
+}
+
+.fl-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 12px;
-  border: 1px solid var(--vp-c-divider);
-  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.35);
-  margin: 1.25rem 0;
-}
-
-.dark .vp-doc img {
-  box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.72);
-}
-
-/* Home page visual showcase section */
-.fl-home-showcase {
-  max-width: 1152px;
-  margin: 2.5rem auto 0;
-  padding: 0 24px 2rem;
-}
-
-.fl-home-showcase h2 {
-  font-size: 1.5rem;
+  background: #0d1324;
+  color: #34d399;
+  font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin-bottom: 0.5rem;
-  border-top: none;
-  padding-top: 0;
 }
 
-.fl-home-showcase .fl-showcase-sub {
-  color: var(--vp-c-text-2);
+.fl-step-pill[data-accent="cobalt"] {
+  color: #38bdf8;
+}
+
+.fl-step-pill[data-accent="vermilion"] {
+  color: #ff7b5c;
+}
+
+.fl-step-pill[data-accent="amber"] {
+  color: #fbbf24;
+}
+
+.fl-card-arrow {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--fl-ink-light-muted);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
+}
+
+.fl-paper-card:hover .fl-card-arrow {
+  transform: translate(3px, -3px);
+  color: var(--fl-ink-light);
+}
+
+.fl-paper-card-title {
+  position: relative;
+  z-index: 1;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--fl-ink-light);
+  margin: 0 0 0.6rem;
+}
+
+.fl-paper-card-desc {
+  position: relative;
+  z-index: 1;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--fl-ink-light-soft);
+  margin: 0;
+}
+
+/* Complete 12-Guide Quick Directory */
+.fl-directory-block {
+  margin-top: clamp(3.5rem, 6vw, 5rem);
+  padding: clamp(1.75rem, 3.5vw, 2.5rem);
+  border-radius: 28px;
+  background: var(--fl-paper);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 60px -24px rgba(17, 19, 25, 0.11);
+}
+
+.fl-directory-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
   margin-bottom: 1.5rem;
-  font-size: 0.95rem;
 }
 
-.fl-home-grid {
+.fl-directory-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--fl-ink-light);
+  margin: 0;
+}
+
+.fl-directory-sub {
+  font-size: 0.9rem;
+  color: var(--fl-ink-light-muted);
+  margin: 0;
+}
+
+.fl-directory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.25rem;
-  margin-top: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 0.7rem;
 }
 
-.fl-home-card {
-  border-radius: 14px;
-  border: 1px solid var(--vp-c-divider);
-  background: var(--vp-c-bg-elv);
-  overflow: hidden;
-  transition: border-color 0.2s ease, transform 0.2s ease;
-}
-
-.fl-home-card:hover {
-  border-color: var(--vp-c-brand-1);
-}
-
-.fl-home-card img {
-  margin: 0 !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  display: block;
-  width: 100%;
-}
-
-.fl-home-card-caption {
+.fl-directory-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.85rem 1rem;
-  font-size: 0.85rem;
-  color: var(--vp-c-text-2);
-  border-top: 1px solid var(--vp-c-divider);
+  border-radius: 14px;
+  background: var(--fl-alabaster);
+  color: var(--fl-ink-light) !important;
+  text-decoration: none !important;
+  transition: background-color 0.2s ease, transform 0.25s ease;
 }
 
-.fl-home-card-caption strong {
-  color: var(--vp-c-text-1);
+.fl-directory-item:hover {
+  background: #e5dfd2;
+  transform: translateY(-1px);
+}
+
+.fl-dir-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--fl-emerald-deep);
+  flex-shrink: 0;
+}
+
+.fl-dir-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fl-ink-light);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fl-dir-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fl-ink-light-muted);
+  background: rgba(255, 255, 255, 0.85);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   CHAPTER 3: MIDNIGHT OBSIDIAN INTERACTIVE INTERFACE TOUR
+   ============================================================================ */
+.fl-chapter-obsidian {
+  position: relative;
+  z-index: 30;
+  margin-top: -2.25rem;
+  border-radius: 40px 40px 0 0;
+  background: var(--fl-obsidian);
+  color: var(--fl-ink-dark);
+  padding: clamp(4rem, 7vw, 6.25rem) 0 clamp(5.5rem, 9vw, 8rem);
+}
+
+.fl-tour-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.75rem;
+}
+
+.fl-tour-pill {
+  padding: 0.6rem 1.15rem;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fl-ink-dark-soft);
+  font-family: var(--fl-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.fl-tour-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.fl-tour-pill.is-active {
+  background: #ffffff;
+  color: #050814;
+  box-shadow: 0 12px 32px -10px rgba(52, 211, 153, 0.35);
+}
+
+.fl-tour-stage {
+  position: relative;
+  border-radius: 28px;
+  padding: clamp(0.75rem, 1.8vw, 1.25rem);
+  background: linear-gradient(180deg, rgba(20, 29, 54, 0.78) 0%, rgba(11, 17, 34, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 32px 84px -24px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+}
+
+.fl-tour-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  background: radial-gradient(
+    520px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(46, 123, 255, 0.16),
+    transparent 65%
+  );
+}
+
+.fl-tour-stage:hover::before {
+  opacity: 1;
+}
+
+.fl-tour-media {
+  position: relative;
+  z-index: 1;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #08090c;
+}
+
+.fl-tour-img {
+  width: 100%;
   display: block;
-  margin-bottom: 0.15rem;
 }
 
+.fl-tour-caption-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.35rem 0.75rem 0.5rem;
+}
+
+.fl-tour-caption-text {
+  max-width: 680px;
+}
+
+.fl-tour-caption-text h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #f6f8fd;
+  margin: 0 0 0.35rem;
+}
+
+.fl-tour-caption-text p {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--fl-ink-dark-soft);
+  margin: 0;
+}
+
+/* ============================================================================
+   CHAPTER 4: WARM ALABASTER CLOSING + MIDNIGHT CTA CARD
+   ============================================================================ */
+.fl-closing-alabaster {
+  position: relative;
+  z-index: 40;
+  margin-top: -2.25rem;
+  border-radius: 40px 40px 0 0;
+  background: var(--fl-alabaster);
+  padding: clamp(3.5rem, 6vw, 5.5rem) 0 clamp(3.5rem, 6vw, 5rem);
+}
+
+.fl-cta-banner {
+  position: relative;
+  border-radius: 36px;
+  padding: clamp(2.5rem, 6vw, 4.75rem);
+  background: var(--fl-obsidian);
+  color: var(--fl-ink-dark);
+  overflow: hidden;
+  box-shadow: 0 36px 90px -28px rgba(5, 8, 20, 0.55);
+}
+
+.fl-cta-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(16, 185, 129, 0.24) 0%, transparent 52%),
+    radial-gradient(circle at 86% 78%, rgba(46, 123, 255, 0.26) 0%, transparent 52%),
+    radial-gradient(circle at 60% 10%, rgba(255, 84, 46, 0.12) 0%, transparent 45%);
+}
+
+.fl-cta-content {
+  position: relative;
+  z-index: 2;
+  max-width: 760px;
+}
+
+.fl-cta-sub {
+  font-size: 1.05rem;
+  line-height: 1.68;
+  color: var(--fl-ink-dark-soft);
+  margin: 0.25rem 0 2rem;
+  max-width: 560px;
+}
+
+/* Clean Footer Polarity */
+.VPFooter {
+  border-top: none !important;
+  background-color: var(--vp-c-bg) !important;
+}
