@@ -83,6 +83,10 @@ export default defineConfig({
             text: "Dependencies & Runtime",
             link: "/DEPENDENCIES",
           },
+          {
+            text: "joyalsiby.com",
+            link: "https://joyalsiby.com",
+          },
         ],
       },
     ],
@@ -162,12 +166,20 @@ export default defineConfig({
 
     socialLinks: [
       { icon: "github", link: "https://github.com/joyalsiby/FlowLedger" },
+      {
+        icon: {
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+        },
+        link: "https://joyalsiby.com",
+        ariaLabel: "Joyal Siby — joyalsiby.com",
+      },
     ],
 
     footer: {
       message:
         "100% offline personal cash-flow ledger for Windows. Built with Tauri v2 and SQLite WAL.",
-      copyright: "Made by Joyal Siby · joyalsiby.com",
+      copyright:
+        'Made by <a href="https://joyalsiby.com" target="_blank" rel="noopener noreferrer">Joyal Siby</a> · <a href="https://joyalsiby.com" target="_blank" rel="noopener noreferrer">joyalsiby.com</a>',
     },
 
     docFooter: {

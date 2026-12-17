@@ -43,3 +43,7 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 - **[Changelog](https://github.com/joyalsiby/FlowLedger/blob/main/CHANGELOG.md)** — Chronological release history (`v0.1.0` → current)
 - **[Dependencies & Architecture Record](DEPENDENCIES.md)** — Packages, Rust crates, ports, and storage file paths
 - **[Release Management Guide](https://github.com/joyalsiby/FlowLedger/blob/main/release/README.md)** — Versioning scheme (`X.X.XXX`) and Windows installer release pipeline
+
+---
+
+Made by **[Joyal Siby](https://joyalsiby.com)** · [joyalsiby.com](https://joyalsiby.com) · [GitHub (@joyalsiby)](https://github.com/joyalsiby)

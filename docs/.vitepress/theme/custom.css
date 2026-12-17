@@ -1193,3 +1193,17 @@ html {
   border-top: none !important;
   background-color: var(--vp-c-bg) !important;
 }
+
+.VPFooter a {
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--vp-c-divider);
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.VPFooter a:hover {
+  color: var(--vp-c-brand-1);
+  text-decoration-color: var(--vp-c-brand-1);
+}
