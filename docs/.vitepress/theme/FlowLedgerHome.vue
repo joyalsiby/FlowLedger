@@ -178,7 +178,15 @@ function handleSpotlight(e: PointerEvent) {
             height="36"
           />
           <span class="fl-eyebrow-dark">
-            FlowLedger v{{ version }} documentation · Windows 10 &amp; 11 · 100% offline
+            FlowLedger v{{ version }} documentation · Windows 10 &amp; 11 · By
+            <a
+              href="https://joyalsiby.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="fl-eyebrow-link"
+            >
+              Joyal Siby ↗
+            </a>
           </span>
         </div>
 
@@ -350,7 +358,7 @@ function handleSpotlight(e: PointerEvent) {
     </section>
 
     <!-- ================================================================
-         CHAPTER 4: WARM ALABASTER WRAP WITH CLOSING MIDNIGHT CTA CARD
+         CHAPTER 4: WARM ALABASTER WRAP WITH CLOSING MIDNIGHT CTA + CREATOR CARD
          ================================================================ -->
     <section class="fl-closing-alabaster">
       <div class="fl-container">
@@ -393,6 +401,52 @@ function handleSpotlight(e: PointerEvent) {
                 </span>
               </a>
             </div>
+          </div>
+        </div>
+
+        <!-- Prominent Maker / Portfolio Card -->
+        <div class="fl-maker-card" @pointermove="handleSpotlight">
+          <div class="fl-maker-left">
+            <div class="fl-maker-logo-vessel" aria-hidden="true">
+              <svg viewBox="0 0 84 141" width="24" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M0 99.1041L67.4158 60.1819C77.4714 54.3763 83.6659 43.6472 83.6659 32.036V0L16.2501 38.9222C6.19451 44.7278 0 55.4569 0 67.0681L0 99.1041Z" fill="#094FC2" />
+                <path d="M67.5437 121.744L45.5628 134.434L35.3438 140.334C41.6905 136.429 45.5577 129.511 45.5603 122.059L45.5628 114.795V105.253C45.5628 93.6414 51.7573 82.9122 61.8129 77.1067L83.7938 64.416V93.5978C83.7938 105.209 77.5993 115.938 67.5437 121.744Z" fill="#3B82F6" />
+              </svg>
+            </div>
+            <div class="fl-maker-copy">
+              <p class="fl-maker-eyebrow">Designed &amp; built by</p>
+              <h3 class="fl-maker-name">Joyal Siby</h3>
+              <p class="fl-maker-bio">
+                Product designer and creative developer building digital products, brand identities, and native desktop tools.
+              </p>
+            </div>
+          </div>
+
+          <div class="fl-maker-actions">
+            <a
+              href="https://joyalsiby.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="fl-btn fl-btn-dark group"
+            >
+              <span class="fl-slot-roll" data-label="Visit joyalsiby.com">
+                <span class="fl-slot-roll-inner">Visit joyalsiby.com</span>
+              </span>
+              <span class="fl-btn-orb fl-orb-dark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17L17 7M7 7h10v10" />
+                </svg>
+              </span>
+            </a>
+
+            <a
+              href="https://github.com/joyalsiby"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="fl-maker-secondary-link"
+            >
+              GitHub @joyalsiby ↗
+            </a>
           </div>
         </div>
       </div>

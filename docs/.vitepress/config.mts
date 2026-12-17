@@ -168,7 +168,7 @@ export default defineConfig({
       { icon: "github", link: "https://github.com/joyalsiby/FlowLedger" },
       {
         icon: {
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+          svg: '<svg viewBox="-28 0 140 141" xmlns="http://www.w3.org/2000/svg"><path d="M0 99.1041L67.4158 60.1819C77.4714 54.3763 83.6659 43.6472 83.6659 32.036V0L16.2501 38.9222C6.19451 44.7278 0 55.4569 0 67.0681L0 99.1041Z" fill="currentColor" opacity="0.65"/><path d="M67.5437 121.744L45.5628 134.434L35.3438 140.334C41.6905 136.429 45.5577 129.511 45.5603 122.059L45.5628 114.795V105.253C45.5628 93.6414 51.7573 82.9122 61.8129 77.1067L83.7938 64.416V93.5978C83.7938 105.209 77.5993 115.938 67.5437 121.744Z" fill="currentColor"/></svg>',
         },
         link: "https://joyalsiby.com",
         ariaLabel: "Joyal Siby — joyalsiby.com",
