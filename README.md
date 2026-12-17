@@ -8,7 +8,7 @@
 
 [![Download Windows Installer](https://img.shields.io/github/v/release/joyalsiby/FlowLedger?style=for-the-badge&logo=windows11&logoColor=white&label=Download%20Windows&color=10B981)](https://github.com/joyalsiby/FlowLedger/releases/latest)
 &nbsp;
-[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](docs/USER_GUIDE.md)
+[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](docs/README.md)
 
 <br />
 
@@ -18,7 +18,7 @@
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](docs/DEPENDENCIES.md)
 [![AI Bridge](https://img.shields.io/badge/AI%20Bridge-MCP%20%2B%20HTTP-0EA5E9?style=flat-square)](agent-bridge/SKILL.md)
 
-[**📖 User Guide**](docs/USER_GUIDE.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
+[**📖 User Docs**](docs/README.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
 
 </div>
 
@@ -97,7 +97,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 </tr>
 </table>
 
-<p align="center"><a href="docs/USER_GUIDE.md"><b>Explore every screen, rule, and shortcut →</b></a></p>
+<p align="center"><a href="docs/README.md"><b>Explore the full User Documentation Handbook →</b></a></p>
 
 ---
 
@@ -200,7 +200,19 @@ FlowLedger/
 │   ├── workflows/build-release.yml     # Automated Windows Tauri v2 build & GitHub Release pipeline
 │   └── social-preview.png              # 1280×640 Orven Dark Obsidian repository preview banner
 ├── docs/
-│   ├── USER_GUIDE.md                   # Complete feature, calculation & shortcut reference
+│   ├── README.md                       # Linked User Documentation Handbook home (11 topic guides)
+│   ├── getting-started.md              # Install, vault tour, sample data & first transaction
+│   ├── core-concepts.md                # 5 transaction types, rolling windows & currencies
+│   ├── dashboard-and-ledger.md         # KPIs, inline math Quick-Add, filters, editing & selection
+│   ├── credit-cards-and-pay-later.md   # Chronological running dues, refunds & Bill Settlements
+│   ├── subscriptions.md                # Recurring rules, Remind vs Auto-log & monthly burn
+│   ├── sources-and-categories.md       # Auto-fill sources, duplicate merge & category targets
+│   ├── analytics-and-budgets.md        # Health diagnostics, charts, rhythm & inline caps
+│   ├── import-export-and-backup.md     # CSV/XLSX import, CSV/Excel/PDF export & JSON restore
+│   ├── ai-agents.md                    # Antigravity, Claude Code & Hermes MCP/HTTP setup
+│   ├── settings-and-shortcuts.md       # Vault migration, custom cards, zoom, updates & shortcuts
+│   ├── troubleshooting-and-faq.md      # Common questions, cloud sync & recovery
+│   ├── USER_GUIDE.md                   # Compact quick-reference pointer into docs/README.md
 │   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
 ├── tests/
 │   └── flowledger.test.mjs             # Automated Node SQLite, math, mirror & HTTP bridge test suite
@@ -219,7 +231,7 @@ FlowLedger/
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
 2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.301`).
-3. **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)** — Exhaustive guide to every screen, financial rule, shortcut, and AI workflow.
+3. **[docs/README.md](docs/README.md)** — Structured, linked user documentation handbook covering every screen, financial rule, shortcut, and AI workflow.
 4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.
 
