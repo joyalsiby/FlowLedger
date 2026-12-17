@@ -8,16 +8,44 @@ const releaseMeta = fs.existsSync(releaseMetaPath)
   : { version: "1.0.301" };
 const appVersion = releaseMeta.version || "1.0.301";
 
+const SITE_URL = "https://joyalsiby.github.io/FlowLedger";
+const SITE_DESCRIPTION =
+  "Fast, 100% offline Personal Expense & Cash-Flow Calculator for Windows with zero double-counting for Credit Cards & Pay Later accounts.";
+
 export default defineConfig({
   base: "/FlowLedger/",
   lang: "en-US",
   title: "FlowLedger",
-  description:
-    "Fast, 100% offline Personal Expense & Cash-Flow Calculator for Windows with zero double-counting for Credit Cards & Pay Later accounts.",
+  titleTemplate: ":title | FlowLedger Docs",
+  description: SITE_DESCRIPTION,
   cleanUrls: true,
   lastUpdated: true,
 
+  sitemap: {
+    hostname: `${SITE_URL}/`,
+  },
+
   head: [
+    ["meta", { name: "color-scheme", content: "dark light" }],
+    ["meta", { name: "author", content: "Joyal Siby" }],
+    [
+      "meta",
+      {
+        name: "theme-color",
+        content: "#050814",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    [
+      "meta",
+      {
+        name: "theme-color",
+        content: "#f4f1ea",
+        media: "(prefers-color-scheme: light)",
+      },
+    ],
+
+    // Editorial Typography
     ["link", { rel: "preconnect", href: "https://fonts.googleapis.com" }],
     [
       "link",
@@ -34,16 +62,128 @@ export default defineConfig({
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap",
       },
     ],
+
+    // Favicons & Apple Touch Icons
     [
       "link",
-      { rel: "icon", type: "image/svg+xml", href: "/FlowLedger/logo.svg" },
+      {
+        rel: "icon",
+        type: "image/svg+xml",
+        href: "/FlowLedger/logo.svg",
+        sizes: "any",
+      },
     ],
     [
       "link",
-      { rel: "icon", type: "image/png", href: "/FlowLedger/favicon.png" },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "64x64",
+        href: "/FlowLedger/favicon.png",
+      },
     ],
-    ["meta", { name: "theme-color", content: "#050814" }],
+    [
+      "link",
+      {
+        rel: "shortcut icon",
+        href: "/FlowLedger/favicon.ico",
+      },
+    ],
+    [
+      "link",
+      {
+        rel: "apple-touch-icon",
+        sizes: "256x256",
+        href: "/FlowLedger/apple-touch-icon.png",
+      },
+    ],
+    [
+      "link",
+      {
+        rel: "mask-icon",
+        href: "/FlowLedger/logo.svg",
+        color: "#10b981",
+      },
+    ],
+
+    // Open Graph Defaults
+    ["meta", { property: "og:type", content: "website" }],
+    ["meta", { property: "og:site_name", content: "FlowLedger Docs" }],
+    ["meta", { property: "og:locale", content: "en_US" }],
+    ["meta", { property: "og:image", content: `${SITE_URL}/og-image.png` }],
+    ["meta", { property: "og:image:type", content: "image/png" }],
+    ["meta", { property: "og:image:width", content: "1280" }],
+    ["meta", { property: "og:image:height", content: "640" }],
+    [
+      "meta",
+      {
+        property: "og:image:alt",
+        content: "FlowLedger — Personal Expense & Cash-Flow Calculator for Windows",
+      },
+    ],
+
+    // Twitter / X Card Defaults
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+    ["meta", { name: "twitter:image", content: `${SITE_URL}/og-image.png` }],
+    [
+      "meta",
+      {
+        name: "twitter:image:alt",
+        content: "FlowLedger — Personal Expense & Cash-Flow Calculator for Windows",
+      },
+    ],
+
+    // Structured Data (SoftwareApplication)
+    [
+      "script",
+      { type: "application/ld+json" },
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "FlowLedger",
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Windows 10, Windows 11",
+        softwareVersion: appVersion,
+        url: `${SITE_URL}/`,
+        downloadUrl: "https://github.com/joyalsiby/FlowLedger/releases/latest",
+        description: SITE_DESCRIPTION,
+        image: `${SITE_URL}/og-image.png`,
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+        },
+        author: {
+          "@type": "Person",
+          name: "Joyal Siby",
+          url: "https://joyalsiby.com",
+        },
+      }),
+    ],
   ],
+
+  transformHead({ pageData }) {
+    const cleanPath = pageData.relativePath
+      .replace(/(?:^|\/)index\.md$/, "")
+      .replace(/\.md$/, "");
+    const pageUrl = cleanPath ? `${SITE_URL}/${cleanPath}` : `${SITE_URL}/`;
+    const pageTitle = pageData.title
+      ? cleanPath
+        ? `${pageData.title} | FlowLedger Docs`
+        : pageData.title
+      : "FlowLedger — Personal Cash-Flow Documentation";
+    const pageDesc = pageData.description || SITE_DESCRIPTION;
+
+    return [
+      ["link", { rel: "canonical", href: pageUrl }],
+      ["meta", { property: "og:url", content: pageUrl }],
+      ["meta", { property: "og:title", content: pageTitle }],
+      ["meta", { property: "og:description", content: pageDesc }],
+      ["meta", { name: "twitter:url", content: pageUrl }],
+      ["meta", { name: "twitter:title", content: pageTitle }],
+      ["meta", { name: "twitter:description", content: pageDesc }],
+    ];
+  },
 
   vite: {
     define: {
