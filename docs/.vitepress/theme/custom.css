@@ -964,19 +964,6 @@ html {
   gap: 0.9rem 1.15rem;
 }
 
-.fl-text-link-dark {
-  color: #c8d3e8 !important;
-  font-size: 0.92rem;
-  font-weight: 600;
-  text-decoration: none !important;
-  padding: 0.5rem 0.25rem;
-  transition: color 0.2s ease;
-}
-
-.fl-text-link-dark:hover {
-  color: #34d399 !important;
-}
-
 .fl-hero-frame {
   position: relative;
   margin-top: clamp(2.75rem, 5vw, 4.25rem);

@@ -226,10 +226,6 @@ function handleSpotlight(e: PointerEvent) {
               </svg>
             </span>
           </a>
-
-          <a :href="withBase('/settings-and-shortcuts#5-complete-keyboard-shortcuts-reference')" class="fl-text-link-dark">
-            Keyboard shortcuts →
-          </a>
         </div>
 
         <!-- Sculpted Hero Product Frame -->
