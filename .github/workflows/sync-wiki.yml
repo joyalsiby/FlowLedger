@@ -1,0 +1,56 @@
+name: Sync Documentation to GitHub Wiki
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/**"
+      - "scripts/build-wiki.mjs"
+      - ".github/workflows/sync-wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync-wiki:
+    name: Sync docs/ to GitHub Wiki
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Clone GitHub Wiki repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.wiki.git"
+          if ! git clone "$WIKI_URL" wiki-checkout; then
+            echo "::error::Could not clone the GitHub Wiki repository. Open your repo's Wiki tab once, click 'Create the first page', click 'Save page', and then re-run this workflow."
+            exit 1
+          fi
+
+      - name: Build Wiki pages, _Sidebar.md & images from docs/
+        run: node scripts/build-wiki.mjs --out wiki-checkout
+
+      - name: Commit & push Wiki updates
+        working-directory: wiki-checkout
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Wiki is already up to date."
+            exit 0
+          fi
+          git commit -m "Sync FlowLedger Wiki from docs/ (${{ github.sha }})"
+          git push origin HEAD

@@ -230,6 +230,7 @@ FlowLedger/
 ├── .github/
 │   ├── workflows/build-release.yml     # Automated Windows Tauri v2 build & GitHub Release pipeline
 │   ├── workflows/deploy-docs.yml       # Automated VitePress build & GitHub Pages deployment
+│   ├── workflows/sync-wiki.yml         # Automated docs/ -> GitHub Wiki sync (_Sidebar + images)
 │   └── social-preview.png              # 1280×640 Orven Dark Obsidian repository preview banner
 ├── docs/
 │   ├── .vitepress/                     # VitePress config & Orven Obsidian/Alabaster docs theme
