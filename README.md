@@ -8,7 +8,7 @@
 
 [![Download Windows Installer](https://img.shields.io/github/v/release/joyalsiby/FlowLedger?style=for-the-badge&logo=windows11&logoColor=white&label=Download%20Windows&color=10B981)](https://github.com/joyalsiby/FlowLedger/releases/latest)
 &nbsp;
-[![Read User Guide](https://img.shields.io/badge/User%20Guide-Explore%20Features-181717?style=for-the-badge&logo=bookstack&logoColor=white)](docs/README.md)
+[![Read User Guide](https://img.shields.io/badge/Documentation-Read%20Handbook-181717?style=for-the-badge&logo=bookstack&logoColor=white)](https://joyalsiby.github.io/FlowLedger/)
 
 <br />
 
@@ -18,7 +18,7 @@
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square&logo=tauri&logoColor=black)](docs/DEPENDENCIES.md)
 [![AI Bridge](https://img.shields.io/badge/AI%20Bridge-MCP%20%2B%20HTTP-0EA5E9?style=flat-square)](agent-bridge/SKILL.md)
 
-[**📖 User Docs**](docs/README.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
+[**📖 Docs Site**](https://joyalsiby.github.io/FlowLedger/) &nbsp;·&nbsp; [**📚 Repo Docs**](docs/README.md) &nbsp;·&nbsp; [**📝 Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**📦 Releases**](https://github.com/joyalsiby/FlowLedger/releases) &nbsp;·&nbsp; [**🤖 Agent Skill**](agent-bridge/SKILL.md) &nbsp;·&nbsp; [**🌐 joyalsiby.com**](https://joyalsiby.com)
 
 </div>
 
@@ -97,7 +97,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 </tr>
 </table>
 
-<p align="center"><a href="docs/README.md"><b>Explore the full User Documentation Handbook →</b></a></p>
+<p align="center"><a href="https://joyalsiby.github.io/FlowLedger/"><b>Explore the full User Documentation Website →</b></a> &nbsp;·&nbsp; <a href="docs/README.md">Browse in repo</a></p>
 
 ---
 
@@ -131,6 +131,10 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 # Run locally (Vite + SQLite WAL on http://localhost:1420)
 npm install
 npm run dev
+
+# Preview or build the VitePress User Documentation site locally
+npm run docs:dev
+npm run docs:build
 
 # Run automated Node SQLite/HTTP tests & build frontend (strict TS + Vite)
 npm test
@@ -198,8 +202,11 @@ FlowLedger/
 │   └── SKILL.md                        # AI Agent skill documentation
 ├── .github/
 │   ├── workflows/build-release.yml     # Automated Windows Tauri v2 build & GitHub Release pipeline
+│   ├── workflows/deploy-docs.yml       # Automated VitePress build & GitHub Pages deployment
 │   └── social-preview.png              # 1280×640 Orven Dark Obsidian repository preview banner
 ├── docs/
+│   ├── .vitepress/                     # VitePress config & Orven Obsidian/Alabaster docs theme
+│   ├── index.md                        # GitHub Pages documentation site homepage
 │   ├── README.md                       # Linked User Documentation Handbook home (11 topic guides)
 │   ├── getting-started.md              # Install, vault tour, sample data & first transaction
 │   ├── core-concepts.md                # 5 transaction types, rolling windows & currencies

@@ -1,0 +1,90 @@
+/* FlowLedger Orven Theme Tokens (Light Alabaster & Dark Obsidian + Emerald) */
+
+:root {
+  --vp-font-family-base: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --vp-font-family-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --vp-c-brand-1: #059669;
+  --vp-c-brand-2: #10b981;
+  --vp-c-brand-3: #047857;
+  --vp-c-brand-soft: rgba(16, 185, 129, 0.12);
+
+  --vp-c-bg: #f8fafc;
+  --vp-c-bg-alt: #f1f5f9;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f1f5f9;
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(135deg, #0f172a 0%, #059669 65%, #0ea5e9 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(14, 165, 233, 0.1) 45%, transparent 72%);
+  --vp-home-hero-image-filter: blur(44px);
+}
+
+.dark {
+  --vp-c-brand-1: #34d399;
+  --vp-c-brand-2: #10b981;
+  --vp-c-brand-3: #059669;
+  --vp-c-brand-soft: rgba(52, 211, 153, 0.14);
+
+  --vp-c-bg: #08090c;
+  --vp-c-bg-alt: #0d1016;
+  --vp-c-bg-elv: #13161d;
+  --vp-c-bg-soft: #11141b;
+
+  --vp-c-divider: rgba(255, 255, 255, 0.08);
+  --vp-c-gutter: rgba(255, 255, 255, 0.06);
+  --vp-c-border: rgba(255, 255, 255, 0.1);
+
+  --vp-home-hero-name-background: linear-gradient(135deg, #ffffff 10%, #34d399 65%, #38bdf8 100%);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(16, 185, 129, 0.28) 0%, rgba(56, 189, 248, 0.12) 48%, transparent 72%);
+}
+
+/* Display typography for headings & metrics */
+.VPHero .name,
+.VPHero .text,
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+/* Tabular numbers in docs tables */
+.vp-doc table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Orven tonal cards on Home feature grid */
+.VPFeature {
+  border: 1px solid var(--vp-c-divider) !important;
+  background-color: var(--vp-c-bg-elv) !important;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.VPFeature:hover {
+  border-color: var(--vp-c-brand-1) !important;
+}
+
+/* Clean pearl-inspired primary CTA on dark mode */
+.dark .VPButton.brand {
+  background: linear-gradient(180deg, #ffffff 0%, #e9ecf1 60%, #d4dae3 100%);
+  color: #090b0f;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.dark .VPButton.brand:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f8 65%, #dfe4ec 100%);
+  color: #090b0f;
+}
+
+/* Hide the GitHub-only top/bottom manual breadcrumb lines inside the VitePress web UI
+   since VitePress renders a native sidebar + prev/next footer */
+.vp-doc > div > p:first-child:has(a[href*="README"]) {
+  display: none;
+}
+
+.vp-doc > div > hr:last-of-type:has(+ p > a[href*="README"]),
+.vp-doc > div > hr:last-of-type + p:has(a[href*="README"]) {
+  display: none;
+}

@@ -164,7 +164,7 @@ export default defineConfig(async () => ({
         }
       : undefined,
     watch: {
-      ignored: ["**/src-tauri/**", "**/data/**"],
+      ignored: ["**/src-tauri/**", "**/data/**", "**/docs/.vitepress/**"],
     },
   },
 }));

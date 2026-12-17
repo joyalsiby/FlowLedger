@@ -38,7 +38,7 @@ FlowLedger provides two synchronized local bridges that read and write the exact
 }
 ```
 
-- You can also click **Copy `SKILL.md`** or **Save `SKILL.md` to Vault** to export a live skill guide pre-populated with your current **Bearer Token**, **Categories**, **Cards / Payment Methods**, and **Saved Sources**. (See also [agent-bridge/SKILL.md](../agent-bridge/SKILL.md).)
+- You can also click **Copy `SKILL.md`** or **Save `SKILL.md` to Vault** to export a live skill guide pre-populated with your current **Bearer Token**, **Categories**, **Cards / Payment Methods**, and **Saved Sources**. (See also [agent-bridge/SKILL.md](https://github.com/joyalsiby/FlowLedger/blob/main/agent-bridge/SKILL.md).)
 
 ---
 

@@ -31,13 +31,13 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 - **I want to pay off a credit card or Pay Later bill** → [Paying Off a Card Bill](credit-cards-and-pay-later.md#b-paying-off-a-card-bill-full-or-partial) · [Recording a Card Refund](credit-cards-and-pay-later.md#c-recording-a-credit-card-or-pay-later-refund)
 - **I want to edit or clean up existing entries** → [Double-Click & Right-Click Cell Editing](dashboard-and-ledger.md#5-editing-transactions-double-click--cell-aware-right-click) · [Bulk Selection](dashboard-and-ledger.md#6-on-demand-bulk-selection--batch-actions) · [Merging Duplicate Sources](sources-and-categories.md#merging-duplicate-sources)
 - **I want to move my data to Google Drive / OneDrive** → [Moving Your Storage Folder](settings-and-shortcuts.md#1-moving-your-storage-folder-cloud-sync-ready) · [Cloud-Safe Mirrors](import-export-and-backup.md#4-automatic-live-cloud-safe-mirrors)
-- **I want to connect an AI assistant** → [AI & Agents Setup](ai-agents.md#2-quick-setup-in-3-steps) · [Agent Skill Reference](../agent-bridge/SKILL.md)
+- **I want to connect an AI assistant** → [AI & Agents Setup](ai-agents.md#2-quick-setup-in-3-steps) · [Agent Skill Reference](https://github.com/joyalsiby/FlowLedger/blob/main/agent-bridge/SKILL.md)
 
 ---
 
 ## Other Documentation in This Repository
 
-- **[Main Project README](../README.md)** — Overview, downloads, architecture map, and local build commands
-- **[Changelog](../CHANGELOG.md)** — Chronological release history (`v0.1.0` → current)
+- **[Main Project README](https://github.com/joyalsiby/FlowLedger/blob/main/README.md)** — Overview, downloads, architecture map, and local build commands
+- **[Changelog](https://github.com/joyalsiby/FlowLedger/blob/main/CHANGELOG.md)** — Chronological release history (`v0.1.0` → current)
 - **[Dependencies & Architecture Record](DEPENDENCIES.md)** — Packages, Rust crates, ports, and storage file paths
-- **[Release Management Guide](../release/README.md)** — Versioning scheme (`X.X.XXX`) and Windows installer release pipeline
+- **[Release Management Guide](https://github.com/joyalsiby/FlowLedger/blob/main/release/README.md)** — Versioning scheme (`X.X.XXX`) and Windows installer release pipeline

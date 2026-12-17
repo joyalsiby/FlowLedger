@@ -2,6 +2,8 @@
 node_modules/
 dist/
 dist-ssr/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 *.local
 
 # Tauri & Rust Build Artifacts
