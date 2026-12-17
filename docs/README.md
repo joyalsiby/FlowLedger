@@ -38,7 +38,6 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 ## Other Documentation in This Repository
 
 - **[Main Project README](../README.md)** — Overview, downloads, architecture map, and local build commands
-- **[Quick-Reference User Guide](USER_GUIDE.md)** — Compact single-page overview linking into the handbook above
 - **[Changelog](../CHANGELOG.md)** — Chronological release history (`v0.1.0` → current)
 - **[Dependencies & Architecture Record](DEPENDENCIES.md)** — Packages, Rust crates, ports, and storage file paths
 - **[Release Management Guide](../release/README.md)** — Versioning scheme (`X.X.XXX`) and Windows installer release pipeline

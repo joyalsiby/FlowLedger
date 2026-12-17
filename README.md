@@ -212,7 +212,6 @@ FlowLedger/
 │   ├── ai-agents.md                    # Antigravity, Claude Code & Hermes MCP/HTTP setup
 │   ├── settings-and-shortcuts.md       # Vault migration, custom cards, zoom, updates & shortcuts
 │   ├── troubleshooting-and-faq.md      # Common questions, cloud sync & recovery
-│   ├── USER_GUIDE.md                   # Compact quick-reference pointer into docs/README.md
 │   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
 ├── tests/
 │   └── flowledger.test.mjs             # Automated Node SQLite, math, mirror & HTTP bridge test suite
