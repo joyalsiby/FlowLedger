@@ -178,8 +178,8 @@ npm run tauri build
 #   1s (+001 fix) | 10s (+010 polish) | 100s (+100 feature) | minor (+0.1.000) | major (+1.0.000)
 npm run version:bump -- 1s
 # Edit release/v<version>.md & CHANGELOG.md, commit, then push tag:
-git tag -a v1.0.301 -m "FlowLedger v1.0.301"
-git push origin main dev v1.0.301
+git tag -a v1.0.400 -m "FlowLedger v1.0.400"
+git push origin main dev v1.0.400
 ```
 
 ---
@@ -214,9 +214,10 @@ FlowLedger/
 │   │   ├── SubscriptionsView.tsx       # Recurring rules manager (Auto-log vs Remind & Confirm)
 │   │   ├── SourcesCategoriesView.tsx   # Source rename/merge/archive registry & Category LED budgets
 │   │   ├── AnalyticsBudgetsView.tsx    # Pacing diagnostics, trajectory & donut charts, rhythm matrix
-│   │   ├── ImportExportView.tsx        # CSV/XLSX column-mapping importer + CSV/XLSX/PDF/JSON export
+│   │   ├── StatementExporter.tsx       # Shared Export panel & top-bar Export modal (CSV/XLSX/PDF + Save As)
+│   │   ├── ImportExportView.tsx        # CSV/XLSX importer, unified exporter & multi-format Vault Backup/Restore
 │   │   ├── AiAgentsView.tsx            # Local HTTP bridge controls, MCP/SKILL.md export & audit log
-│   │   └── SettingsView.tsx            # Storage folder migration, custom cards, currency & sample data
+│   │   └── SettingsView.tsx            # Non-destructive vault switching, custom cards, currency & sample data
 │   ├── services/backend.ts             # 4-tier RPC layer (Tauri IPC → Vite SQLite → :7420 → Local)
 │   ├── utils/                          # mathEval.ts, formatters.ts, exporters.ts
 │   ├── types/index.ts                  # Shared TypeScript interfaces matching SQLite & Rust models
@@ -256,7 +257,7 @@ FlowLedger/
 │   └── flowledger.test.mjs             # Automated Node SQLite, math, mirror & HTTP bridge test suite
 ├── release/                            # X.X.XXX version.json, per-version release notes & builds/
 ├── scripts/                            # sync-version, generate-release-notes & Windows launchers
-└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.301)
+└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.400)
 ```
 
 </details>
@@ -268,7 +269,7 @@ FlowLedger/
 
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
-2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.301`).
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.400`).
 3. **[docs/README.md](docs/README.md)** — Structured, linked user documentation handbook covering every screen, financial rule, shortcut, and AI workflow.
 4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.

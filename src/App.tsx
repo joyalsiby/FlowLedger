@@ -64,7 +64,7 @@ import {
   formatCurrency,
   matchesDatePreset,
 } from "./utils/formatters";
-import { exportTransactionsToCsv } from "./utils/exporters";
+import { ExportModal } from "./components/StatementExporter";
 import {
   ActionButton,
   FlowLedgerLogo,
@@ -175,6 +175,7 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [releaseNotesOpen, setReleaseNotesOpen] = useState<boolean>(false);
+  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [updateState, setUpdateState] = useState<UpdateCheckState>({
     status: "idle",
     checkedAt: null,
@@ -1143,12 +1144,9 @@ export function App() {
       },
       {
         id: "ws-export-csv",
-        label: "Export CSV",
+        label: "Export Statement...",
         icon: <Download className="w-3.5 h-3.5" />,
-        onSelect: () => {
-          exportTransactionsToCsv(filteredTransactions);
-          showToast("Exported current transactions to CSV.");
-        },
+        onSelect: () => setExportModalOpen(true),
       },
       {
         id: "ws-sync",
@@ -1748,16 +1746,8 @@ export function App() {
                 variant="pearl"
                 size="sm"
                 className={`h-8 ${logicalMainWidth < 500 ? "w-8 !p-0" : ""}`}
-                onClick={() => {
-                  if (activeTab === "export") {
-                    exportTransactionsToCsv(filteredTransactions);
-                    showToast("Exported current transactions to CSV.");
-                  } else {
-                    navigateToTab("export");
-                    showToast("Opened Statement & Report Exporter.");
-                  }
-                }}
-                title="Open Export Suite or Quick-Export CSV"
+                onClick={() => setExportModalOpen(true)}
+                title="Export Statement (CSV, Excel, PDF)..."
                 aria-label="Export"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
@@ -2098,6 +2088,17 @@ export function App() {
                   setSnapshot(s);
                 }, `Database restored (${mode} mode).`);
               }}
+              onRestoreVaultBackup={async (sourcePath, sourceKind, mode) => {
+                await runMutation(async () => {
+                  const s = await backendService.restoreVaultBackup(
+                    sourcePath,
+                    sourceKind,
+                    mode
+                  );
+                  setSnapshot(s);
+                }, `Vault restored (${mode} mode).`);
+              }}
+              onNotify={showToast}
             />
           )}
 
@@ -2176,9 +2177,15 @@ export function App() {
               onUpdateSettings={handleUpdateSettings}
               onMigrateStorageFolder={async (newPath) => {
                 await runMutation(async () => {
-                  const s = await backendService.migrateStorageFolder(newPath);
+                  const s = await backendService.switchStorageFolder(newPath);
                   setSnapshot(s);
-                }, `Migrated storage folder to ${newPath}`);
+                  try {
+                    const st = await backendService.getAgentBridgeStatus(
+                      s.settings.agentApiPort || 7420
+                    );
+                    setBridgeStatus(st);
+                  } catch {}
+                }, `Switched storage folder to ${newPath}`);
               }}
               onSavePaymentMethod={async (params) => {
                 await runMutation(async () => {
@@ -2256,10 +2263,7 @@ export function App() {
             ? handleStopBridge()
             : handleStartBridge(snapshot.settings.agentApiPort || 7420)
         }
-        onExportCsv={() => {
-          exportTransactionsToCsv(filteredTransactions);
-          showToast("Exported current transactions to CSV.");
-        }}
+        onExportCsv={() => setExportModalOpen(true)}
         onSyncNow={async () => {
           await refreshAll();
           showToast("Synced SQLite WAL database & mirror files.");
@@ -2269,6 +2273,16 @@ export function App() {
           setReleaseNotesOpen(true);
           checkForUpdates(false);
         }}
+      />
+
+      {/* Unified Export Statement Overlay Modal */}
+      <ExportModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        snapshot={snapshot}
+        initialFilters={filters}
+        onOpenImportExportView={() => setActiveTab("export")}
+        onNotify={showToast}
       />
 
       {/* Release Notes & Update Checker Modal */}

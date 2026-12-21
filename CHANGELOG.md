@@ -1,6 +1,25 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.301 Uniform UI Zoom Scaling & Control Height Alignment**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.400 12-Hour Ledger Time, Non-Destructive Vault Switching, Unified Native-Dialog Exporter & Full Multi-Format Backup/Restore**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.400] — 2026-12-21: 12-Hour Ledger Time, Non-Destructive Vault Switching, Unified Native-Dialog Exporter & Full Multi-Format Backup/Restore
+
+- **12-Hour Ledger Time Display (`src/utils/formatters.ts`)**:
+  - Added `formatTime12Hour` and updated `formatDateTimeDisplay` to display times in 12-hour `h:mm AM/PM` format (e.g., `3:28 PM`, `12:05 AM`) across desktop ledger rows, narrow responsive ledger cards, right-click summary copies, and printable A4 PDF statements.
+- **Non-Destructive Storage Folder Switching (`src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, `agent-bridge/http-bridge.mjs`, `src/services/backend.ts`, `src/components/SettingsView.tsx`, `src/App.tsx`)**:
+  - Replaced forced file-migration copy logic with direct, non-destructive vault switching (`switch_storage_folder`): switching to an empty folder starts a fresh empty vault while retaining all previous data untouched in the old folder, and pointing to a folder with an existing `expenses.db` loads that folder's data directly without overwriting it.
+  - Cleanly flushes WAL checkpoints and mirrors on the previous folder before detaching, validates `PRAGMA integrity_check` on the target vault before persisting `bootstrap_config.json`, prevents `localStorage` from overriding the backend's active storage path, and refreshes the AI Agent Bridge status/token on switch.
+- **Native Windows Save/Open Dialogs & Unified Export Modal (`agent-bridge/pick-folder.ps1`, `src-tauri/src/commands.rs`, `vite.config.ts`, `src/utils/exporters.ts`, `src/components/StatementExporter.tsx`, `src/components/ImportExportView.tsx`, `src/App.tsx`, `src/components/CommandPalette.tsx`)**:
+  - Added native Windows Save As and Open File dialogs across both Tauri v2 (`@tauri-apps/plugin-dialog` + `save_export_file` IPC) and the local Vite desktop bridge (`pick-folder.ps1` with `-Mode folder|save|open`, DPI awareness, and foreground focus), replacing silent browser Downloads folder dumps.
+  - Built a single shared `StatementExporterPanel` (filters, 4-card live totals, format dropdown for `.csv` / `.xlsx` / `.pdf`, and primary Save As button) reused both inline in **Import, Export & Backup** and inside the new **ExportModal** overlay opened by the top-bar **Export** button, workspace context menu, and `Ctrl+K` Command Palette.
+- **Complete Multi-Format Vault Backup & Restore (`src-tauri/src/db.rs`, `src-tauri/src/mirror.rs`, `src-tauri/src/commands.rs`, `agent-bridge/http-bridge.mjs`, `src/components/ImportExportView.tsx`)**:
+  - Added `create_vault_backup` supporting three full-data formats via dropdown: **Full Vault Folder** (`expenses.db` + `expenses_mirror.json` + `expenses_mirror.csv`), standalone **SQLite Database (`.db`)** via atomic `VACUUM INTO`, and **Full JSON Backup (`.json`)**.
+  - Added `restore_vault_backup` supporting **`.db` files**, **`.json` files**, and **Full Vault Folders** in both `Merge` and `Replace` modes with automatic `pre_restore_backup_*.db` safety snapshots and SQLite integrity/schema validation.
+  - Upgraded backup/mirror snapshot loaders and lossless 7-table restore across Rust and Node so every format carries 100% of vault data (all categories, payment methods, sources including `isArchived`, subscriptions, transactions including deleted-source/instrument fallbacks, complete uncapped `agent_audit_log`, and app settings).
+- **Automated Tests & Docs (`tests/flowledger.test.mjs`, `src-tauri/src/commands.rs`, `docs/*.md`, `README.md`)**:
+  - Added Node and Rust tests covering non-destructive vault switching, multi-format backup & restore round-trips (folder, `.db`, `.json`, `merge` & `replace`), `save_export_file` extension allowlisting, and external HTTP RPC blocking.
 
 ---
 

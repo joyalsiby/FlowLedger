@@ -40,7 +40,7 @@ On first launch, FlowLedger creates your personal local vault automatically:
 └── expenses_mirror.csv      # Auto-updated Excel-ready CSV mirror (UTF-8 BOM)
 ```
 
-- **Zero accounts or cloud lock-in:** Your financial data never leaves your PC unless you choose to move your storage folder into a synced folder like Google Drive, OneDrive, or Dropbox (see [Settings & Shortcuts → Moving Your Storage Folder](settings-and-shortcuts.md#1-moving-your-storage-folder-cloud-sync-ready)).
+- **Zero accounts or cloud lock-in:** Your financial data never leaves your PC unless you point your storage folder to a synced folder like Google Drive, OneDrive, Proton Drive, or Dropbox (see [Settings & Shortcuts → Switching Your Storage Folder](settings-and-shortcuts.md#1-switching-your-storage-folder-multi-vault--cloud-sync-ready)).
 - **Automatic legacy migration:** If you upgraded from an older build stored in `%APPDATA%\ExpenseCalculator`, FlowLedger carries your vault over automatically on startup.
 
 ---

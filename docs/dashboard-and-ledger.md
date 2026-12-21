@@ -88,7 +88,7 @@ Above the ledger table, combine as many filters as you need:
 - **Search (`Ctrl+F`):** Matches across Source, Category, Payment Instrument, Settled Card, Notes, and Amount.
 - **Dropdown Filters:** `Type`, `Category`, `Source`, and `Instrument`.
 - **`Recurring` toggle:** Show only transactions generated from subscription rules.
-- **Sorting:** Click `Source`, `Date & Time`, `Type`, `Category`, or `Amount` column headers to sort ascending/descending. When sorted by **Date & Time**, rows are automatically grouped under clean date dividers (`Today`, `Yesterday`, formatted dates) with per-day entry counts and spend/income subtotals.
+- **Sorting:** Click `Source`, `Date & Time`, `Type`, `Category`, or `Amount` column headers to sort ascending/descending. When sorted by **Date & Time**, rows are automatically grouped under clean date dividers (`Today`, `Yesterday`, formatted dates) with per-day entry counts, spend/income subtotals, and crisp 12-hour times (`3:28 PM`).
 - **Pagination:** Choose `25 / page`, `50 / page`, `100 / page`, or `All (500)` at the bottom.
 - **Reset Filters:** Clears table filters while preserving your active time window.
 

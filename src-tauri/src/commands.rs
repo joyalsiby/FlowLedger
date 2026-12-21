@@ -3,7 +3,7 @@ use crate::agent_api::{
     AgentServerController,
 };
 use crate::db::*;
-use crate::mirror::{write_mirrors_now, MirrorCoordinator};
+use crate::mirror::{write_mirrors_from_conn_to_dir, write_mirrors_now, MirrorCoordinator};
 use crate::models::*;
 use crate::seed::{clear_sample_data, load_sample_data};
 use chrono::{Datelike, Duration, Local, NaiveDate};
@@ -688,10 +688,13 @@ pub fn update_settings(
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-pub fn migrate_storage_folder(
-    state: State<'_, AppState>,
-    new_folder_path: String,
+/// Non-destructive folder switch:
+/// - Flushes and preserves the previous folder's vault completely untouched.
+/// - Opens the target folder's existing `expenses.db` if present, or initializes a fresh empty vault if empty.
+/// - Never copies or overwrites data between folders.
+fn switch_to_storage_folder_impl(
+    state: &AppState,
+    new_folder_path: &str,
 ) -> Result<FullDatabaseSnapshot, String> {
     let old_folder = state.current_folder();
     let trimmed = new_folder_path
@@ -703,39 +706,32 @@ pub fn migrate_storage_folder(
     }
     let new_folder = PathBuf::from(trimmed);
     if new_folder == old_folder {
-        let conn = open_db(&old_folder).map_err(|e| e.to_string())?;
+        let mut conn = open_db(&old_folder).map_err(|e| e.to_string())?;
+        let _ = process_due_auto_subscriptions(&mut conn);
         return load_full_snapshot(&conn, &old_folder).map_err(|e| e.to_string());
     }
 
     state.mirror.cancel_pending();
-    fs::create_dir_all(&new_folder).map_err(|e| e.to_string())?;
 
-    // 1. Flush WAL checkpoint on existing DB
-    {
-        let old_conn = open_db(&old_folder).map_err(|e| e.to_string())?;
-        old_conn
-            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
-            .map_err(|e| e.to_string())?;
-    }
-
-    // 2. Preserve any existing DB at target folder + clear stale destination WAL/SHM before copying
-    let old_db = old_folder.join("expenses.db");
-    let new_db = new_folder.join("expenses.db");
-    if old_db.exists() {
-        if new_db.exists() {
-            let backup_name = format!(
-                "pre_migration_backup_{}.db",
-                Local::now().format("%Y%m%d_%H%M%S")
-            );
-            let _ = fs::copy(&new_db, new_folder.join(backup_name));
+    // 1. Cleanly flush WAL & mirrors on the previous folder so all prior data stays intact there
+    if old_folder.join("expenses.db").exists() {
+        if let Ok(old_conn) = open_db(&old_folder) {
+            let _ = write_mirrors_from_conn_to_dir(&old_conn, &old_folder, &old_folder);
+            let _ = old_conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
         }
-        let _ = fs::remove_file(new_folder.join("expenses.db-wal"));
-        let _ = fs::remove_file(new_folder.join("expenses.db-shm"));
-        fs::copy(&old_db, &new_db).map_err(|e| e.to_string())?;
     }
 
-    // 3. Verify integrity on the migrated DB
-    let new_conn = open_db(&new_folder).map_err(|e| e.to_string())?;
+    // 2. Ensure destination folder exists, then open existing DB or initialize a fresh empty DB
+    fs::create_dir_all(&new_folder).map_err(|e| e.to_string())?;
+    let mut new_conn = open_db(&new_folder).map_err(|e| {
+        format!(
+            "Could not open FlowLedger database in '{}': {}",
+            new_folder.display(),
+            e
+        )
+    })?;
+
+    // 3. Verify integrity before committing the folder switch
     let integrity: String = new_conn
         .query_row("PRAGMA integrity_check;", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
@@ -743,7 +739,7 @@ pub fn migrate_storage_folder(
         return Err(format!("Database integrity check failed: {}", integrity));
     }
 
-    // 4. Persist new bootstrap config & write mirrors immediately
+    // 4. Persist active storage folder in bootstrap_config.json & AppState
     set_configured_storage_folder(&new_folder).map_err(|e| e.to_string())?;
     {
         let mut lock = state
@@ -752,9 +748,27 @@ pub fn migrate_storage_folder(
             .unwrap_or_else(|e| e.into_inner());
         *lock = new_folder.clone();
     }
-    let _ = write_mirrors_now(&new_folder);
+
+    let _ = process_due_auto_subscriptions(&mut new_conn);
+    let _ = write_mirrors_from_conn_to_dir(&new_conn, &new_folder, &new_folder);
 
     load_full_snapshot(&new_conn, &new_folder).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn switch_storage_folder(
+    state: State<'_, AppState>,
+    new_folder_path: String,
+) -> Result<FullDatabaseSnapshot, String> {
+    switch_to_storage_folder_impl(&state, &new_folder_path)
+}
+
+#[tauri::command]
+pub fn migrate_storage_folder(
+    state: State<'_, AppState>,
+    new_folder_path: String,
+) -> Result<FullDatabaseSnapshot, String> {
+    switch_to_storage_folder_impl(&state, &new_folder_path)
 }
 
 #[tauri::command]
@@ -846,11 +860,19 @@ pub fn restore_snapshot_into_conn(
              DELETE FROM agent_audit_log;",
         )
         .map_err(|e| e.to_string())?;
+        if !snapshot.categories.is_empty() {
+            tx.execute("DELETE FROM categories", [])
+                .map_err(|e| e.to_string())?;
+        }
+        if !snapshot.payment_methods.is_empty() {
+            tx.execute("DELETE FROM payment_methods", [])
+                .map_err(|e| e.to_string())?;
+        }
     }
 
     // 1. Categories
     for cat in &snapshot.categories {
-        tx.execute(
+        let _ = tx.execute(
             "INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(id) DO UPDATE SET
@@ -867,13 +889,12 @@ pub fn restore_snapshot_into_conn(
                 cat.icon,
                 cat.monthly_budget
             ],
-        )
-        .map_err(|e| e.to_string())?;
+        );
     }
 
     // 2. Payment Methods
     for pm in &snapshot.payment_methods {
-        tx.execute(
+        let _ = tx.execute(
             "INSERT INTO payment_methods (id, name, method_group, is_active)
              VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(id) DO UPDATE SET
@@ -886,8 +907,7 @@ pub fn restore_snapshot_into_conn(
                 pm.method_group,
                 if pm.is_active { 1 } else { 0 }
             ],
-        )
-        .map_err(|e| e.to_string())?;
+        );
     }
 
     // 3. Sources (preserve archived state and defaults)
@@ -904,7 +924,7 @@ pub fn restore_snapshot_into_conn(
             )
             .is_ok()
         });
-        tx.execute(
+        let _ = tx.execute(
             "INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
              VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT(id) DO UPDATE SET
@@ -919,8 +939,7 @@ pub fn restore_snapshot_into_conn(
                 valid_pm,
                 if src.is_archived { 1 } else { 0 }
             ],
-        )
-        .map_err(|e| e.to_string())?;
+        );
     }
 
     // 4. Subscriptions
@@ -974,38 +993,174 @@ pub fn restore_snapshot_into_conn(
         .map_err(|e| e.to_string())?;
     }
 
-    // 5. Transactions
+    // 5. Transactions (lossless: preserves exact IDs, pending_delete, and source_fallback / pm_fallback)
+    let has_full_sources = !snapshot.sources.is_empty() || mode == "replace";
     for item in &snapshot.transactions {
-        let input = SaveTransactionInput {
-            id: Some(item.id.clone()),
-            timestamp: item.timestamp.clone(),
-            amount: item.amount,
-            raw_expression: item.raw_expression.clone(),
-            currency: Some(item.currency.clone()),
-            tx_type: item.tx_type.clone(),
-            source_name: item.source_name.clone(),
-            category_id: item.category_id.clone(),
-            category_name: Some(item.category_name.clone()),
-            payment_method_id: item.payment_method_id.clone(),
-            payment_method_name: Some(item.payment_method_name.clone()),
-            settles_method_id: item.settles_method_id.clone(),
-            settles_method_name: item.settles_method_name.clone(),
-            subscription_id: item.subscription_id.clone(),
-            notes: Some(item.notes.clone()),
-            created_by: Some(item.created_by.clone()),
-            create_subscription: None,
-        };
-        upsert_transaction(&tx, &input).map_err(|e| e.to_string())?;
-        if item.pending_delete {
+        if has_full_sources {
+            let resolved_src_id: Option<String> = item
+                .source_id
+                .as_deref()
+                .filter(|sid| {
+                    tx.query_row("SELECT 1 FROM sources WHERE id = ?1", params![sid], |_| Ok(()))
+                        .is_ok()
+                })
+                .map(String::from)
+                .or_else(|| {
+                    tx.query_row(
+                        "SELECT id FROM sources WHERE name = ?1 COLLATE NOCASE",
+                        params![item.source_name.trim()],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                });
+            let source_fallback: Option<String> = if resolved_src_id.is_none() {
+                let s = item.source_name.trim();
+                if s.is_empty() { None } else { Some(s.to_string()) }
+            } else {
+                None
+            };
+
+            let resolved_cat_id: Option<String> = item
+                .category_id
+                .as_deref()
+                .filter(|cid| {
+                    tx.query_row("SELECT 1 FROM categories WHERE id = ?1", params![cid], |_| Ok(()))
+                        .is_ok()
+                })
+                .map(String::from)
+                .or_else(|| {
+                    tx.query_row(
+                        "SELECT id FROM categories WHERE name = ?1 COLLATE NOCASE",
+                        params![item.category_name.trim()],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                });
+
+            let resolved_pm_id: Option<String> = item
+                .payment_method_id
+                .as_deref()
+                .filter(|pid| {
+                    tx.query_row(
+                        "SELECT 1 FROM payment_methods WHERE id = ?1",
+                        params![pid],
+                        |_| Ok(()),
+                    )
+                    .is_ok()
+                })
+                .map(String::from)
+                .or_else(|| {
+                    tx.query_row(
+                        "SELECT id FROM payment_methods WHERE name = ?1 COLLATE NOCASE",
+                        params![item.payment_method_name.trim()],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                });
+            let pm_fallback: Option<String> = if resolved_pm_id.is_none() {
+                let p = item.payment_method_name.trim();
+                if p.is_empty() { None } else { Some(p.to_string()) }
+            } else {
+                None
+            };
+
+            let resolved_settles_id: Option<String> = item
+                .settles_method_id
+                .as_deref()
+                .filter(|sid| {
+                    tx.query_row(
+                        "SELECT 1 FROM payment_methods WHERE id = ?1",
+                        params![sid],
+                        |_| Ok(()),
+                    )
+                    .is_ok()
+                })
+                .map(String::from)
+                .or_else(|| {
+                    item.settles_method_name.as_deref().and_then(|sname| {
+                        tx.query_row(
+                            "SELECT id FROM payment_methods WHERE name = ?1 COLLATE NOCASE",
+                            params![sname.trim()],
+                            |r| r.get::<_, String>(0),
+                        )
+                        .ok()
+                    })
+                });
+
             tx.execute(
-                "UPDATE transactions SET pending_delete = 1 WHERE id = ?1",
-                params![item.id],
+                "INSERT INTO transactions (
+                    id, timestamp, amount, raw_expression, currency, tx_type,
+                    source_id, category_id, payment_method_id, settles_method_id,
+                    subscription_id, notes, created_by, pending_delete, source_fallback, pm_fallback
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+                ON CONFLICT(id) DO UPDATE SET
+                    timestamp = excluded.timestamp,
+                    amount = excluded.amount,
+                    raw_expression = excluded.raw_expression,
+                    currency = excluded.currency,
+                    tx_type = excluded.tx_type,
+                    source_id = excluded.source_id,
+                    category_id = excluded.category_id,
+                    payment_method_id = excluded.payment_method_id,
+                    settles_method_id = excluded.settles_method_id,
+                    subscription_id = excluded.subscription_id,
+                    notes = excluded.notes,
+                    created_by = excluded.created_by,
+                    pending_delete = excluded.pending_delete,
+                    source_fallback = excluded.source_fallback,
+                    pm_fallback = excluded.pm_fallback",
+                params![
+                    item.id,
+                    item.timestamp,
+                    item.amount,
+                    item.raw_expression,
+                    item.currency,
+                    item.tx_type,
+                    resolved_src_id,
+                    resolved_cat_id,
+                    resolved_pm_id,
+                    resolved_settles_id,
+                    item.subscription_id,
+                    item.notes,
+                    item.created_by,
+                    if item.pending_delete { 1 } else { 0 },
+                    source_fallback,
+                    pm_fallback,
+                ],
             )
             .map_err(|e| e.to_string())?;
+        } else {
+            let input = SaveTransactionInput {
+                id: Some(item.id.clone()),
+                timestamp: item.timestamp.clone(),
+                amount: item.amount,
+                raw_expression: item.raw_expression.clone(),
+                currency: Some(item.currency.clone()),
+                tx_type: item.tx_type.clone(),
+                source_name: item.source_name.clone(),
+                category_id: item.category_id.clone(),
+                category_name: Some(item.category_name.clone()),
+                payment_method_id: item.payment_method_id.clone(),
+                payment_method_name: Some(item.payment_method_name.clone()),
+                settles_method_id: item.settles_method_id.clone(),
+                settles_method_name: item.settles_method_name.clone(),
+                subscription_id: item.subscription_id.clone(),
+                notes: Some(item.notes.clone()),
+                created_by: Some(item.created_by.clone()),
+                create_subscription: None,
+            };
+            upsert_transaction(&tx, &input).map_err(|e| e.to_string())?;
+            if item.pending_delete {
+                tx.execute(
+                    "UPDATE transactions SET pending_delete = 1 WHERE id = ?1",
+                    params![item.id],
+                )
+                .map_err(|e| e.to_string())?;
+            }
         }
     }
 
-    // Re-apply archived flags from backup sources (since upsert_transaction on new txs unarchives sources)
+    // Re-apply archived flags from backup sources
     for src in &snapshot.sources {
         if src.is_archived {
             let _ = tx.execute(
@@ -1055,6 +1210,25 @@ pub fn restore_snapshot_into_conn(
                 [],
             );
         }
+        set_setting(&tx, "global_hotkey", &s.global_hotkey).map_err(|e| e.to_string())?;
+        set_setting(
+            &tx,
+            "agent_api_enabled",
+            if s.agent_api_enabled { "true" } else { "false" },
+        )
+        .map_err(|e| e.to_string())?;
+        set_setting(&tx, "agent_api_port", &s.agent_api_port.to_string())
+            .map_err(|e| e.to_string())?;
+        set_setting(
+            &tx,
+            "require_delete_confirmation",
+            if s.require_delete_confirmation {
+                "true"
+            } else {
+                "false"
+            },
+        )
+        .map_err(|e| e.to_string())?;
         set_setting(
             &tx,
             "sample_data_loaded",
@@ -1067,6 +1241,359 @@ pub fn restore_snapshot_into_conn(
     Ok(())
 }
 
+fn create_safety_backup_in_folder(folder: &Path) -> Result<(), String> {
+    let db_file = folder.join("expenses.db");
+    if !db_file.exists() {
+        return Ok(());
+    }
+    let pre_conn = open_db(folder).map_err(|e| e.to_string())?;
+    let _ = pre_conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    let safety_path = folder.join(format!(
+        "pre_restore_backup_{}.db",
+        Local::now().format("%Y%m%d_%H%M%S")
+    ));
+    let _ = fs::remove_file(&safety_path);
+    if pre_conn
+        .execute("VACUUM INTO ?1", params![safety_path.to_string_lossy().to_string()])
+        .is_err()
+    {
+        drop(pre_conn);
+        fs::copy(&db_file, &safety_path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn is_sqlite_file(path: &Path) -> bool {
+    let mut header = [0u8; 16];
+    if let Ok(mut f) = fs::File::open(path) {
+        if f.read_exact(&mut header).is_ok() {
+            return &header == b"SQLite format 3\0";
+        }
+    }
+    false
+}
+
+fn validate_sqlite_backup_db(temp_db_path: &Path) -> Result<(), String> {
+    let conn = rusqlite::Connection::open(temp_db_path)
+        .map_err(|e| format!("Could not open SQLite backup: {}", e))?;
+    let integrity: String = conn
+        .query_row("PRAGMA integrity_check;", [], |r| r.get(0))
+        .map_err(|e| format!("Backup integrity check failed: {}", e))?;
+    if integrity.to_lowercase() != "ok" {
+        return Err(format!("SQLite backup integrity check failed: {}", integrity));
+    }
+    for required in ["transactions", "categories", "payment_methods"] {
+        let exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                params![required],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        if exists == 0 {
+            return Err(format!(
+                "Selected SQLite database is not a valid FlowLedger vault (missing '{}' table).",
+                required
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn create_vault_backup_in_dir(
+    active_folder: &Path,
+    format: &str,
+    target_path: &str,
+) -> Result<String, String> {
+    let trimmed = target_path
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim();
+    if trimmed.is_empty() {
+        return Err("Backup destination path cannot be empty.".into());
+    }
+
+    let conn = open_db(active_folder).map_err(|e| e.to_string())?;
+    let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+
+    match format {
+        "folder" => {
+            let parent = PathBuf::from(trimmed);
+            fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+            let folder_name = format!(
+                "FlowLedger-Backup-{}",
+                Local::now().format("%Y-%m-%d_%H%M%S")
+            );
+            let backup_dir = parent.join(folder_name);
+            fs::create_dir_all(&backup_dir).map_err(|e| e.to_string())?;
+
+            let db_dest = backup_dir.join("expenses.db");
+            let _ = fs::remove_file(&db_dest);
+            conn.execute(
+                "VACUUM INTO ?1",
+                params![db_dest.to_string_lossy().to_string()],
+            )
+            .map_err(|e| format!("Failed to write SQLite database backup: {}", e))?;
+
+            write_mirrors_from_conn_to_dir(&conn, active_folder, &backup_dir)?;
+            Ok(backup_dir.to_string_lossy().to_string())
+        }
+        "db" => {
+            let mut dest = PathBuf::from(trimmed);
+            if dest.extension().and_then(|s| s.to_str()).map(|s| s.to_ascii_lowercase()).as_deref() != Some("db") {
+                dest.set_extension("db");
+            }
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let _ = fs::remove_file(&dest);
+            let _ = fs::remove_file(format!("{}-wal", dest.to_string_lossy()));
+            let _ = fs::remove_file(format!("{}-shm", dest.to_string_lossy()));
+            conn.execute(
+                "VACUUM INTO ?1",
+                params![dest.to_string_lossy().to_string()],
+            )
+            .map_err(|e| format!("Failed to export SQLite database: {}", e))?;
+            Ok(dest.to_string_lossy().to_string())
+        }
+        "json" => {
+            let mut dest = PathBuf::from(trimmed);
+            if dest.extension().and_then(|s| s.to_str()).map(|s| s.to_ascii_lowercase()).as_deref() != Some("json") {
+                dest.set_extension("json");
+            }
+            if let Some(parent) = dest.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            let mut snapshot =
+                load_backup_snapshot(&conn, active_folder).map_err(|e| e.to_string())?;
+            snapshot.settings.agent_api_token = None;
+            let json_str = serde_json::to_string_pretty(&snapshot).map_err(|e| e.to_string())?;
+            fs::write(&dest, json_str).map_err(|e| e.to_string())?;
+            Ok(dest.to_string_lossy().to_string())
+        }
+        _ => Err(format!("Unsupported backup format '{}'.", format)),
+    }
+}
+
+pub fn restore_vault_backup_into_folder(
+    active_folder: &Path,
+    source_path: &str,
+    source_kind: &str, // "file" | "folder"
+    mode: &str,        // "merge" | "replace"
+) -> Result<FullDatabaseSnapshot, String> {
+    let trimmed = source_path
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim();
+    if trimmed.is_empty() {
+        return Err("Backup source path cannot be empty.".into());
+    }
+    let src = PathBuf::from(trimmed);
+    if !src.exists() {
+        return Err(format!("Backup source '{}' was not found.", src.display()));
+    }
+
+    // Resolve actual artifact file (.db or .json)
+    let resolved_file: PathBuf = if source_kind == "folder" || src.is_dir() {
+        let db_candidate = src.join("expenses.db");
+        let mirror_json = src.join("expenses_mirror.json");
+        if db_candidate.is_file() {
+            db_candidate
+        } else if mirror_json.is_file() {
+            mirror_json
+        } else {
+            // Check for a single .db or .json file inside the folder
+            let mut db_files = Vec::new();
+            let mut json_files = Vec::new();
+            if let Ok(entries) = fs::read_dir(&src) {
+                for entry in entries.flatten() {
+                    let p = entry.path();
+                    if !p.is_file() {
+                        continue;
+                    }
+                    match p
+                        .extension()
+                        .and_then(|s| s.to_str())
+                        .map(|s| s.to_ascii_lowercase())
+                        .as_deref()
+                    {
+                        Some("db") => db_files.push(p),
+                        Some("json") => json_files.push(p),
+                        _ => {}
+                    }
+                }
+            }
+            if let Some(p) = db_files.into_iter().next() {
+                p
+            } else if let Some(p) = json_files.into_iter().next() {
+                p
+            } else {
+                return Err(
+                    "Selected folder does not contain expenses.db or expenses_mirror.json.".into(),
+                );
+            }
+        }
+    } else {
+        src
+    };
+
+    let ext = resolved_file
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    if ext == "db" || is_sqlite_file(&resolved_file) {
+        // Copy source .db into temp file so we never touch or mutate the user's backup file
+        let tmp_db = std::env::temp_dir().join(format!(
+            "flowledger_restore_{}.db",
+            Uuid::new_v4().simple()
+        ));
+        fs::copy(&resolved_file, &tmp_db)
+            .map_err(|e| format!("Failed to read SQLite backup file: {}", e))?;
+
+        let restore_result: Result<FullDatabaseSnapshot, String> = (|| {
+            validate_sqlite_backup_db(&tmp_db)?;
+            create_safety_backup_in_folder(active_folder)?;
+
+            if mode == "replace" {
+                let existing_token = open_db(active_folder)
+                    .ok()
+                    .and_then(|c| get_setting(&c, "agent_api_token"))
+                    .filter(|t| !t.trim().is_empty());
+
+                // Produce a clean standalone copy via VACUUM INTO from the validated temp DB
+                let staged = active_folder.join(format!(
+                    "expenses_restore_stage_{}.db",
+                    Uuid::new_v4().simple()
+                ));
+                {
+                    let src_conn = rusqlite::Connection::open(&tmp_db)
+                        .map_err(|e| format!("Failed to open backup DB: {}", e))?;
+                    src_conn
+                        .execute("VACUUM INTO ?1", params![staged.to_string_lossy().to_string()])
+                        .map_err(|e| format!("Failed to stage SQLite backup: {}", e))?;
+                }
+
+                let live_db = active_folder.join("expenses.db");
+                let _ = fs::remove_file(active_folder.join("expenses.db-wal"));
+                let _ = fs::remove_file(active_folder.join("expenses.db-shm"));
+                if fs::rename(&staged, &live_db).is_err() {
+                    fs::copy(&staged, &live_db).map_err(|e| e.to_string())?;
+                    let _ = fs::remove_file(&staged);
+                }
+
+                let conn = open_db(active_folder).map_err(|e| e.to_string())?;
+                if let Some(tok) = existing_token {
+                    let _ = set_setting(&conn, "agent_api_token", &tok);
+                }
+                let _ = write_mirrors_from_conn_to_dir(&conn, active_folder, active_folder);
+                load_full_snapshot(&conn, active_folder).map_err(|e| e.to_string())
+            } else {
+                // Merge mode: read complete 7-table snapshot from backup DB and merge atomically
+                let backup_snap = {
+                    let src_conn = rusqlite::Connection::open(&tmp_db)
+                        .map_err(|e| format!("Failed to open backup DB: {}", e))?;
+                    init_schema(&src_conn).map_err(|e| e.to_string())?;
+                    load_backup_snapshot(&src_conn, active_folder).map_err(|e| e.to_string())?
+                };
+                let mut conn = open_db(active_folder).map_err(|e| e.to_string())?;
+                restore_snapshot_into_conn(&mut conn, &backup_snap, "merge")?;
+                let _ = write_mirrors_from_conn_to_dir(&conn, active_folder, active_folder);
+                load_full_snapshot(&conn, active_folder).map_err(|e| e.to_string())
+            }
+        })();
+
+        let _ = fs::remove_file(&tmp_db);
+        let _ = fs::remove_file(format!("{}-wal", tmp_db.to_string_lossy()));
+        let _ = fs::remove_file(format!("{}-shm", tmp_db.to_string_lossy()));
+        restore_result
+    } else {
+        let raw_json = fs::read_to_string(&resolved_file)
+            .map_err(|e| format!("Failed to read JSON backup file: {}", e))?;
+        let snapshot: FullDatabaseSnapshot =
+            serde_json::from_str(&raw_json).map_err(|e| format!("Invalid backup JSON: {}", e))?;
+        create_safety_backup_in_folder(active_folder)?;
+        let mut conn = open_db(active_folder).map_err(|e| e.to_string())?;
+        restore_snapshot_into_conn(&mut conn, &snapshot, mode)?;
+        let _ = write_mirrors_from_conn_to_dir(&conn, active_folder, active_folder);
+        load_full_snapshot(&conn, active_folder).map_err(|e| e.to_string())
+    }
+}
+
+fn decode_base64_bytes(input: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity((input.len() * 3) / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u8 = 0;
+    for b in input.bytes() {
+        let val: u8 = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            b' ' | b'\n' | b'\r' | b'\t' => continue,
+            _ => return Err("Invalid base64 payload.".into()),
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn save_export_file(file_path: String, content_base64: String) -> Result<String, String> {
+    let trimmed = file_path
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
+        .trim();
+    if trimmed.is_empty() {
+        return Err("Export file path cannot be empty.".into());
+    }
+    let dest = PathBuf::from(trimmed);
+    let ext = dest
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !matches!(ext.as_str(), "csv" | "xlsx" | "pdf" | "json" | "db") {
+        return Err(format!("Unsupported export file extension '.{}'.", ext));
+    }
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let bytes = decode_base64_bytes(&content_base64)?;
+    fs::write(&dest, &bytes).map_err(|e| format!("Failed to write export file: {}", e))?;
+    Ok(dest.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn create_vault_backup(
+    state: State<'_, AppState>,
+    format: String,
+    target_path: String,
+) -> Result<String, String> {
+    let folder = state.current_folder();
+    create_vault_backup_in_dir(&folder, &format, &target_path)
+}
+
+#[tauri::command]
+pub fn restore_vault_backup(
+    state: State<'_, AppState>,
+    source_path: String,
+    source_kind: String,
+    mode: String,
+) -> Result<FullDatabaseSnapshot, String> {
+    let folder = state.current_folder();
+    state.mirror.cancel_pending();
+    restore_vault_backup_into_folder(&folder, &source_path, &source_kind, &mode)
+}
+
 #[tauri::command]
 pub fn restore_json_backup(
     state: State<'_, AppState>,
@@ -1077,24 +1604,12 @@ pub fn restore_json_backup(
     let snapshot: FullDatabaseSnapshot =
         serde_json::from_str(&backup_json).map_err(|e| format!("Invalid backup JSON: {}", e))?;
 
-    // Flush WAL before taking safety snapshot so pre_restore_backup_*.db includes all recent writes
-    let db_file = folder.join("expenses.db");
-    if db_file.exists() {
-        {
-            let pre_conn = open_db(&folder).map_err(|e| e.to_string())?;
-            let _ = pre_conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-        }
-        let safety_name = format!(
-            "pre_restore_backup_{}.db",
-            Local::now().format("%Y%m%d_%H%M%S")
-        );
-        fs::copy(&db_file, folder.join(safety_name)).map_err(|e| e.to_string())?;
-    }
+    create_safety_backup_in_folder(&folder)?;
 
     let mut conn = open_db(&folder).map_err(|e| e.to_string())?;
     restore_snapshot_into_conn(&mut conn, &snapshot, &mode)?;
 
-    state.trigger_mirror();
+    let _ = write_mirrors_from_conn_to_dir(&conn, &folder, &folder);
     load_full_snapshot(&conn, &folder).map_err(|e| e.to_string())
 }
 
@@ -1728,5 +2243,85 @@ mod tests {
         assert_eq!(restored.subscriptions[0].id, "sub-1");
         assert_eq!(restored.sources.len(), 1);
         assert!(restored.sources[0].is_archived);
+    }
+
+    #[test]
+    fn decode_base64_and_multi_format_backup_restore_round_trip() {
+        assert_eq!(decode_base64_bytes("SGVsbG8=").unwrap(), b"Hello");
+
+        let base = std::env::temp_dir().join(format!("fl-rust-backup-{}", Uuid::new_v4().simple()));
+        let vault_a = base.join("vault_a");
+        let backup_root = base.join("backups");
+        let vault_b = base.join("vault_b");
+        fs::create_dir_all(&vault_a).unwrap();
+        fs::create_dir_all(&backup_root).unwrap();
+        fs::create_dir_all(&vault_b).unwrap();
+
+        {
+            let conn = open_db(&vault_a).unwrap();
+            upsert_transaction(
+                &conn,
+                &SaveTransactionInput {
+                    id: Some("tx-r1".into()),
+                    timestamp: "2026-07-01T14:15".into(),
+                    amount: 750.0,
+                    raw_expression: Some("500 + 250".into()),
+                    currency: Some("USD".into()),
+                    tx_type: "Expense".into(),
+                    source_name: "Rust Test Shop".into(),
+                    category_id: Some("cat-food".into()),
+                    category_name: None,
+                    payment_method_id: Some("pm-hdfc-cc".into()),
+                    payment_method_name: None,
+                    settles_method_id: None,
+                    settles_method_name: None,
+                    subscription_id: None,
+                    notes: Some("Round trip test".into()),
+                    created_by: Some("user".into()),
+                    create_subscription: None,
+                },
+            )
+            .unwrap();
+            set_setting(&conn, "default_currency", "USD").unwrap();
+        }
+
+        let folder_backup =
+            create_vault_backup_in_dir(&vault_a, "folder", &backup_root.to_string_lossy()).unwrap();
+        assert!(Path::new(&folder_backup).join("expenses.db").exists());
+        assert!(Path::new(&folder_backup).join("expenses_mirror.json").exists());
+        assert!(Path::new(&folder_backup).join("expenses_mirror.csv").exists());
+
+        let db_backup = create_vault_backup_in_dir(
+            &vault_a,
+            "db",
+            &backup_root.join("single.db").to_string_lossy(),
+        )
+        .unwrap();
+        let json_backup = create_vault_backup_in_dir(
+            &vault_a,
+            "json",
+            &backup_root.join("single.json").to_string_lossy(),
+        )
+        .unwrap();
+
+        // Restore from folder (replace)
+        let snap1 =
+            restore_vault_backup_into_folder(&vault_b, &folder_backup, "folder", "replace")
+                .unwrap();
+        assert_eq!(snap1.transactions.len(), 1);
+        assert_eq!(snap1.transactions[0].id, "tx-r1");
+        assert_eq!(snap1.settings.default_currency, "USD");
+
+        // Restore from .db (merge) and .json (replace)
+        let snap2 =
+            restore_vault_backup_into_folder(&vault_b, &db_backup, "file", "merge").unwrap();
+        assert_eq!(snap2.transactions.len(), 1);
+
+        let snap3 =
+            restore_vault_backup_into_folder(&vault_b, &json_backup, "file", "replace").unwrap();
+        assert_eq!(snap3.transactions.len(), 1);
+        assert_eq!(snap3.settings.default_currency, "USD");
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

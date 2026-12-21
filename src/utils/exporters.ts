@@ -3,12 +3,94 @@ import {
   FullDatabaseSnapshot,
   Transaction,
 } from "../types";
+import { backendService, FileDialogFilter } from "../services/backend";
 import {
   computeSummaryMetrics,
   formatCurrency,
   formatDateTimeDisplay,
   getTodayDateString,
 } from "./formatters";
+
+export type StatementExportFormat = "csv" | "xlsx" | "pdf";
+
+async function saveWithNativeDialog(options: {
+  title: string;
+  defaultFileName: string;
+  filters: FileDialogFilter[];
+  mimeType: string;
+  data: Uint8Array | string;
+  initialDir?: string;
+}): Promise<string | null> {
+  // 1. Native Windows Save As dialog (Tauri v2 or Vite local desktop bridge)
+  const picked = await backendService.openNativeSaveFileDialog({
+    title: options.title,
+    defaultFileName: options.defaultFileName,
+    initialDir: options.initialDir,
+    filters: options.filters,
+  });
+
+  if (picked.supported) {
+    if (!picked.path) return null; // User cancelled
+    return backendService.writeExportFile(picked.path, options.data);
+  }
+
+  // 2. Browser File System Access API fallback (if running standalone in Chromium)
+  const win = window as unknown as {
+    showSaveFilePicker?: (opts: {
+      suggestedName?: string;
+      types?: { description: string; accept: Record<string, string[]> }[];
+    }) => Promise<{
+      name: string;
+      createWritable: () => Promise<{
+        write: (d: Blob) => Promise<void>;
+        close: () => Promise<void>;
+      }>;
+    }>;
+  };
+  if (typeof win.showSaveFilePicker === "function") {
+    try {
+      const primary = options.filters[0];
+      const handle = await win.showSaveFilePicker({
+        suggestedName: options.defaultFileName,
+        types: primary
+          ? [
+              {
+                description: primary.name,
+                accept: {
+                  [options.mimeType]: primary.extensions.map((e) =>
+                    e.startsWith(".") ? e : `.${e}`
+                  ),
+                },
+              },
+            ]
+          : undefined,
+      });
+      const writable = await handle.createWritable();
+      const blobPart: BlobPart =
+        typeof options.data === "string"
+          ? options.data
+          : new Uint8Array(options.data);
+      await writable.write(new Blob([blobPart], { type: options.mimeType }));
+      await writable.close();
+      return handle.name || options.defaultFileName;
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") {
+        return null;
+      }
+    }
+  }
+
+  // 3. Final fallback: standard browser download
+  const blobPart: BlobPart =
+    typeof options.data === "string"
+      ? options.data
+      : new Uint8Array(options.data);
+  downloadBlob(
+    new Blob([blobPart], { type: options.mimeType }),
+    options.defaultFileName
+  );
+  return options.defaultFileName;
+}
 
 /**
  * Prevents CSV / Excel formula injection (DDE & spreadsheet macro triggers)
@@ -33,10 +115,11 @@ export function sanitizeCsvCell(v: unknown): string {
 /**
  * 1. UTF-8 with BOM CSV Exporter (Excel compatible for ₹ symbol)
  */
-export function exportTransactionsToCsv(
+export async function exportTransactionsToCsv(
   transactions: Transaction[],
-  filenamePrefix: string = "flowledger_expenses"
-) {
+  filenamePrefix: string = "flowledger_expenses",
+  initialDir?: string
+): Promise<string | null> {
   const esc = sanitizeCsvCell;
 
   const headers = [
@@ -71,10 +154,14 @@ export function exportTransactionsToCsv(
     "\uFEFF" +
     [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
 
-  downloadBlob(
-    new Blob([csvContent], { type: "text/csv;charset=utf-8;" }),
-    `${filenamePrefix}_${getTodayDateString()}.csv`
-  );
+  return saveWithNativeDialog({
+    title: "Export Transactions as CSV",
+    defaultFileName: `${filenamePrefix}_${getTodayDateString()}.csv`,
+    filters: [{ name: "CSV Spreadsheet", extensions: ["csv"] }],
+    mimeType: "text/csv;charset=utf-8",
+    data: csvContent,
+    initialDir,
+  });
 }
 
 /**
@@ -85,8 +172,9 @@ export async function exportTransactionsToExcel(
   transactions: Transaction[],
   cardDues: CardDueSummary[],
   currency: string = "INR",
-  filterLabel: string = "All Transactions"
-) {
+  filterLabel: string = "All Transactions",
+  initialDir?: string
+): Promise<string | null> {
   const XLSX = await import("xlsx");
   const metrics = computeSummaryMetrics(transactions);
 
@@ -195,10 +283,20 @@ export async function exportTransactionsToExcel(
     XLSX.utils.book_append_sheet(workbook, dueSheet, "Card & PayLater Dues");
   }
 
-  XLSX.writeFile(
-    workbook,
-    `flowledger_statement_${getTodayDateString()}.xlsx`
-  );
+  const wbArray = XLSX.write(workbook, {
+    bookType: "xlsx",
+    type: "array",
+  }) as ArrayBuffer;
+
+  return saveWithNativeDialog({
+    title: "Export Statement as Excel Workbook",
+    defaultFileName: `flowledger_statement_${getTodayDateString()}.xlsx`,
+    filters: [{ name: "Excel Workbook", extensions: ["xlsx"] }],
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    data: new Uint8Array(wbArray),
+    initialDir,
+  });
 }
 
 /**
@@ -209,8 +307,9 @@ export async function exportTransactionsToPdf(
   transactions: Transaction[],
   cardDues: CardDueSummary[],
   currency: string = "INR",
-  filterDescription: string = "All Transactions"
-) {
+  filterDescription: string = "All Transactions",
+  initialDir?: string
+): Promise<string | null> {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -370,13 +469,25 @@ export async function exportTransactionsToPdf(
     },
   });
 
-  doc.save(`flowledger_statement_${getTodayDateString()}.pdf`);
+  const pdfBytes = new Uint8Array(doc.output("arraybuffer"));
+
+  return saveWithNativeDialog({
+    title: "Export Printable A4 PDF Statement",
+    defaultFileName: `flowledger_statement_${getTodayDateString()}.pdf`,
+    filters: [{ name: "PDF Document", extensions: ["pdf"] }],
+    mimeType: "application/pdf",
+    data: pdfBytes,
+    initialDir,
+  });
 }
 
 /**
  * 4. Full JSON Backup Exporter (redacts the live local API bearer token)
  */
-export function exportFullJsonBackup(snapshot: FullDatabaseSnapshot) {
+export async function exportFullJsonBackup(
+  snapshot: FullDatabaseSnapshot,
+  initialDir?: string
+): Promise<string | null> {
   const sanitized: FullDatabaseSnapshot = {
     ...snapshot,
     settings: {
@@ -385,10 +496,14 @@ export function exportFullJsonBackup(snapshot: FullDatabaseSnapshot) {
     },
   };
   const jsonString = JSON.stringify(sanitized, null, 2);
-  downloadBlob(
-    new Blob([jsonString], { type: "application/json" }),
-    `flowledger_full_backup_${getTodayDateString()}.json`
-  );
+  return saveWithNativeDialog({
+    title: "Save Full FlowLedger JSON Backup",
+    defaultFileName: `flowledger_full_backup_${getTodayDateString()}.json`,
+    filters: [{ name: "JSON Backup", extensions: ["json"] }],
+    mimeType: "application/json",
+    data: jsonString,
+    initialDir,
+  });
 }
 
 function downloadBlob(blob: Blob, filename: string) {

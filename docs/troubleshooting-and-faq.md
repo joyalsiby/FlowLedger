@@ -31,8 +31,11 @@ FlowLedger is 100% offline and does not call external currency-exchange APIs. If
 ### Where is my data saved if I want to back it up manually?
 By default, `%APPDATA%\FlowLedger\` (you can check or change the exact path in **Settings → Storage Folder**). The primary file is `expenses.db`, alongside live `expenses_mirror.json` and `expenses_mirror.csv` mirrors.
 
-### Can I sync FlowLedger across two Windows PCs with Google Drive, OneDrive, or Dropbox?
-Yes — move your storage folder in **Settings → Storage Folder** into a synced cloud folder on both PCs. Just make sure you **close FlowLedger on one PC and let cloud sync finish** before opening it on the other PC so SQLite doesn't get written simultaneously from two machines.
+### Can I switch between multiple vaults (e.g., personal vs. demo folder) without overwriting my data?
+Yes! Changing **Settings → Storage Folder** never copies or overwrites data between folders. Your previous folder retains all of its files untouched. Pointing to an empty folder initializes a fresh empty vault there, and pointing back to a folder that already has `expenses.db` loads that vault immediately.
+
+### Can I sync FlowLedger across two Windows PCs with Google Drive, OneDrive, Proton Drive, or Dropbox?
+Yes — place your vault in a synced cloud folder and point **Settings → Storage Folder** to it on both PCs. Just make sure you **close FlowLedger on one PC and let cloud sync finish** before opening it on the other PC so SQLite doesn't get written simultaneously from two machines.
 
 ### I restored a backup in `Replace` mode and want my previous database back!
 FlowLedger automatically creates a safety copy named **`pre_restore_backup_<timestamp>.db`** inside your storage folder before replacing anything. To recover:

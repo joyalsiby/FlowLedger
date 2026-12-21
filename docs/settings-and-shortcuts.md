@@ -6,25 +6,29 @@ Configure where your data lives, manage custom cards and payment methods, person
 
 ---
 
-## 1. Moving Your Storage Folder (Cloud Sync Ready)
+## 1. Switching Your Storage Folder (Multi-Vault & Cloud Sync Ready)
 
 ![FlowLedger Settings — Storage Folder, Payment Instruments & Preferences](./images/settings-view.png)
 
 By default, FlowLedger stores `expenses.db`, `expenses_mirror.json`, and `expenses_mirror.csv` in `%APPDATA%\FlowLedger`.
 
-To move your vault to another folder (for example, `D:\MyExpenses` or a **Google Drive / OneDrive / Dropbox** folder):
+To point FlowLedger at another folder (for example, a **Google Drive / OneDrive / Proton Drive / Dropbox** folder, an existing vault, or an empty folder for a demo):
 
 1. Open **Settings → Storage Folder**.
-2. Click **Browse** to pick a destination using the native Windows 11 folder picker — or paste a path directly (quotes from Explorer's *"Copy as path"* are stripped automatically).
+2. Click **Browse** to pick a folder using the native Windows 11 folder picker — or paste a path directly (quotes from Explorer's *"Copy as path"* are stripped automatically).
 3. Click **Apply**.
 
-What happens safely under the hood:
-- FlowLedger flushes SQLite WAL checkpoints first.
-- If the destination already contains a vault, it takes a safety backup before copying.
-- It clears any stale `-wal` / `-shm` sidecars, copies your database, verifies `PRAGMA integrity_check`, updates `bootstrap_config.json`, and writes fresh mirror files.
+What happens safely under the hood (**non-destructive switching — never migrates or overwrites**):
+- FlowLedger flushes WAL checkpoints and mirrors on your **previous** folder so all prior data stays completely intact in the old folder.
+- If the newly selected folder is **empty**, FlowLedger initializes a fresh empty vault (`expenses.db` + mirrors) there without copying your old data into it.
+- If the newly selected folder **already contains a FlowLedger `expenses.db`**, FlowLedger verifies `PRAGMA integrity_check` and opens that folder's data directly without overwriting it.
+- `bootstrap_config.json` is updated to remember the active folder.
+
+> [!TIP]
+> Want to copy your existing vault into a brand-new folder? Use **Import, Export & Backup → Full Vault Backup (`Full Vault Folder`)** or copy the files manually, then point **Storage Folder** at that folder.
 
 > [!WARNING]
-> If you place your storage folder inside OneDrive, Google Drive, or Dropbox, avoid editing `expenses.db` simultaneously on two computers at the exact same time to prevent cloud sync conflicts. Close FlowLedger on Machine A and let sync finish before opening it on Machine B.
+> If you place your storage folder inside OneDrive, Google Drive, Proton Drive, or Dropbox, avoid editing `expenses.db` simultaneously on two computers at the exact same time to prevent cloud sync conflicts. Close FlowLedger on Machine A and let sync finish before opening it on Machine B.
 
 ---
 

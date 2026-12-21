@@ -393,19 +393,27 @@ test("HTTP Agent Bridge enforces Bearer auth, fail-closed token, strict CORS, an
     assert.equal(authJson.data.settings.agentApiToken, "");
 
     // 4. Dangerous RPC commands are blocked over external HTTP (403)
-    const badRpc = await invokeHandler(handler, {
-      method: "POST",
-      url: "/api/rpc",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${status.token}`,
-      },
-      body: JSON.stringify({
-        cmd: "migrate_storage_folder",
-        args: { newFolderPath: dir },
-      }),
-    });
-    assert.equal(badRpc.status, 403);
+    for (const blockedCmd of [
+      "migrate_storage_folder",
+      "switch_storage_folder",
+      "create_vault_backup",
+      "restore_vault_backup",
+      "save_export_file",
+    ]) {
+      const badRpc = await invokeHandler(handler, {
+        method: "POST",
+        url: "/api/rpc",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${status.token}`,
+        },
+        body: JSON.stringify({
+          cmd: blockedCmd,
+          args: { newFolderPath: dir },
+        }),
+      });
+      assert.equal(badRpc.status, 403, `Expected 403 for ${blockedCmd}`);
+    }
 
     // 5. Authenticated /api/agent/log logs transaction with currency-aware audit summary
     const logRes = await invokeHandler(handler, {
@@ -436,5 +444,260 @@ test("HTTP Agent Bridge enforces Bearer auth, fail-closed token, strict CORS, an
       fs.writeFileSync(prevCfgPath, prevCfg, "utf8");
     }
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("switch_storage_folder never migrates or overwrites: empty folder starts fresh and existing folder loads its own data", () => {
+  const vaultA = makeTempVault();
+  const vaultEmpty = makeTempVault();
+  const vaultB = makeTempVault();
+  const prevCfgPath = path.join(
+    process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
+    "FlowLedger",
+    "bootstrap_config.json"
+  );
+  const prevCfg = fs.existsSync(prevCfgPath)
+    ? fs.readFileSync(prevCfgPath, "utf8")
+    : null;
+
+  try {
+    // Seed Vault B independently with its own transaction
+    const dbB = openDb(vaultB);
+    try {
+      upsertTransaction(dbB, {
+        timestamp: "2026-06-10T14:30",
+        amount: 9999,
+        txType: "Income",
+        sourceName: "Vault B Client",
+        categoryId: "cat-salary",
+        paymentMethodId: "pm-bank",
+        notes: "Belongs strictly to Vault B",
+      });
+    } finally {
+      dbB.close();
+    }
+
+    // Start in Vault A and add Vault A transaction
+    setStorageFolder(vaultA);
+    executeSqliteCommand("save_transaction", {
+      input: {
+        timestamp: "2026-06-01T09:15",
+        amount: 250,
+        txType: "Expense",
+        sourceName: "Vault A Coffee",
+        categoryId: "cat-food",
+        paymentMethodId: "pm-upi",
+        notes: "Belongs strictly to Vault A",
+      },
+    });
+
+    // Switch to empty folder -> must start completely empty (0 transactions) and keep Vault A intact
+    const emptySnap = executeSqliteCommand("switch_storage_folder", {
+      newFolderPath: vaultEmpty,
+    });
+    assert.equal(emptySnap.transactions.length, 0);
+    assert.equal(path.resolve(emptySnap.settings.storageFolder), path.resolve(vaultEmpty));
+
+    // Switch to existing Vault B -> must load Vault B's data without overwriting it
+    const snapB = executeSqliteCommand("switch_storage_folder", {
+      newFolderPath: vaultB,
+    });
+    assert.equal(snapB.transactions.length, 1);
+    assert.equal(snapB.transactions[0].sourceName, "Vault B Client");
+    assert.equal(snapB.transactions[0].amount, 9999);
+
+    // Switch back to Vault A -> Vault A still has its original data untouched
+    const snapA = executeSqliteCommand("switch_storage_folder", {
+      newFolderPath: vaultA,
+    });
+    assert.equal(snapA.transactions.length, 1);
+    assert.equal(snapA.transactions[0].sourceName, "Vault A Coffee");
+    assert.equal(snapA.transactions[0].amount, 250);
+  } finally {
+    if (prevCfg !== null) {
+      fs.writeFileSync(prevCfgPath, prevCfg, "utf8");
+    }
+    fs.rmSync(vaultA, { recursive: true, force: true });
+    fs.rmSync(vaultEmpty, { recursive: true, force: true });
+    fs.rmSync(vaultB, { recursive: true, force: true });
+  }
+});
+
+test("create_vault_backup and restore_vault_backup preserve 100% of data across folder, .db, and .json formats", () => {
+  const activeVault = makeTempVault();
+  const backupRoot = makeTempVault();
+  const restoreTarget = makeTempVault();
+  const prevCfgPath = path.join(
+    process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
+    "FlowLedger",
+    "bootstrap_config.json"
+  );
+  const prevCfg = fs.existsSync(prevCfgPath)
+    ? fs.readFileSync(prevCfgPath, "utf8")
+    : null;
+
+  try {
+    setStorageFolder(activeVault);
+    executeSqliteCommand("save_category", {
+      id: "cat-custom-ai",
+      name: "AI Tools",
+      kind: "Expense",
+      color: "#10b981",
+      icon: "Tag",
+      monthlyBudget: 3500,
+    });
+    executeSqliteCommand("save_payment_method", {
+      id: "pm-custom-amex",
+      name: "Amex Platinum",
+      methodGroup: "CreditCard",
+      isActive: true,
+    });
+    executeSqliteCommand("batch_save_transactions", {
+      agentName: "antigravity",
+      items: [
+        {
+          id: "tx-full-1",
+          timestamp: "2026-07-01T18:45",
+          amount: 1800,
+          rawExpression: "900 * 2",
+          currency: "INR",
+          txType: "Expense",
+          sourceName: "Claude Pro",
+          categoryId: "cat-custom-ai",
+          paymentMethodId: "pm-custom-amex",
+          notes: "Monthly AI plan",
+          createSubscription: {
+            frequency: "Monthly",
+            nextDueDate: "2099-08-01",
+            mode: "RemindConfirm",
+          },
+        },
+        {
+          id: "tx-full-2",
+          timestamp: "2026-07-02T11:20",
+          amount: 500,
+          currency: "INR",
+          txType: "Expense",
+          sourceName: "One-Off Cafe",
+          categoryId: "cat-food",
+          paymentMethodId: "pm-upi",
+          notes: "Will delete source to verify fallback",
+        },
+      ],
+    });
+    const currentSnap = executeSqliteCommand("get_app_snapshot", {});
+    const cafeSrc = currentSnap.sources.find((s) => s.name === "One-Off Cafe");
+    executeSqliteCommand("delete_source", { id: cafeSrc.id });
+    executeSqliteCommand("update_settings", {
+      settings: {
+        ...currentSnap.settings,
+        defaultCurrency: "USD",
+        overallMonthlyBudget: 42000,
+      },
+    });
+
+    // 1. Create all 3 backup formats
+    const folderBackupPath = executeSqliteCommand("create_vault_backup", {
+      format: "folder",
+      targetPath: backupRoot,
+    });
+    assert.ok(fs.existsSync(path.join(folderBackupPath, "expenses.db")));
+    assert.ok(fs.existsSync(path.join(folderBackupPath, "expenses_mirror.json")));
+    assert.ok(fs.existsSync(path.join(folderBackupPath, "expenses_mirror.csv")));
+
+    const dbBackupPath = executeSqliteCommand("create_vault_backup", {
+      format: "db",
+      targetPath: path.join(backupRoot, "standalone_backup.db"),
+    });
+    assert.ok(fs.existsSync(dbBackupPath));
+
+    const jsonBackupPath = executeSqliteCommand("create_vault_backup", {
+      format: "json",
+      targetPath: path.join(backupRoot, "full_backup.json"),
+    });
+    assert.ok(fs.existsSync(jsonBackupPath));
+
+    // Switch to a brand-new empty vault to test each restore format cleanly
+    executeSqliteCommand("switch_storage_folder", {
+      newFolderPath: restoreTarget,
+    });
+    assert.equal(executeSqliteCommand("get_app_snapshot", {}).transactions.length, 0);
+
+    // 2. Restore from Full Vault Folder (replace)
+    const fromFolder = executeSqliteCommand("restore_vault_backup", {
+      sourcePath: folderBackupPath,
+      sourceKind: "folder",
+      mode: "replace",
+    });
+    assert.equal(fromFolder.transactions.length, 2);
+    assert.equal(fromFolder.subscriptions.length, 1);
+    assert.equal(fromFolder.auditLog.length, 1);
+    assert.equal(fromFolder.settings.defaultCurrency, "USD");
+    assert.equal(fromFolder.settings.overallMonthlyBudget, 42000);
+    assert.ok(fromFolder.categories.some((c) => c.id === "cat-custom-ai"));
+    assert.ok(fromFolder.paymentMethods.some((p) => p.id === "pm-custom-amex"));
+    assert.equal(
+      fromFolder.transactions.find((t) => t.id === "tx-full-2").sourceName,
+      "One-Off Cafe"
+    );
+
+    // 3. Add a local transaction, then Merge restore from .db -> keeps local + backup entries
+    executeSqliteCommand("save_transaction", {
+      input: {
+        id: "tx-local-only",
+        timestamp: "2026-07-03T15:00",
+        amount: 333,
+        txType: "Expense",
+        sourceName: "Local Only Shop",
+        categoryId: "cat-food",
+        paymentMethodId: "pm-upi",
+      },
+    });
+    const mergedDb = executeSqliteCommand("restore_vault_backup", {
+      sourcePath: dbBackupPath,
+      sourceKind: "file",
+      mode: "merge",
+    });
+    assert.equal(mergedDb.transactions.length, 3);
+    assert.ok(mergedDb.transactions.some((t) => t.id === "tx-local-only"));
+    assert.ok(mergedDb.transactions.some((t) => t.id === "tx-full-1"));
+
+    // 4. Replace restore from .json -> preserves 100% of data including deleted-source fallback without resurrecting deleted source
+    const fromJson = executeSqliteCommand("restore_vault_backup", {
+      sourcePath: jsonBackupPath,
+      sourceKind: "file",
+      mode: "replace",
+    });
+    assert.equal(fromJson.transactions.length, 2);
+    assert.equal(fromJson.subscriptions.length, 1);
+    assert.equal(fromJson.auditLog.length, 1);
+    assert.equal(fromJson.settings.defaultCurrency, "USD");
+    assert.equal(fromJson.settings.overallMonthlyBudget, 42000);
+    assert.equal(
+      fromJson.transactions.find((t) => t.id === "tx-full-2").sourceName,
+      "One-Off Cafe"
+    );
+    assert.ok(!fromJson.sources.some((s) => s.name === "One-Off Cafe"));
+
+    // 5. Verify save_export_file writes allowed extensions and rejects dangerous extensions
+    const csvOut = path.join(backupRoot, "report.csv");
+    executeSqliteCommand("save_export_file", {
+      filePath: csvOut,
+      contentBase64: Buffer.from("a,b\n1,2\n", "utf8").toString("base64"),
+    });
+    assert.equal(fs.readFileSync(csvOut, "utf8"), "a,b\n1,2\n");
+    assert.throws(() =>
+      executeSqliteCommand("save_export_file", {
+        filePath: path.join(backupRoot, "evil.exe"),
+        contentBase64: Buffer.from("MZ", "utf8").toString("base64"),
+      })
+    );
+  } finally {
+    if (prevCfg !== null) {
+      fs.writeFileSync(prevCfgPath, prevCfg, "utf8");
+    }
+    fs.rmSync(activeVault, { recursive: true, force: true });
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+    fs.rmSync(restoreTarget, { recursive: true, force: true });
   }
 });

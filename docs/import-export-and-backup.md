@@ -10,20 +10,20 @@ Your financial history belongs strictly to you. FlowLedger makes it easy to brin
 
 ![Import, Export & Backup View](./images/import-export-view.png)
 
-Open **Import, Export & Backup** in the sidebar to filter and export any slice of your ledger:
+Open **Import, Export & Backup** in the sidebar — or click the **Export** button in the top-right header from any view to open the same unified Export modal pre-filled with your current filters:
 
 1. **Choose Export Filters:** Combine `Period` (`1D`, `7D`, `1M`, `1Y`, `Lifetime`, or `Custom`), `Type`, `Category`, `Source`, and `Instrument`.
-2. **Verify the Live Totals Preview:** Check the 4-card summary bar (`Entries`, `Income`, `Expenses`, `Net Cash Flow`) before exporting.
-3. **Pick Your Format:**
+2. **Verify the Live Totals Preview:** Check the 4-card summary bar (`Income`, `Expenses`, `Net Cash Flow`, `Card & Pay Later`) before exporting.
+3. **Pick Your Format from the Dropdown & Save:** Choose your format and click **Export**, then pick the exact destination folder and filename in the native Windows **Save As** dialog:
 
 | Format | What You Get | Best For |
 | :--- | :--- | :--- |
-| **CSV (`.csv`)** | UTF-8 with BOM (`\uFEFF`) so `₹` symbols open cleanly in Microsoft Excel without garbled characters. Protected against CSV spreadsheet formula injection. | Quick spreadsheet analysis, sharing with an accountant |
-| **Excel (`.xlsx`)** | Formatted multi-sheet workbook with auto-sized columns, a bottom **Summary Totals** block, and a dedicated second sheet for **Card & PayLater Dues**. | Deep pivot tables, monthly archiving in Excel |
-| **PDF (`.pdf`)** | Clean printable **A4 Financial Statement** with filter header, summary totals block, **Card & PayLater Dues** table, and paginated transaction ledger. | Printing, record-keeping, visa/reimbursement packets |
+| **CSV Spreadsheet (`.csv`)** | UTF-8 with BOM (`\uFEFF`) so `₹` symbols open cleanly in Microsoft Excel without garbled characters. Protected against CSV spreadsheet formula injection. | Quick spreadsheet analysis, sharing with an accountant |
+| **Excel Workbook (`.xlsx`)** | Formatted multi-sheet workbook with auto-sized columns, a bottom **Summary Totals** block, and a dedicated second sheet for **Card & PayLater Dues**. | Deep pivot tables, monthly archiving in Excel |
+| **Printable A4 PDF (`.pdf`)** | Clean printable **A4 Financial Statement** with filter header, summary totals block, **Card & PayLater Dues** table, and paginated transaction ledger (12-hour timestamps). | Printing, record-keeping, visa/reimbursement packets |
 
 > [!TIP]
-> Clicking the **Export** button in the top-right header jumps straight to this view — and if you're already on **Import, Export & Backup** (or press `Ctrl+K` → **Quick-Export Filtered CSV**), it immediately downloads a CSV of your currently filtered entries.
+> You can also open the Export modal anytime via the workspace right-click menu (**Export Statement...**) or `Ctrl+K` → **Export Statement (CSV / Excel / PDF)...**.
 
 ---
 
@@ -48,27 +48,35 @@ Already have past expenses in a bank export, Google Sheet, or Excel file?
 
 ---
 
-## 3. Full JSON Database Backup & One-Click Restore
+## 3. Full Vault Backup & Multi-Format Restore
 
-Unlike filtered CSV/Excel reports, a **Full JSON Backup** captures your entire vault:
+Every backup and restore format carries **100% of your vault data**:
 - All **Categories** & monthly targets
 - All **Payment Methods**, Credit Cards & Pay Later accounts
-- All **Saved Sources** & auto-fill defaults
+- All **Saved Sources**, archived states & auto-fill defaults
 - All **Subscriptions** & schedules
-- All **Transactions** (including formulas, notes, and timestamps)
-- **Agent Audit Log** history & safe app settings *(your local AI Bearer token is automatically redacted from exported JSON backups for security)*
+- All **Transactions** (including inline math formulas, notes, timestamps, and preserved deleted-source/instrument names)
+- Complete **Agent Audit Log** history & safe app settings *(your local AI Bearer token is automatically redacted from JSON exports and mirror files)*
 
-### Creating a Backup
-Click **Download Full JSON Backup** to save a timestamped `flowledger-backup-YYYY-MM-DD.json` file anywhere you like (external drive, USB stick, or cloud folder).
+### Creating a Backup (3 Complete Formats)
+Choose your preferred format from the **Backup Format** dropdown and pick the destination folder or filename in the native Windows dialog:
 
-### Restoring a Backup (`Merge` vs `Replace`)
+| Backup Format | What Is Saved |
+| :--- | :--- |
+| **Full Vault Folder** *(Default)* | Creates a timestamped `FlowLedger-Backup-YYYY-MM-DD_HHMMSS/` folder containing all 3 synced vault files together: standalone `expenses.db`, `expenses_mirror.json`, and `expenses_mirror.csv`. |
+| **SQLite Database Only (`.db`)** | Saves a single defragmented, WAL-checkpointed standalone `.db` file (`VACUUM INTO`) containing all 7 tables. |
+| **Full JSON Backup (`.json`)** | Saves a complete, human-readable 7-table `.json` snapshot carrying all vault data. |
+
+### Restoring a Backup (`Merge` vs `Replace` — `.db`, `.json`, or Full Vault Folder)
 1. Choose your restore mode using the segmented toggle:
-   - **`Merge`** *(Default — safest)*: Keeps your existing data and inserts/updates records from the backup file.
-   - **`Replace`**: Replaces your current vault with the exact contents of the backup file (asks for confirmation first).
-2. Click **Restore from Backup JSON** and select your `.json` backup file.
+   - **`Merge`** *(Default — safest)*: Keeps your existing data and inserts/updates records from the backup.
+   - **`Replace`**: Replaces your current vault with the exact contents of the backup (asks for confirmation first).
+2. Click either:
+   - **`Restore File (.db / .json)`** to pick a standalone SQLite `.db` or Full `.json` backup file, or
+   - **`Restore Vault Folder`** to pick a Full Vault Backup folder containing `expenses.db` and/or `expenses_mirror.json`.
 
 > [!IMPORTANT]
-> Before running a restore, FlowLedger flushes SQLite WAL checkpoints and automatically saves an automatic safety copy (`pre_restore_backup_<timestamp>.db`) inside your storage folder — so you can never lose your pre-restore database by accident.
+> Before running any restore (`.db`, `.json`, or folder), FlowLedger validates the backup, flushes SQLite WAL checkpoints, and saves an automatic safety copy (`pre_restore_backup_<timestamp>.db`) inside your active storage folder — so you can never lose your pre-restore database by accident.
 
 ---
 

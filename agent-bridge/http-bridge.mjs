@@ -948,7 +948,12 @@ export function seedSampleData(db, enable = true) {
   ).run();
 }
 
-export function loadSnapshot(db, storageFolder = getStorageFolder()) {
+export function loadSnapshot(
+  db,
+  storageFolder = getStorageFolder(),
+  options = {}
+) {
+  const includeAllAudit = Boolean(options?.includeAllAudit);
   const currentMonth = formatLocalDate().slice(0, 7);
 
   const categories = db
@@ -1064,9 +1069,13 @@ export function loadSnapshot(db, storageFolder = getStorageFolder()) {
 
   const auditLog = db
     .prepare(
-      `SELECT id, timestamp, agent_name as agentName, action_type as actionType,
-              summary, undo_payload_json as undoPayloadJson, is_reverted
-       FROM agent_audit_log ORDER BY timestamp DESC LIMIT 100`
+      includeAllAudit
+        ? `SELECT id, timestamp, agent_name as agentName, action_type as actionType,
+                  summary, undo_payload_json as undoPayloadJson, is_reverted
+           FROM agent_audit_log ORDER BY timestamp DESC`
+        : `SELECT id, timestamp, agent_name as agentName, action_type as actionType,
+                  summary, undo_payload_json as undoPayloadJson, is_reverted
+           FROM agent_audit_log ORDER BY timestamp DESC LIMIT 100`
     )
     .all()
     .map((r) => ({ ...r, isReverted: Boolean(r.is_reverted) }));
@@ -1150,53 +1159,450 @@ export function sanitizeCsvCell(value) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+export function writeMirrorsFromDbToDir(
+  db,
+  storageFolder,
+  outputDir = storageFolder
+) {
+  fs.mkdirSync(outputDir, { recursive: true });
+  const snap = loadSnapshot(db, storageFolder, { includeAllAudit: true });
+  // Never write the live API bearer token into plaintext mirror files
+  const sanitizedSnap = {
+    ...snap,
+    settings: {
+      ...snap.settings,
+      agentApiToken: "",
+    },
+  };
+  const jsonTmp = path.join(outputDir, "expenses_mirror.json.tmp");
+  const jsonFinal = path.join(outputDir, "expenses_mirror.json");
+  const jsonContent = JSON.stringify(sanitizedSnap, null, 2);
+  atomicWriteFile(jsonTmp, jsonFinal, jsonContent);
+
+  const csvTmp = path.join(outputDir, "expenses_mirror.csv.tmp");
+  const csvFinal = path.join(outputDir, "expenses_mirror.csv");
+  const esc = sanitizeCsvCell;
+  const header =
+    "ID,Date & Time,Type,Source,Category,Amount,Currency,Expression,Payment Method,Settles Account,Notes,Created By\n";
+  const rows = snap.transactions
+    .filter((t) => !t.pendingDelete)
+    .map((t) =>
+      [
+        esc(t.id),
+        esc(t.timestamp),
+        esc(t.txType),
+        esc(t.sourceName),
+        esc(t.categoryName),
+        Number(t.amount).toFixed(2),
+        esc(t.currency),
+        esc(t.rawExpression || ""),
+        esc(t.paymentMethodName),
+        esc(t.settlesMethodName || ""),
+        esc(t.notes),
+        esc(t.createdBy),
+      ].join(",")
+    )
+    .join("\n");
+  const csvContent = "\uFEFF" + header + rows + "\n";
+  atomicWriteFile(csvTmp, csvFinal, csvContent);
+}
+
 export function writeMirrorsNow(storageFolder = getStorageFolder()) {
   fs.mkdirSync(storageFolder, { recursive: true });
   const db = openDb(storageFolder);
   try {
-    const snap = loadSnapshot(db, storageFolder);
-    // Never write the live API bearer token into plaintext mirror files
-    const sanitizedSnap = {
-      ...snap,
-      settings: {
-        ...snap.settings,
-        agentApiToken: "",
-      },
-    };
-    const jsonTmp = path.join(storageFolder, "expenses_mirror.json.tmp");
-    const jsonFinal = path.join(storageFolder, "expenses_mirror.json");
-    const jsonContent = JSON.stringify(sanitizedSnap, null, 2);
-    atomicWriteFile(jsonTmp, jsonFinal, jsonContent);
-
-    const csvTmp = path.join(storageFolder, "expenses_mirror.csv.tmp");
-    const csvFinal = path.join(storageFolder, "expenses_mirror.csv");
-    const esc = sanitizeCsvCell;
-    const header =
-      "ID,Date & Time,Type,Source,Category,Amount,Currency,Expression,Payment Method,Settles Account,Notes,Created By\n";
-    const rows = snap.transactions
-      .filter((t) => !t.pendingDelete)
-      .map((t) =>
-        [
-          esc(t.id),
-          esc(t.timestamp),
-          esc(t.txType),
-          esc(t.sourceName),
-          esc(t.categoryName),
-          Number(t.amount).toFixed(2),
-          esc(t.currency),
-          esc(t.rawExpression || ""),
-          esc(t.paymentMethodName),
-          esc(t.settlesMethodName || ""),
-          esc(t.notes),
-          esc(t.createdBy),
-        ].join(",")
-      )
-      .join("\n");
-    const csvContent = "\uFEFF" + header + rows + "\n";
-    atomicWriteFile(csvTmp, csvFinal, csvContent);
+    writeMirrorsFromDbToDir(db, storageFolder, storageFolder);
   } finally {
     db.close();
   }
+}
+
+function isSqliteFile(filePath) {
+  try {
+    const fd = fs.openSync(filePath, "r");
+    try {
+      const buf = Buffer.alloc(16);
+      const bytesRead = fs.readSync(fd, buf, 0, 16, 0);
+      return bytesRead === 16 && buf.toString("ascii") === "SQLite format 3\0";
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+function formatBackupStamp(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(
+    d.getHours()
+  )}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+function createSafetyBackup(db, storageFolder) {
+  try {
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+  } catch {}
+  const safetyPath = path.join(
+    storageFolder,
+    `pre_restore_backup_${Date.now()}.db`
+  );
+  try {
+    db.prepare("VACUUM INTO ?").run(safetyPath);
+    return;
+  } catch {}
+  const dbFile = path.join(storageFolder, "expenses.db");
+  if (fs.existsSync(dbFile)) {
+    fs.copyFileSync(dbFile, safetyPath);
+  }
+}
+
+function validateSqliteBackupDb(tempDbPath) {
+  const testDb = new DatabaseSync(tempDbPath);
+  try {
+    const check = testDb.prepare("PRAGMA integrity_check;").get();
+    if (
+      check &&
+      check.integrity_check &&
+      String(check.integrity_check).toLowerCase() !== "ok"
+    ) {
+      throw new Error(
+        `SQLite backup integrity check failed: ${check.integrity_check}`
+      );
+    }
+    for (const required of ["transactions", "categories", "payment_methods"]) {
+      const row = testDb
+        .prepare(
+          "SELECT COUNT(*) as c FROM sqlite_master WHERE type = 'table' AND name = ?"
+        )
+        .get(required);
+      if (!row || row.c === 0) {
+        throw new Error(
+          `Selected SQLite database is not a valid FlowLedger vault (missing '${required}' table).`
+        );
+      }
+    }
+  } finally {
+    testDb.close();
+  }
+}
+
+export function restoreSnapshotIntoDb(db, parsed, mode = "merge") {
+  withTransaction(db, () => {
+    const isReplace = mode === "replace";
+    if (isReplace) {
+      db.exec(
+        "DELETE FROM transactions; DELETE FROM subscriptions; DELETE FROM sources; DELETE FROM agent_audit_log;"
+      );
+      if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+        db.exec("DELETE FROM categories;");
+      }
+      if (
+        Array.isArray(parsed.paymentMethods) &&
+        parsed.paymentMethods.length > 0
+      ) {
+        db.exec("DELETE FROM payment_methods;");
+      }
+    }
+
+    if (Array.isArray(parsed.categories)) {
+      const insCat = db.prepare(
+        `INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name, kind = excluded.kind, color = excluded.color,
+           icon = excluded.icon, monthly_budget = excluded.monthly_budget`
+      );
+      for (const c of parsed.categories) {
+        if (!c?.id || !c?.name) continue;
+        try {
+          insCat.run(
+            c.id,
+            c.name,
+            c.kind || "Expense",
+            c.color || "#3b82f6",
+            c.icon || "Tag",
+            c.monthlyBudget ?? null
+          );
+        } catch {}
+      }
+    }
+
+    if (Array.isArray(parsed.paymentMethods)) {
+      const insPm = db.prepare(
+        `INSERT INTO payment_methods (id, name, method_group, is_active)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name, method_group = excluded.method_group, is_active = excluded.is_active`
+      );
+      for (const pm of parsed.paymentMethods) {
+        if (!pm?.id || !pm?.name) continue;
+        try {
+          insPm.run(
+            pm.id,
+            pm.name,
+            pm.methodGroup || "Standard",
+            pm.isActive === false ? 0 : 1
+          );
+        } catch {}
+      }
+    }
+
+    if (Array.isArray(parsed.sources)) {
+      const insSrc = db.prepare(
+        `INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name, default_category_id = excluded.default_category_id,
+           last_payment_method_id = excluded.last_payment_method_id, is_archived = excluded.is_archived`
+      );
+      for (const s of parsed.sources) {
+        if (!s?.id || !s?.name) continue;
+        try {
+          insSrc.run(
+            s.id,
+            s.name,
+            categoryExists(db, s.defaultCategoryId)
+              ? s.defaultCategoryId
+              : null,
+            paymentMethodExists(db, s.lastPaymentMethodId)
+              ? s.lastPaymentMethodId
+              : null,
+            s.isArchived ? 1 : 0
+          );
+        } catch {}
+      }
+    }
+
+    if (Array.isArray(parsed.subscriptions)) {
+      const insSub = db.prepare(
+        `INSERT INTO subscriptions (
+          id, source_id, category_id, payment_method_id, amount,
+          frequency, custom_interval_days, next_due_date, mode, is_active, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          source_id = excluded.source_id, category_id = excluded.category_id,
+          payment_method_id = excluded.payment_method_id, amount = excluded.amount,
+          frequency = excluded.frequency, custom_interval_days = excluded.custom_interval_days,
+          next_due_date = excluded.next_due_date, mode = excluded.mode,
+          is_active = excluded.is_active, notes = excluded.notes`
+      );
+      for (const sub of parsed.subscriptions) {
+        if (!sub?.id) continue;
+        const srcId =
+          sub.sourceId &&
+          db.prepare("SELECT 1 FROM sources WHERE id = ?").get(sub.sourceId)
+            ? sub.sourceId
+            : null;
+        insSub.run(
+          sub.id,
+          srcId,
+          categoryExists(db, sub.categoryId) ? sub.categoryId : null,
+          paymentMethodExists(db, sub.paymentMethodId)
+            ? sub.paymentMethodId
+            : null,
+          Number(sub.amount) || 0,
+          sub.frequency || "Monthly",
+          sub.customIntervalDays ?? null,
+          sub.nextDueDate || formatLocalDate(),
+          sub.mode || "RemindConfirm",
+          sub.isActive === false ? 0 : 1,
+          sub.notes || ""
+        );
+      }
+    }
+
+    const hasFullSources =
+      (Array.isArray(parsed.sources) && parsed.sources.length > 0) || isReplace;
+    const findSrcById = db.prepare("SELECT id FROM sources WHERE id = ?");
+    const findSrcByName = db.prepare(
+      "SELECT id FROM sources WHERE name = ? COLLATE NOCASE"
+    );
+    const findCatByName = db.prepare(
+      "SELECT id FROM categories WHERE name = ? COLLATE NOCASE"
+    );
+    const findPmByName = db.prepare(
+      "SELECT id FROM payment_methods WHERE name = ? COLLATE NOCASE"
+    );
+    const insTx = db.prepare(
+      `INSERT INTO transactions (
+        id, timestamp, amount, raw_expression, currency, tx_type,
+        source_id, category_id, payment_method_id, settles_method_id,
+        subscription_id, notes, created_by, pending_delete, source_fallback, pm_fallback
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        timestamp = excluded.timestamp,
+        amount = excluded.amount,
+        raw_expression = excluded.raw_expression,
+        currency = excluded.currency,
+        tx_type = excluded.tx_type,
+        source_id = excluded.source_id,
+        category_id = excluded.category_id,
+        payment_method_id = excluded.payment_method_id,
+        settles_method_id = excluded.settles_method_id,
+        subscription_id = excluded.subscription_id,
+        notes = excluded.notes,
+        created_by = excluded.created_by,
+        pending_delete = excluded.pending_delete,
+        source_fallback = excluded.source_fallback,
+        pm_fallback = excluded.pm_fallback`
+    );
+
+    for (const tx of parsed.transactions || []) {
+      if (hasFullSources && tx?.id) {
+        let resolvedSrcId = null;
+        if (tx.sourceId && findSrcById.get(tx.sourceId)) {
+          resolvedSrcId = tx.sourceId;
+        } else if (tx.sourceName && String(tx.sourceName).trim()) {
+          const matched = findSrcByName.get(String(tx.sourceName).trim());
+          if (matched) resolvedSrcId = matched.id;
+        }
+        const sourceFallback =
+          !resolvedSrcId && tx.sourceName && String(tx.sourceName).trim()
+            ? String(tx.sourceName).trim()
+            : null;
+
+        let resolvedCatId = null;
+        if (tx.categoryId && categoryExists(db, tx.categoryId)) {
+          resolvedCatId = tx.categoryId;
+        } else if (tx.categoryName && String(tx.categoryName).trim()) {
+          const matched = findCatByName.get(String(tx.categoryName).trim());
+          if (matched) resolvedCatId = matched.id;
+        }
+
+        let resolvedPmId = null;
+        if (tx.paymentMethodId && paymentMethodExists(db, tx.paymentMethodId)) {
+          resolvedPmId = tx.paymentMethodId;
+        } else if (tx.paymentMethodName && String(tx.paymentMethodName).trim()) {
+          const matched = findPmByName.get(String(tx.paymentMethodName).trim());
+          if (matched) resolvedPmId = matched.id;
+        }
+        const pmFallback =
+          !resolvedPmId &&
+          tx.paymentMethodName &&
+          String(tx.paymentMethodName).trim()
+            ? String(tx.paymentMethodName).trim()
+            : null;
+
+        let resolvedSettlesId = null;
+        if (tx.settlesMethodId && paymentMethodExists(db, tx.settlesMethodId)) {
+          resolvedSettlesId = tx.settlesMethodId;
+        } else if (tx.settlesMethodName && String(tx.settlesMethodName).trim()) {
+          const matched = findPmByName.get(String(tx.settlesMethodName).trim());
+          if (matched) resolvedSettlesId = matched.id;
+        }
+
+        insTx.run(
+          tx.id,
+          tx.timestamp || getLocalIsoNow(),
+          Number(tx.amount) || 0,
+          tx.rawExpression || null,
+          tx.currency || "INR",
+          tx.txType || "Expense",
+          resolvedSrcId,
+          resolvedCatId,
+          resolvedPmId,
+          resolvedSettlesId,
+          tx.subscriptionId || null,
+          tx.notes || "",
+          tx.createdBy || "user",
+          tx.pendingDelete ? 1 : 0,
+          sourceFallback,
+          pmFallback
+        );
+      } else {
+        upsertTransaction(db, tx);
+        if (tx.pendingDelete && tx.id) {
+          db.prepare("UPDATE transactions SET pending_delete = 1 WHERE id = ?").run(
+            tx.id
+          );
+        }
+      }
+    }
+
+    if (Array.isArray(parsed.sources)) {
+      const reArchive = db.prepare(
+        "UPDATE sources SET is_archived = 1 WHERE id = ?"
+      );
+      for (const s of parsed.sources) {
+        if (s?.id && s.isArchived) reArchive.run(s.id);
+      }
+    }
+
+    if (Array.isArray(parsed.auditLog)) {
+      const insAudit = db.prepare(
+        `INSERT INTO agent_audit_log (
+          id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          timestamp = excluded.timestamp,
+          agent_name = excluded.agent_name,
+          action_type = excluded.action_type,
+          summary = excluded.summary,
+          undo_payload_json = excluded.undo_payload_json,
+          is_reverted = excluded.is_reverted`
+      );
+      for (const entry of parsed.auditLog) {
+        if (!entry?.id) continue;
+        insAudit.run(
+          entry.id,
+          entry.timestamp || getLocalIsoNow(true),
+          entry.agentName || "agent",
+          entry.actionType || "create",
+          entry.summary || "",
+          entry.undoPayloadJson || "{}",
+          entry.isReverted ? 1 : 0
+        );
+      }
+    }
+
+    if (isReplace && parsed.settings && typeof parsed.settings === "object") {
+      const s = parsed.settings;
+      const upsertSetting = db.prepare(
+        "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      );
+      if (s.defaultCurrency)
+        upsertSetting.run("default_currency", String(s.defaultCurrency));
+      if (s.theme) upsertSetting.run("theme", String(s.theme));
+      if (s.density) upsertSetting.run("density", String(s.density));
+      if (
+        s.overallMonthlyBudget !== null &&
+        s.overallMonthlyBudget !== undefined
+      ) {
+        upsertSetting.run(
+          "overall_monthly_budget",
+          String(s.overallMonthlyBudget)
+        );
+      } else {
+        db.prepare(
+          "DELETE FROM app_settings WHERE key = 'overall_monthly_budget'"
+        ).run();
+      }
+      if (s.globalHotkey)
+        upsertSetting.run("global_hotkey", String(s.globalHotkey));
+      if (typeof s.agentApiEnabled === "boolean") {
+        upsertSetting.run(
+          "agent_api_enabled",
+          s.agentApiEnabled ? "true" : "false"
+        );
+      }
+      if (s.agentApiPort) {
+        upsertSetting.run("agent_api_port", String(s.agentApiPort));
+      }
+      if (typeof s.requireDeleteConfirmation === "boolean") {
+        upsertSetting.run(
+          "require_delete_confirmation",
+          s.requireDeleteConfirmation ? "true" : "false"
+        );
+      }
+      if (typeof s.sampleDataLoaded === "boolean") {
+        upsertSetting.run(
+          "sample_data_loaded",
+          s.sampleDataLoaded ? "true" : "false"
+        );
+      }
+    }
+  });
 }
 
 /**
@@ -1587,43 +1993,32 @@ export function executeSqliteCommand(action, payload = {}) {
         scheduleMirrorWrite(storageFolder);
         return loadSnapshot(db, storageFolder);
       }
+      case "switch_storage_folder":
       case "migrate_storage_folder": {
         if (mirrorTimeout) {
           clearTimeout(mirrorTimeout);
           mirrorTimeout = null;
         }
         const newFolder = sanitizeFolderPath(payload.newFolderPath);
-        fs.mkdirSync(newFolder, { recursive: true });
+        if (
+          path.resolve(newFolder).toLowerCase() ===
+          path.resolve(storageFolder).toLowerCase()
+        ) {
+          processDueAutoSubscriptions(db);
+          return loadSnapshot(db, storageFolder);
+        }
+
+        // 1. Cleanly flush mirrors & WAL on the previous folder so all prior data stays intact there
+        try {
+          writeMirrorsFromDbToDir(db, storageFolder, storageFolder);
+        } catch {}
         try {
           db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
         } catch {}
         db.close();
-        const oldDbFile = path.join(storageFolder, "expenses.db");
-        const newDbFile = path.join(newFolder, "expenses.db");
-        if (
-          fs.existsSync(oldDbFile) &&
-          path.resolve(oldDbFile).toLowerCase() !==
-            path.resolve(newDbFile).toLowerCase()
-        ) {
-          // Back up any existing target vault before overwriting, and clear stale WAL/SHM sidecars
-          if (fs.existsSync(newDbFile)) {
-            fs.copyFileSync(
-              newDbFile,
-              path.join(newFolder, `pre_migrate_backup_${Date.now()}.db`)
-            );
-          }
-          for (const sidecar of ["expenses.db-wal", "expenses.db-shm"]) {
-            const p = path.join(newFolder, sidecar);
-            if (fs.existsSync(p)) {
-              try {
-                fs.unlinkSync(p);
-              } catch {}
-            }
-          }
-          fs.copyFileSync(oldDbFile, newDbFile);
-        }
-        setStorageFolder(newFolder);
-        writeMirrorsNow(newFolder);
+
+        // 2. Open existing vault in newFolder or initialize a fresh empty vault (NEVER copy/overwrite)
+        fs.mkdirSync(newFolder, { recursive: true });
         const newDb = openDb(newFolder);
         try {
           const check = newDb.prepare("PRAGMA integrity_check;").get();
@@ -1636,9 +2031,249 @@ export function executeSqliteCommand(action, payload = {}) {
               `SQLite integrity check failed: ${check.integrity_check}`
             );
           }
+          setStorageFolder(newFolder);
+          processDueAutoSubscriptions(newDb);
+          writeMirrorsFromDbToDir(newDb, newFolder, newFolder);
           return loadSnapshot(newDb, newFolder);
         } finally {
           newDb.close();
+        }
+      }
+      case "save_export_file": {
+        const dest = String(payload.filePath || "")
+          .trim()
+          .replace(/^["']+|["']+$/g, "")
+          .trim();
+        if (!dest) throw new Error("Export file path cannot be empty.");
+        const ext = path.extname(dest).toLowerCase();
+        if (![".csv", ".xlsx", ".pdf", ".json", ".db"].includes(ext)) {
+          throw new Error(`Unsupported export file extension '${ext}'.`);
+        }
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const buf = Buffer.from(String(payload.contentBase64 || ""), "base64");
+        fs.writeFileSync(dest, buf);
+        return dest;
+      }
+      case "create_vault_backup": {
+        const format = String(payload.format || "folder").trim();
+        const rawTarget = String(payload.targetPath || "")
+          .trim()
+          .replace(/^["']+|["']+$/g, "")
+          .trim();
+        if (!rawTarget) {
+          throw new Error("Backup destination path cannot be empty.");
+        }
+        try {
+          db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+        } catch {}
+
+        if (format === "folder") {
+          const parent = path.resolve(rawTarget);
+          fs.mkdirSync(parent, { recursive: true });
+          const backupDir = path.join(
+            parent,
+            `FlowLedger-Backup-${formatBackupStamp()}`
+          );
+          fs.mkdirSync(backupDir, { recursive: true });
+          const dbDest = path.join(backupDir, "expenses.db");
+          if (fs.existsSync(dbDest)) fs.unlinkSync(dbDest);
+          db.prepare("VACUUM INTO ?").run(dbDest);
+          writeMirrorsFromDbToDir(db, storageFolder, backupDir);
+          return backupDir;
+        }
+        if (format === "db") {
+          let dest = path.resolve(rawTarget);
+          if (path.extname(dest).toLowerCase() !== ".db") {
+            dest = `${dest}.db`;
+          }
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          for (const f of [dest, `${dest}-wal`, `${dest}-shm`]) {
+            if (fs.existsSync(f)) {
+              try {
+                fs.unlinkSync(f);
+              } catch {}
+            }
+          }
+          db.prepare("VACUUM INTO ?").run(dest);
+          return dest;
+        }
+        if (format === "json") {
+          let dest = path.resolve(rawTarget);
+          if (path.extname(dest).toLowerCase() !== ".json") {
+            dest = `${dest}.json`;
+          }
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          const snap = loadSnapshot(db, storageFolder, {
+            includeAllAudit: true,
+          });
+          const sanitized = {
+            ...snap,
+            settings: { ...snap.settings, agentApiToken: "" },
+          };
+          fs.writeFileSync(dest, JSON.stringify(sanitized, null, 2), "utf8");
+          return dest;
+        }
+        throw new Error(`Unsupported backup format '${format}'.`);
+      }
+      case "restore_vault_backup": {
+        if (mirrorTimeout) {
+          clearTimeout(mirrorTimeout);
+          mirrorTimeout = null;
+        }
+        const rawSrc = String(payload.sourcePath || "")
+          .trim()
+          .replace(/^["']+|["']+$/g, "")
+          .trim();
+        const sourceKind = String(payload.sourceKind || "file").trim();
+        const mode = payload.mode === "replace" ? "replace" : "merge";
+        if (!rawSrc || !fs.existsSync(rawSrc)) {
+          throw new Error(`Backup source '${rawSrc}' was not found.`);
+        }
+
+        let resolvedFile = path.resolve(rawSrc);
+        if (sourceKind === "folder" || fs.statSync(resolvedFile).isDirectory()) {
+          const dbCandidate = path.join(resolvedFile, "expenses.db");
+          const mirrorJson = path.join(resolvedFile, "expenses_mirror.json");
+          if (fs.existsSync(dbCandidate) && fs.statSync(dbCandidate).isFile()) {
+            resolvedFile = dbCandidate;
+          } else if (
+            fs.existsSync(mirrorJson) &&
+            fs.statSync(mirrorJson).isFile()
+          ) {
+            resolvedFile = mirrorJson;
+          } else {
+            const entries = fs.readdirSync(resolvedFile);
+            const firstDb = entries.find((e) => e.toLowerCase().endsWith(".db"));
+            const firstJson = entries.find((e) =>
+              e.toLowerCase().endsWith(".json")
+            );
+            if (firstDb) {
+              resolvedFile = path.join(resolvedFile, firstDb);
+            } else if (firstJson) {
+              resolvedFile = path.join(resolvedFile, firstJson);
+            } else {
+              throw new Error(
+                "Selected folder does not contain expenses.db or expenses_mirror.json."
+              );
+            }
+          }
+        }
+
+        const isDb =
+          path.extname(resolvedFile).toLowerCase() === ".db" ||
+          isSqliteFile(resolvedFile);
+
+        if (isDb) {
+          const tmpDb = path.join(
+            os.tmpdir(),
+            `flowledger_restore_${crypto.randomUUID()}.db`
+          );
+          fs.copyFileSync(resolvedFile, tmpDb);
+          try {
+            validateSqliteBackupDb(tmpDb);
+            createSafetyBackup(db, storageFolder);
+
+            if (mode === "replace") {
+              const tokenRow = db
+                .prepare(
+                  "SELECT value FROM app_settings WHERE key = 'agent_api_token'"
+                )
+                .get();
+              const existingToken =
+                tokenRow && tokenRow.value && String(tokenRow.value).trim()
+                  ? String(tokenRow.value).trim()
+                  : null;
+              db.close();
+
+              const staged = path.join(
+                storageFolder,
+                `expenses_restore_stage_${crypto.randomUUID()}.db`
+              );
+              const srcDb = new DatabaseSync(tmpDb);
+              try {
+                srcDb.prepare("VACUUM INTO ?").run(staged);
+              } finally {
+                srcDb.close();
+              }
+
+              const liveDbPath = path.join(storageFolder, "expenses.db");
+              for (const sidecar of ["expenses.db-wal", "expenses.db-shm"]) {
+                const p = path.join(storageFolder, sidecar);
+                if (fs.existsSync(p)) {
+                  try {
+                    fs.unlinkSync(p);
+                  } catch {}
+                }
+              }
+              try {
+                fs.renameSync(staged, liveDbPath);
+              } catch {
+                fs.copyFileSync(staged, liveDbPath);
+                try {
+                  fs.unlinkSync(staged);
+                } catch {}
+              }
+
+              const freshDb = openDb(storageFolder);
+              try {
+                if (existingToken) {
+                  freshDb
+                    .prepare(
+                      "INSERT INTO app_settings (key, value) VALUES ('agent_api_token', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+                    )
+                    .run(existingToken);
+                }
+                writeMirrorsFromDbToDir(freshDb, storageFolder, storageFolder);
+                return loadSnapshot(freshDb, storageFolder);
+              } finally {
+                freshDb.close();
+              }
+            } else {
+              // Merge mode: read complete 7-table snapshot from temp backup DB and merge atomically
+              const srcDir = path.dirname(tmpDb);
+              const srcDb = new DatabaseSync(tmpDb);
+              let backupSnap;
+              try {
+                const cols = new Set(
+                  srcDb
+                    .prepare("PRAGMA table_info(transactions)")
+                    .all()
+                    .map((c) => c.name)
+                );
+                if (!cols.has("source_fallback")) {
+                  srcDb.exec("ALTER TABLE transactions ADD COLUMN source_fallback TEXT;");
+                }
+                if (!cols.has("pm_fallback")) {
+                  srcDb.exec("ALTER TABLE transactions ADD COLUMN pm_fallback TEXT;");
+                }
+                backupSnap = loadSnapshot(srcDb, srcDir, {
+                  includeAllAudit: true,
+                });
+              } finally {
+                srcDb.close();
+              }
+              restoreSnapshotIntoDb(db, backupSnap, "merge");
+              writeMirrorsFromDbToDir(db, storageFolder, storageFolder);
+              return loadSnapshot(db, storageFolder);
+            }
+          } finally {
+            for (const f of [tmpDb, `${tmpDb}-wal`, `${tmpDb}-shm`]) {
+              if (fs.existsSync(f)) {
+                try {
+                  fs.unlinkSync(f);
+                } catch {}
+              }
+            }
+          }
+        } else {
+          const parsed = JSON.parse(fs.readFileSync(resolvedFile, "utf8"));
+          if (!parsed || typeof parsed !== "object") {
+            throw new Error("Invalid backup JSON structure");
+          }
+          createSafetyBackup(db, storageFolder);
+          restoreSnapshotIntoDb(db, parsed, mode);
+          writeMirrorsFromDbToDir(db, storageFolder, storageFolder);
+          return loadSnapshot(db, storageFolder);
         }
       }
       case "restore_json_backup": {
@@ -1646,184 +2281,9 @@ export function executeSqliteCommand(action, payload = {}) {
         if (!parsed || typeof parsed !== "object") {
           throw new Error("Invalid backup JSON structure");
         }
-        // Flush WAL before taking safety backup so the backup is complete
-        try {
-          db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
-        } catch {}
-        const dbFile = path.join(storageFolder, "expenses.db");
-        if (fs.existsSync(dbFile)) {
-          fs.copyFileSync(
-            dbFile,
-            path.join(storageFolder, `pre_restore_backup_${Date.now()}.db`)
-          );
-        }
-        withTransaction(db, () => {
-          const isReplace = payload.mode === "replace";
-          if (isReplace) {
-            db.exec(
-              "DELETE FROM transactions; DELETE FROM subscriptions; DELETE FROM sources; DELETE FROM agent_audit_log;"
-            );
-            if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
-              db.exec("DELETE FROM categories;");
-            }
-            if (
-              Array.isArray(parsed.paymentMethods) &&
-              parsed.paymentMethods.length > 0
-            ) {
-              db.exec("DELETE FROM payment_methods;");
-            }
-          }
-
-          if (Array.isArray(parsed.categories)) {
-            const insCat = db.prepare(
-              `INSERT INTO categories (id, name, kind, color, icon, monthly_budget)
-               VALUES (?, ?, ?, ?, ?, ?)
-               ON CONFLICT(id) DO UPDATE SET
-                 name = excluded.name, kind = excluded.kind, color = excluded.color,
-                 icon = excluded.icon, monthly_budget = excluded.monthly_budget`
-            );
-            for (const c of parsed.categories) {
-              if (!c?.id || !c?.name) continue;
-              try {
-                insCat.run(
-                  c.id,
-                  c.name,
-                  c.kind || "Expense",
-                  c.color || "#3b82f6",
-                  c.icon || "Tag",
-                  c.monthlyBudget ?? null
-                );
-              } catch {}
-            }
-          }
-
-          if (Array.isArray(parsed.paymentMethods)) {
-            const insPm = db.prepare(
-              `INSERT INTO payment_methods (id, name, method_group, is_active)
-               VALUES (?, ?, ?, ?)
-               ON CONFLICT(id) DO UPDATE SET
-                 name = excluded.name, method_group = excluded.method_group, is_active = excluded.is_active`
-            );
-            for (const pm of parsed.paymentMethods) {
-              if (!pm?.id || !pm?.name) continue;
-              try {
-                insPm.run(
-                  pm.id,
-                  pm.name,
-                  pm.methodGroup || "Standard",
-                  pm.isActive === false ? 0 : 1
-                );
-              } catch {}
-            }
-          }
-
-          if (Array.isArray(parsed.sources)) {
-            const insSrc = db.prepare(
-              `INSERT INTO sources (id, name, default_category_id, last_payment_method_id, is_archived)
-               VALUES (?, ?, ?, ?, ?)
-               ON CONFLICT(id) DO UPDATE SET
-                 name = excluded.name, default_category_id = excluded.default_category_id,
-                 last_payment_method_id = excluded.last_payment_method_id, is_archived = excluded.is_archived`
-            );
-            for (const s of parsed.sources) {
-              if (!s?.id || !s?.name) continue;
-              try {
-                insSrc.run(
-                  s.id,
-                  s.name,
-                  categoryExists(db, s.defaultCategoryId) ? s.defaultCategoryId : null,
-                  paymentMethodExists(db, s.lastPaymentMethodId)
-                    ? s.lastPaymentMethodId
-                    : null,
-                  s.isArchived ? 1 : 0
-                );
-              } catch {}
-            }
-          }
-
-          if (Array.isArray(parsed.subscriptions)) {
-            const insSub = db.prepare(
-              `INSERT INTO subscriptions (
-                id, source_id, category_id, payment_method_id, amount,
-                frequency, custom_interval_days, next_due_date, mode, is_active, notes
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-              ON CONFLICT(id) DO UPDATE SET
-                source_id = excluded.source_id, category_id = excluded.category_id,
-                payment_method_id = excluded.payment_method_id, amount = excluded.amount,
-                frequency = excluded.frequency, custom_interval_days = excluded.custom_interval_days,
-                next_due_date = excluded.next_due_date, mode = excluded.mode,
-                is_active = excluded.is_active, notes = excluded.notes`
-            );
-            for (const sub of parsed.subscriptions) {
-              if (!sub?.id) continue;
-              const srcId =
-                sub.sourceId &&
-                db.prepare("SELECT 1 FROM sources WHERE id = ?").get(sub.sourceId)
-                  ? sub.sourceId
-                  : null;
-              insSub.run(
-                sub.id,
-                srcId,
-                categoryExists(db, sub.categoryId) ? sub.categoryId : null,
-                paymentMethodExists(db, sub.paymentMethodId)
-                  ? sub.paymentMethodId
-                  : null,
-                Number(sub.amount) || 0,
-                sub.frequency || "Monthly",
-                sub.customIntervalDays ?? null,
-                sub.nextDueDate || formatLocalDate(),
-                sub.mode || "RemindConfirm",
-                sub.isActive === false ? 0 : 1,
-                sub.notes || ""
-              );
-            }
-          }
-
-          for (const tx of parsed.transactions || []) {
-            upsertTransaction(db, tx);
-          }
-
-          if (Array.isArray(parsed.auditLog)) {
-            const insAudit = db.prepare(
-              `INSERT OR IGNORE INTO agent_audit_log (
-                id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
-              ) VALUES (?, ?, ?, ?, ?, ?, ?)`
-            );
-            for (const entry of parsed.auditLog) {
-              if (!entry?.id) continue;
-              insAudit.run(
-                entry.id,
-                entry.timestamp || getLocalIsoNow(true),
-                entry.agentName || "agent",
-                entry.actionType || "create",
-                entry.summary || "",
-                entry.undoPayloadJson || "{}",
-                entry.isReverted ? 1 : 0
-              );
-            }
-          }
-
-          if (isReplace && parsed.settings && typeof parsed.settings === "object") {
-            const s = parsed.settings;
-            const upsertSetting = db.prepare(
-              "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-            );
-            if (s.defaultCurrency) upsertSetting.run("default_currency", String(s.defaultCurrency));
-            if (s.theme) upsertSetting.run("theme", String(s.theme));
-            if (s.density) upsertSetting.run("density", String(s.density));
-            if (s.overallMonthlyBudget !== null && s.overallMonthlyBudget !== undefined) {
-              upsertSetting.run("overall_monthly_budget", String(s.overallMonthlyBudget));
-            }
-            if (s.globalHotkey) upsertSetting.run("global_hotkey", String(s.globalHotkey));
-            if (typeof s.requireDeleteConfirmation === "boolean") {
-              upsertSetting.run(
-                "require_delete_confirmation",
-                s.requireDeleteConfirmation ? "true" : "false"
-              );
-            }
-          }
-        });
-        scheduleMirrorWrite(storageFolder);
+        createSafetyBackup(db, storageFolder);
+        restoreSnapshotIntoDb(db, parsed, payload.mode === "replace" ? "replace" : "merge");
+        writeMirrorsFromDbToDir(db, storageFolder, storageFolder);
         return loadSnapshot(db, storageFolder);
       }
       case "export_skill_to_path": {
@@ -1947,7 +2407,14 @@ export function executeSqliteCommand(action, payload = {}) {
  * (The legacy FolderBrowserDialog under Windows PowerShell 5.1 / .NET Framework shows the old
  * XP-era "Browse For Folder" tree — that is why we no longer use it.)
  */
-export function openNativeFolderDialogAsync(initialDir = getStorageFolder()) {
+function runNativeDialogPs1({
+  mode = "folder",
+  title = "",
+  initialDir = "",
+  defaultFileName = "",
+  filter = "",
+  defaultExt = "",
+} = {}) {
   return new Promise((resolve) => {
     const scriptPath = path.join(
       path.dirname(fileURLToPath(import.meta.url)),
@@ -1960,11 +2427,23 @@ export function openNativeFolderDialogAsync(initialDir = getStorageFolder()) {
       "Bypass",
       "-File",
       scriptPath,
-      "-Title",
-      "Select FlowLedger storage folder",
+      "-Mode",
+      mode,
     ];
+    if (title && String(title).trim()) {
+      args.push("-Title", String(title).trim());
+    }
     if (initialDir && String(initialDir).trim()) {
       args.push("-InitialDir", String(initialDir).trim());
+    }
+    if (defaultFileName && String(defaultFileName).trim()) {
+      args.push("-DefaultFileName", String(defaultFileName).trim());
+    }
+    if (filter && String(filter).trim()) {
+      args.push("-Filter", String(filter).trim());
+    }
+    if (defaultExt && String(defaultExt).trim()) {
+      args.push("-DefaultExt", String(defaultExt).trim());
     }
 
     execFile(
@@ -1980,6 +2459,43 @@ export function openNativeFolderDialogAsync(initialDir = getStorageFolder()) {
         resolve(picked || null);
       }
     );
+  });
+}
+
+export function openNativeFolderDialogAsync(
+  initialDir = getStorageFolder(),
+  title = "Select FlowLedger Storage Folder"
+) {
+  return runNativeDialogPs1({ mode: "folder", title, initialDir });
+}
+
+export function openNativeSaveFileDialogAsync({
+  title = "Save FlowLedger File",
+  initialDir = getStorageFolder(),
+  defaultFileName = "",
+  filter = "All Files (*.*)|*.*",
+  defaultExt = "",
+} = {}) {
+  return runNativeDialogPs1({
+    mode: "save",
+    title,
+    initialDir,
+    defaultFileName,
+    filter,
+    defaultExt,
+  });
+}
+
+export function openNativeOpenFileDialogAsync({
+  title = "Open FlowLedger Backup",
+  initialDir = getStorageFolder(),
+  filter = "FlowLedger Backups (*.db;*.json)|*.db;*.json|All Files (*.*)|*.*",
+} = {}) {
+  return runNativeDialogPs1({
+    mode: "open",
+    title,
+    initialDir,
+    filter,
   });
 }
 

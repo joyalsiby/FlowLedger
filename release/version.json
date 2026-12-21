@@ -1,8 +1,8 @@
 {
-  "version": "1.0.301",
-  "semver": "1.0.301",
-  "tag": "v1.0.301",
-  "importance": "1s",
-  "releaseNotesFile": "release/v1.0.301.md",
-  "updatedAt": "2026-12-15"
+  "version": "1.0.400",
+  "semver": "1.0.400",
+  "tag": "v1.0.400",
+  "importance": "100s",
+  "releaseNotesFile": "release/v1.0.400.md",
+  "updatedAt": "2026-12-21"
 }

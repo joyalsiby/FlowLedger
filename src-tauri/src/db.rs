@@ -276,6 +276,18 @@ fn seed_defaults_if_empty(conn: &Connection) -> Result<()> {
 }
 
 pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<FullDatabaseSnapshot> {
+    load_full_snapshot_internal(conn, storage_folder, false)
+}
+
+pub fn load_backup_snapshot(conn: &Connection, storage_folder: &Path) -> Result<FullDatabaseSnapshot> {
+    load_full_snapshot_internal(conn, storage_folder, true)
+}
+
+fn load_full_snapshot_internal(
+    conn: &Connection,
+    storage_folder: &Path,
+    include_all_audit: bool,
+) -> Result<FullDatabaseSnapshot> {
     let current_month_prefix = Local::now().format("%Y-%m").to_string();
 
     // 1. Categories
@@ -469,12 +481,17 @@ pub fn load_full_snapshot(conn: &Connection, storage_folder: &Path) -> Result<Fu
         })?
         .collect::<Result<Vec<_>>>()?;
 
-    // 7. Agent Audit Log
-    let mut audit_stmt = conn.prepare(
+    // 7. Agent Audit Log (all entries for backups/mirrors; latest 100 for live UI)
+    let audit_sql = if include_all_audit {
         "SELECT id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
          FROM agent_audit_log
-         ORDER BY timestamp DESC LIMIT 100",
-    )?;
+         ORDER BY timestamp DESC"
+    } else {
+        "SELECT id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted
+         FROM agent_audit_log
+         ORDER BY timestamp DESC LIMIT 100"
+    };
+    let mut audit_stmt = conn.prepare(audit_sql)?;
     let audit_log = audit_stmt
         .query_map([], |row| {
             Ok(AgentAuditEntry {

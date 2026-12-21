@@ -105,8 +105,35 @@ function flowledgerLocalBackendPlugin(): Plugin {
             if (req.url === "/__flowledger/pick-folder" && req.method === "POST") {
               const parsed = body ? JSON.parse(body) : {};
               const picked = await bridge.openNativeFolderDialogAsync(
-                parsed.initialDir
+                parsed.initialDir,
+                parsed.title
               );
+              res.writeHead(200);
+              res.end(JSON.stringify({ ok: true, data: picked }));
+              return;
+            }
+
+            if (req.url === "/__flowledger/pick-save-file" && req.method === "POST") {
+              const parsed = body ? JSON.parse(body) : {};
+              const picked = await bridge.openNativeSaveFileDialogAsync({
+                title: parsed.title,
+                initialDir: parsed.initialDir,
+                defaultFileName: parsed.defaultFileName,
+                filter: parsed.filter,
+                defaultExt: parsed.defaultExt,
+              });
+              res.writeHead(200);
+              res.end(JSON.stringify({ ok: true, data: picked }));
+              return;
+            }
+
+            if (req.url === "/__flowledger/pick-open-file" && req.method === "POST") {
+              const parsed = body ? JSON.parse(body) : {};
+              const picked = await bridge.openNativeOpenFileDialogAsync({
+                title: parsed.title,
+                initialDir: parsed.initialDir,
+                filter: parsed.filter,
+              });
               res.writeHead(200);
               res.end(JSON.stringify({ ok: true, data: picked }));
               return;

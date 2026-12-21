@@ -1,43 +1,39 @@
-import React, { useMemo, useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Database,
   Download,
-  FileSpreadsheet,
-  FileText,
   FileUp,
+  FolderOpen,
   RotateCcw,
   ShieldCheck,
   Upload,
 } from "lucide-react";
 import {
-  DateRangePreset,
   FullDatabaseSnapshot,
-  LedgerFilters,
   SaveTransactionInput,
   TransactionType,
 } from "../types";
-import {
-  computeSummaryMetrics,
-  filterTransactions,
-  formatCurrency,
-  getNowIsoLocal,
-} from "../utils/formatters";
-import {
-  exportFullJsonBackup,
-  exportTransactionsToCsv,
-  exportTransactionsToExcel,
-  exportTransactionsToPdf,
-} from "../utils/exporters";
+import { getNowIsoLocal, getTodayDateString } from "../utils/formatters";
+import { exportFullJsonBackup } from "../utils/exporters";
+import { backendService } from "../services/backend";
+import { StatementExporterPanel } from "./StatementExporter";
 import {
   ActionButton,
   ConfirmModal,
-  OrvenDatePicker,
   OrvenSelect,
   SectionHeader,
   SegmentedTabs,
-  StatusPill,
   SurfaceCard,
 } from "./ui/OrvenUI";
+
+type BackupFormat = "folder" | "db" | "json";
+
+interface PendingRestoreRequest {
+  kind: "native-file" | "native-folder" | "raw-json";
+  sourcePath?: string;
+  rawJson?: string;
+  label: string;
+}
 
 interface ImportExportViewProps {
   snapshot: FullDatabaseSnapshot;
@@ -46,43 +42,43 @@ interface ImportExportViewProps {
     jsonContent: string,
     mode: "merge" | "replace"
   ) => Promise<void>;
+  onRestoreVaultBackup: (
+    sourcePath: string,
+    sourceKind: "file" | "folder",
+    mode: "merge" | "replace"
+  ) => Promise<void>;
+  onNotify?: (msg: string) => void;
 }
 
-const PERIOD_OPTIONS = [
-  { value: "today", label: "Period: 1D · Last 24h" },
-  { value: "week", label: "Period: 7D · Last 7 Days" },
-  { value: "month", label: "Period: 1M · Last 30 Days" },
-  { value: "year", label: "Period: 1Y · Last 365 Days" },
-  { value: "all", label: "Period: Lifetime" },
-  { value: "custom", label: "Period: Custom Range" },
-];
-
-const TYPE_OPTIONS = [
-  { value: "ALL", label: "All Types" },
-  { value: "Expense", label: "Expense Only", dotColor: "#f87171" },
-  { value: "Income", label: "Income Only", dotColor: "#34d399" },
-  { value: "OtherIn", label: "Other In", dotColor: "#2dd4bf" },
-  { value: "OtherOut", label: "Other Out", dotColor: "#fbbf24" },
-  { value: "BillSettlement", label: "Bill Settlements", dotColor: "#38bdf8" },
+const BACKUP_FORMAT_OPTIONS: {
+  value: BackupFormat;
+  label: string;
+  dotColor: string;
+}[] = [
+  {
+    value: "folder",
+    label: "Full Vault Folder (expenses.db + mirror.json + mirror.csv)",
+    dotColor: "#10b981",
+  },
+  {
+    value: "db",
+    label: "SQLite Database Only (.db) — Complete single-file vault",
+    dotColor: "#38bdf8",
+  },
+  {
+    value: "json",
+    label: "Full JSON Backup (.json) — Complete portable snapshot",
+    dotColor: "#a78bfa",
+  },
 ];
 
 export const ImportExportView: React.FC<ImportExportViewProps> = ({
   snapshot,
   onBatchImportTransactions,
   onRestoreBackup,
+  onRestoreVaultBackup,
+  onNotify,
 }) => {
-  const [exportFilters, setExportFilters] = useState<LedgerFilters>({
-    search: "",
-    datePreset: "all",
-    customStartDate: "",
-    customEndDate: "",
-    txType: "ALL",
-    categoryId: "ALL",
-    sourceName: "ALL",
-    paymentMethodId: "ALL",
-    subscriptionsOnly: false,
-  });
-
   const [importRows, setImportRows] = useState<Record<string, unknown>[]>([]);
   const [importHeaders, setImportHeaders] = useState<string[]>([]);
   const [colDate, setColDate] = useState<string>("");
@@ -94,52 +90,22 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   const [colNotes, setColNotes] = useState<string>("");
   const [importStatus, setImportStatus] = useState<string | null>(null);
 
+  const [backupFormat, setBackupFormat] = useState<BackupFormat>("folder");
+  const [creatingBackup, setCreatingBackup] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
   const [restoreMode, setRestoreMode] = useState<"merge" | "replace">("merge");
-  const [restoreStatus, setRestoreStatus] = useState<string | null>(null);
-  const [pendingRestoreJson, setPendingRestoreJson] = useState<string | null>(
-    null
-  );
-
-  const hasActiveExportFilters =
-    exportFilters.datePreset !== "all" ||
-    exportFilters.txType !== "ALL" ||
-    exportFilters.categoryId !== "ALL" ||
-    exportFilters.sourceName !== "ALL" ||
-    exportFilters.paymentMethodId !== "ALL";
-
-  const resetExportFilters = () => {
-    setExportFilters({
-      search: "",
-      datePreset: "all",
-      customStartDate: "",
-      customEndDate: "",
-      txType: "ALL",
-      categoryId: "ALL",
-      sourceName: "ALL",
-      paymentMethodId: "ALL",
-      subscriptionsOnly: false,
-    });
-  };
-
-  const filteredForExport = useMemo(
-    () => filterTransactions(snapshot.transactions, exportFilters),
-    [snapshot.transactions, exportFilters]
-  );
-
-  const exportMetrics = useMemo(
-    () => computeSummaryMetrics(filteredForExport),
-    [filteredForExport]
-  );
-
-  const filterDescription = useMemo(() => {
-    const parts: string[] = [];
-    parts.push(`Range: ${exportFilters.datePreset}`);
-    if (exportFilters.txType !== "ALL")
-      parts.push(`Type: ${exportFilters.txType}`);
-    if (exportFilters.sourceName !== "ALL")
-      parts.push(`Source: ${exportFilters.sourceName}`);
-    return parts.join(" | ");
-  }, [exportFilters]);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+  const [pendingRestore, setPendingRestore] =
+    useState<PendingRestoreRequest | null>(null);
+  const fallbackJsonInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -179,7 +145,9 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       setImportStatus(`Loaded ${jsonRows.length} rows. Verify column mapping.`);
     } catch (err) {
       setImportStatus(
-        `Could not read spreadsheet: ${err instanceof Error ? err.message : String(err)}`
+        `Could not read spreadsheet: ${
+          err instanceof Error ? err.message : String(err)
+        }`
       );
     }
   };
@@ -246,288 +214,190 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
     );
   };
 
-  const executeRestore = async (text: string, mode: "merge" | "replace") => {
+  const handleCreateBackup = async () => {
+    setCreatingBackup(true);
+    setBackupStatus(null);
     try {
-      await onRestoreBackup(text, mode);
-      setRestoreStatus(
-        `Database restored (${mode} mode). Safety snapshot saved in storage folder.`
-      );
+      const today = getTodayDateString();
+      if (backupFormat === "folder") {
+        const pickedFolder = await backendService.openNativeFolderDialog(
+          undefined,
+          "Select Destination Folder for Full Vault Backup"
+        );
+        if (!pickedFolder) return;
+        const savedDir = await backendService.createVaultBackup(
+          "folder",
+          pickedFolder
+        );
+        const msg = `Full vault backup (expenses.db + mirror.json + mirror.csv) saved to ${savedDir}`;
+        setBackupStatus({ ok: true, text: msg });
+        onNotify?.(msg);
+        return;
+      }
+
+      if (backupFormat === "db") {
+        const picked = await backendService.openNativeSaveFileDialog({
+          title: "Save SQLite Database Backup (.db)",
+          defaultFileName: `flowledger_backup_${today}.db`,
+          filters: [{ name: "SQLite Database", extensions: ["db"] }],
+        });
+        if (!picked.supported) {
+          throw new Error(
+            "SQLite .db export requires the desktop app or local FlowLedger backend."
+          );
+        }
+        if (!picked.path) return;
+        const savedPath = await backendService.createVaultBackup(
+          "db",
+          picked.path
+        );
+        const msg = `Complete SQLite database backup saved to ${savedPath}`;
+        setBackupStatus({ ok: true, text: msg });
+        onNotify?.(msg);
+        return;
+      }
+
+      // JSON backup
+      const picked = await backendService.openNativeSaveFileDialog({
+        title: "Save Full FlowLedger JSON Backup",
+        defaultFileName: `flowledger_full_backup_${today}.json`,
+        filters: [{ name: "JSON Backup", extensions: ["json"] }],
+      });
+      if (picked.supported) {
+        if (!picked.path) return;
+        const savedPath = await backendService.createVaultBackup(
+          "json",
+          picked.path
+        );
+        const msg = `Complete JSON backup saved to ${savedPath}`;
+        setBackupStatus({ ok: true, text: msg });
+        onNotify?.(msg);
+      } else {
+        const savedPath = await exportFullJsonBackup(snapshot);
+        if (!savedPath) return;
+        const msg = `Complete JSON backup saved to ${savedPath}`;
+        setBackupStatus({ ok: true, text: msg });
+        onNotify?.(msg);
+      }
     } catch (err) {
-      setRestoreStatus(`Restore failed: ${String(err)}`);
+      const msg = `Backup failed: ${
+        err instanceof Error ? err.message : String(err)
+      }`;
+      setBackupStatus({ ok: false, text: msg });
+      onNotify?.(msg);
+    } finally {
+      setCreatingBackup(false);
     }
   };
 
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const executeRestoreRequest = async (
+    req: PendingRestoreRequest,
+    mode: "merge" | "replace"
+  ) => {
+    setRestoring(true);
+    setRestoreStatus(null);
+    try {
+      if (req.kind === "raw-json" && req.rawJson) {
+        await onRestoreBackup(req.rawJson, mode);
+      } else if (req.sourcePath) {
+        await onRestoreVaultBackup(
+          req.sourcePath,
+          req.kind === "native-folder" ? "folder" : "file",
+          mode
+        );
+      }
+      setRestoreStatus({
+        ok: true,
+        text: `Restored complete vault from "${req.label}" (${mode} mode). Automatic pre-restore safety snapshot saved in your storage folder.`,
+      });
+    } catch (err) {
+      setRestoreStatus({
+        ok: false,
+        text: `Restore failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleRestoreFileClick = async () => {
+    setRestoreStatus(null);
+    const picked = await backendService.openNativeOpenFileDialog({
+      title: "Select FlowLedger Backup (.db or .json)",
+      filters: [
+        { name: "FlowLedger Backups", extensions: ["db", "json"] },
+        { name: "SQLite Database", extensions: ["db"] },
+        { name: "JSON Backup", extensions: ["json"] },
+      ],
+    });
+    if (picked.supported) {
+      if (!picked.path) return;
+      const req: PendingRestoreRequest = {
+        kind: "native-file",
+        sourcePath: picked.path,
+        label: picked.path,
+      };
+      if (restoreMode === "replace") {
+        setPendingRestore(req);
+      } else {
+        await executeRestoreRequest(req, "merge");
+      }
+      return;
+    }
+    // Pure web fallback
+    fallbackJsonInputRef.current?.click();
+  };
+
+  const handleRestoreFolderClick = async () => {
+    setRestoreStatus(null);
+    const pickedFolder = await backendService.openNativeFolderDialog(
+      undefined,
+      "Select FlowLedger Backup Folder (containing expenses.db or expenses_mirror.json)"
+    );
+    if (!pickedFolder) return;
+    const req: PendingRestoreRequest = {
+      kind: "native-folder",
+      sourcePath: pickedFolder,
+      label: pickedFolder,
+    };
+    if (restoreMode === "replace") {
+      setPendingRestore(req);
+    } else {
+      await executeRestoreRequest(req, "merge");
+    }
+  };
+
+  const handleFallbackJsonFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
     e.target.value = "";
+    const req: PendingRestoreRequest = {
+      kind: "raw-json",
+      rawJson: text,
+      label: file.name,
+    };
     if (restoreMode === "replace") {
-      setPendingRestoreJson(text);
+      setPendingRestore(req);
     } else {
-      await executeRestore(text, "merge");
+      await executeRestoreRequest(req, "merge");
     }
   };
-
-  const categoryFilterOptions = [
-    { value: "ALL", label: "All Categories" },
-    ...snapshot.categories.map((c) => ({
-      value: c.id,
-      label: c.name,
-      dotColor: c.color,
-    })),
-  ];
-
-  const sourceFilterOptions = [
-    { value: "ALL", label: "All Sources" },
-    ...snapshot.sources.map((s) => ({
-      value: s.name,
-      label: s.name,
-    })),
-  ];
-
-  const pmFilterOptions = [
-    { value: "ALL", label: "All Instruments" },
-    ...snapshot.paymentMethods.map((pm) => ({
-      value: pm.id,
-      label: pm.name,
-    })),
-  ];
 
   const headerMapperOptions = [
     { value: "", label: "Ignore" },
     ...importHeaders.map((h) => ({ value: h, label: h })),
   ];
 
-  const currency = snapshot.settings.defaultCurrency;
-
   return (
     <div className="fl-stack">
-      {/* 1. Filtered Statement Exporter */}
-      <SurfaceCard className="space-y-4">
-        <SectionHeader
-          icon={<Download className="w-4 h-4" />}
-          title="Filtered Statement & Report Exporter"
-          description="Filter by period, transaction type, category, source, or payment instrument before generating reports."
-          actions={
-            <>
-              {hasActiveExportFilters && (
-                <ActionButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={resetExportFilters}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Filters</span>
-                </ActionButton>
-              )}
-              <StatusPill tone="emerald" dot>
-                {filteredForExport.length} matching entries
-              </StatusPill>
-            </>
-          }
-        />
-
-        <div className="fl-grid-filters-5 gap-2.5">
-          <OrvenSelect
-            value={exportFilters.datePreset}
-            onChange={(val) =>
-              setExportFilters((p) => ({
-                ...p,
-                datePreset: val as DateRangePreset,
-              }))
-            }
-            options={PERIOD_OPTIONS}
-          />
-
-          <OrvenSelect
-            value={exportFilters.txType}
-            onChange={(val) =>
-              setExportFilters((p) => ({ ...p, txType: val }))
-            }
-            options={TYPE_OPTIONS}
-          />
-
-          <OrvenSelect
-            value={exportFilters.categoryId}
-            onChange={(val) =>
-              setExportFilters((p) => ({ ...p, categoryId: val }))
-            }
-            options={categoryFilterOptions}
-          />
-
-          <OrvenSelect
-            value={exportFilters.sourceName}
-            onChange={(val) =>
-              setExportFilters((p) => ({ ...p, sourceName: val }))
-            }
-            options={sourceFilterOptions}
-          />
-
-          <OrvenSelect
-            value={exportFilters.paymentMethodId}
-            onChange={(val) =>
-              setExportFilters((p) => ({
-                ...p,
-                paymentMethodId: val,
-              }))
-            }
-            options={pmFilterOptions}
-            className="fl-span-last-sm"
-          />
-        </div>
-
-        {exportFilters.datePreset === "custom" && (
-          <div className="flex flex-wrap items-center gap-2.5 text-sm">
-            <div className="flex items-center gap-2 flex-1 min-w-[10rem] sm:flex-none">
-              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
-                From:
-              </span>
-              <OrvenDatePicker
-                value={exportFilters.customStartDate}
-                onChange={(val) =>
-                  setExportFilters((p) => ({
-                    ...p,
-                    customStartDate: val,
-                  }))
-                }
-                placeholder="Start date..."
-                className="flex-1 sm:w-44"
-              />
-            </div>
-            <div className="flex items-center gap-2 flex-1 min-w-[10rem] sm:flex-none">
-              <span className="text-slate-500 dark:text-zinc-400 shrink-0">
-                To:
-              </span>
-              <OrvenDatePicker
-                value={exportFilters.customEndDate}
-                onChange={(val) =>
-                  setExportFilters((p) => ({
-                    ...p,
-                    customEndDate: val,
-                  }))
-                }
-                placeholder="End date..."
-                className="flex-1 sm:w-44"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* 4-Column Totals Summary Strip */}
-        <div className="fl-grid-kpi-4 gap-2.5 tabular-nums">
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-            <span className="text-slate-500 dark:text-zinc-400">Income</span>
-            <strong className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(exportMetrics.totalIncome, currency)}
-            </strong>
-          </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-            <span className="text-slate-500 dark:text-zinc-400">Expenses</span>
-            <strong className="text-sm font-semibold text-rose-600 dark:text-rose-400">
-              {formatCurrency(exportMetrics.totalExpenses, currency)}
-            </strong>
-          </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-            <span className="text-slate-500 dark:text-zinc-400">
-              Net Cash Flow
-            </span>
-            <strong className="text-sm font-semibold text-slate-900 dark:text-white">
-              {formatCurrency(exportMetrics.netBalance, currency)}
-            </strong>
-          </div>
-          <div className="px-3.5 py-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.025] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-            <span className="text-slate-500 dark:text-zinc-400">
-              Card & Pay Later
-            </span>
-            <strong className="text-sm font-semibold text-amber-600 dark:text-amber-300">
-              {formatCurrency(exportMetrics.creditAndPayLaterSpend, currency)}
-            </strong>
-          </div>
-        </div>
-
-        {/* 3 Uniform Export Format Cards */}
-        <div className="fl-grid-3 gap-3">
-          <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  CSV Spreadsheet
-                </div>
-                <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                  UTF-8 with BOM · Excel ready
-                </div>
-              </div>
-            </div>
-            <ActionButton
-              variant="glass"
-              onClick={() => exportTransactionsToCsv(filteredForExport)}
-            >
-              Export .csv
-            </ActionButton>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <FileSpreadsheet className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  Excel Workbook
-                </div>
-                <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                  Totals block & card dues sheet
-                </div>
-              </div>
-            </div>
-            <ActionButton
-              variant="glass"
-              onClick={() =>
-                exportTransactionsToExcel(
-                  filteredForExport,
-                  snapshot.cardDues,
-                  currency,
-                  filterDescription
-                )
-              }
-            >
-              Export .xlsx
-            </ActionButton>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.03] hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition-colors flex flex-wrap items-center justify-between gap-3 fl-span-full-md">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  Printable A4 PDF
-                </div>
-                <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                  Summary card & statement
-                </div>
-              </div>
-            </div>
-            <ActionButton
-              variant="glass"
-              onClick={() =>
-                exportTransactionsToPdf(
-                  filteredForExport,
-                  snapshot.cardDues,
-                  currency,
-                  filterDescription
-                )
-              }
-            >
-              Export .pdf
-            </ActionButton>
-          </div>
-        </div>
+      {/* 1. Unified Filtered Statement & Report Exporter */}
+      <SurfaceCard>
+        <StatementExporterPanel snapshot={snapshot} onNotify={onNotify} />
       </SurfaceCard>
 
       {/* 2. Bulk CSV / Excel Statement Importer */}
@@ -594,25 +464,64 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         )}
       </SurfaceCard>
 
-      {/* 3. Full JSON Backup & Restore */}
-      <SurfaceCard className="space-y-3.5">
+      {/* 3. Full Vault Backup & Restore (All Files Bundle, .db, or .json) */}
+      <SurfaceCard className="space-y-4">
         <SectionHeader
           icon={<Database className="w-4 h-4" />}
-          title="Full JSON Database Backup & One-Click Restore"
-          description="Exports all transactions, sources, categories, budgets, recurring rules, and settings. Restoring saves a safety snapshot first."
-          actions={
-            <ActionButton
-              variant="pearl"
-              size="md"
-              onClick={() => exportFullJsonBackup(snapshot)}
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Full JSON Backup</span>
-            </ActionButton>
-          }
+          title="Full Vault Backup & Restore"
+          description="Every backup and restore format carries 100% of your data (transactions, sources, categories, budgets, cards, subscriptions, audit log & settings). Restoring saves a safety snapshot first."
         />
 
-        <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center justify-between gap-3 text-xs">
+        {/* Backup Format Picker + Action */}
+        <div className="flex flex-wrap items-end gap-2.5">
+          <div className="flex-1 min-w-[14rem]">
+            <label className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5">
+              Backup Format
+            </label>
+            <OrvenSelect
+              value={backupFormat}
+              onChange={(val) => {
+                setBackupFormat(val as BackupFormat);
+                setBackupStatus(null);
+              }}
+              options={BACKUP_FORMAT_OPTIONS}
+              ariaLabel="Backup format"
+            />
+          </div>
+          <ActionButton
+            variant="pearl"
+            size="lg"
+            onClick={handleCreateBackup}
+            disabled={creatingBackup}
+            className="shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            <span>
+              {creatingBackup
+                ? "Creating Backup..."
+                : backupFormat === "folder"
+                ? "Backup Vault Folder..."
+                : backupFormat === "db"
+                ? "Backup .db..."
+                : "Backup .json..."}
+            </span>
+          </ActionButton>
+        </div>
+
+        {backupStatus && (
+          <div
+            className={`p-3 rounded-xl text-xs font-medium break-all ${
+              backupStatus.ok
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            {backupStatus.text}
+          </div>
+        )}
+
+        {/* Restore Controls (Supports .db, .json, and Full Vault Folder) */}
+        <div className="pt-3.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-medium text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -638,36 +547,61 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             />
           </div>
 
-          <label className="h-9 px-3 rounded-xl orven-btn-glass text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Restore from Backup JSON</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ActionButton
+              variant="glass"
+              size="md"
+              onClick={handleRestoreFileClick}
+              disabled={restoring}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{restoring ? "Restoring..." : "Restore File (.db / .json)"}</span>
+            </ActionButton>
+            <ActionButton
+              variant="glass"
+              size="md"
+              onClick={handleRestoreFolderClick}
+              disabled={restoring}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>Restore Vault Folder</span>
+            </ActionButton>
             <input
+              ref={fallbackJsonInputRef}
               type="file"
               accept=".json"
-              onChange={handleRestoreFile}
+              onChange={handleFallbackJsonFile}
               className="hidden"
             />
-          </label>
+          </div>
         </div>
 
         {restoreStatus && (
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
-            {restoreStatus}
+          <div
+            className={`p-3 rounded-xl text-xs font-medium break-all ${
+              restoreStatus.ok
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            {restoreStatus.text}
           </div>
         )}
       </SurfaceCard>
 
       <ConfirmModal
-        open={Boolean(pendingRestoreJson)}
-        title="Replace current database with JSON backup?"
-        description="FlowLedger will automatically save a pre-restore safety snapshot in your storage folder before replacing your current transactions, sources, and subscriptions."
+        open={Boolean(pendingRestore)}
+        title="Replace current database with selected backup?"
+        description={`FlowLedger will save an automatic pre-restore safety snapshot in your storage folder before replacing your entire vault with "${pendingRestore?.label || ""}".`}
         confirmLabel="Replace Database"
         onConfirm={() => {
-          if (pendingRestoreJson) {
-            executeRestore(pendingRestoreJson, "replace");
+          const req = pendingRestore;
+          setPendingRestore(null);
+          if (req) {
+            executeRestoreRequest(req, "replace");
           }
         }}
-        onCancel={() => setPendingRestoreJson(null)}
+        onCancel={() => setPendingRestore(null)}
       />
     </div>
   );

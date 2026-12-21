@@ -407,9 +407,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: "cmd-export-csv",
         group: "Workspace",
-        label: "Quick-Export Filtered CSV",
+        label: "Export Statement (CSV / Excel / PDF)...",
         icon: <Download className="w-4 h-4" />,
-        keywords: "export download csv report",
+        keywords: "export download csv excel xlsx pdf report statement",
         onRun: onExportCsv,
       },
       {

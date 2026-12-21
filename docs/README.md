@@ -23,9 +23,9 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 | 5 | **[Subscriptions & Recurring Bills](subscriptions.md)** | Setting up `Remind & confirm` vs `Auto-log` rules, understanding normalized monthly burn and 12-month projections, logging early, and pausing rules |
 | 6 | **[Sources & Categories](sources-and-categories.md)** | Managing smart auto-fill defaults, renaming merchants across history, merging duplicate sources, archiving/cleaning unused sources, and setting category monthly targets |
 | 7 | **[Analytics & Budgets](analytics-and-budgets.md)** | Reading Cash-Flow Health pacing diagnostics, trajectory charts (`Scale: Auto` vs `Cap`), distribution rings, inline budget editing, top sources, and day/time spending rhythm |
-| 8 | **[Import, Export & Backup](import-export-and-backup.md)** | Exporting filtered CSV / Excel / A4 PDF statements, bulk importing bank CSV/XLSX files with column mapping, full JSON backups (`Merge` vs `Replace`), and automatic cloud-safe mirrors |
+| 8 | **[Import, Export & Backup](import-export-and-backup.md)** | Exporting filtered CSV / Excel / A4 PDF statements via Windows Save As dialog, bulk importing bank CSV/XLSX files, full multi-format backups (Vault Folder / `.db` / `.json`) & restore, and automatic cloud-safe mirrors |
 | 9 | **[AI & Agents Integration](ai-agents.md)** | Connecting **Antigravity**, **Claude Code**, or **Hermes** via stdio MCP or the Bearer-protected local HTTP bridge (`127.0.0.1:7420`), deletion approval guardrails, and 1-click Undo |
-| 10 | **[Settings, Customization & Shortcuts](settings-and-shortcuts.md)** | Moving your storage folder (Google Drive / OneDrive / Dropbox), managing custom cards, themes, density, UI Zoom (`75%–150%`), in-app SHA-256 updates, and the full keyboard shortcut sheet |
+| 10 | **[Settings, Customization & Shortcuts](settings-and-shortcuts.md)** | Non-destructive multi-vault storage folder switching (Google Drive / OneDrive / Proton Drive / Dropbox), custom cards, themes, density, UI Zoom (`75%–150%`), in-app SHA-256 updates, and the full keyboard shortcut sheet |
 | 11 | **[Troubleshooting & FAQ](troubleshooting-and-faq.md)** | Quick answers on bill settlements, partial payments, multi-PC cloud sync, recovering `pre_restore_backup_*.db`, resetting UI zoom, and port `7420` / Bearer token issues |
 
 ---
@@ -35,7 +35,7 @@ Welcome to the **FlowLedger** user handbook. FlowLedger is a fast, 100% offline 
 - **I want to log expenses faster** → [Quick-Add Inline Math](dashboard-and-ledger.md#inline-math-calculator-in-the-amount-field) · [`Ctrl+K` Quick-Log](dashboard-and-ledger.md#3-command-palette-quick-log-ctrlk) · [All Keyboard Shortcuts](settings-and-shortcuts.md#5-complete-keyboard-shortcuts-reference)
 - **I want to pay off a credit card or Pay Later bill** → [Paying Off a Card Bill](credit-cards-and-pay-later.md#b-paying-off-a-card-bill-full-or-partial) · [Recording a Card Refund](credit-cards-and-pay-later.md#c-recording-a-credit-card-or-pay-later-refund)
 - **I want to edit or clean up existing entries** → [Double-Click & Right-Click Cell Editing](dashboard-and-ledger.md#5-editing-transactions-double-click--cell-aware-right-click) · [Bulk Selection](dashboard-and-ledger.md#6-on-demand-bulk-selection--batch-actions) · [Merging Duplicate Sources](sources-and-categories.md#merging-duplicate-sources)
-- **I want to move my data to Google Drive / OneDrive** → [Moving Your Storage Folder](settings-and-shortcuts.md#1-moving-your-storage-folder-cloud-sync-ready) · [Cloud-Safe Mirrors](import-export-and-backup.md#4-automatic-live-cloud-safe-mirrors)
+- **I want to switch or sync my vault folder** → [Switching Your Storage Folder](settings-and-shortcuts.md#1-switching-your-storage-folder-multi-vault--cloud-sync-ready) · [Cloud-Safe Mirrors](import-export-and-backup.md#4-automatic-live-cloud-safe-mirrors)
 - **I want to connect an AI assistant** → [AI & Agents Setup](ai-agents.md#2-quick-setup-in-3-steps) · [Agent Skill Reference](https://github.com/joyalsiby/FlowLedger/blob/main/agent-bridge/SKILL.md)
 
 ---

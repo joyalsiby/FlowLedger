@@ -196,7 +196,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleApplyMigration = async (e?: React.FormEvent) => {
+  const handleApplyFolderSwitch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const target = cleanPath(folderInput);
     if (!target) {
@@ -211,11 +211,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setFolderInput(target);
       await onMigrateStorageFolder(target);
       setIsFolderDirty(false);
-      setMigrationStatus({ ok: true, text: "Data moved to the new folder." });
+      setMigrationStatus({
+        ok: true,
+        text: "Switched active storage folder. Previous folder data remains untouched.",
+      });
     } catch (err) {
       setMigrationStatus({
         ok: false,
-        text: `Couldn't move data: ${String(err)}`,
+        text: `Couldn't switch storage folder: ${String(err)}`,
       });
     }
   };
@@ -275,11 +278,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <SectionHeader
           icon={<HardDrive className="w-4 h-4" />}
           title="Storage Folder"
-          description="Where your expense data and backups are saved."
+          description="Active vault folder. Point to a folder with existing data to load it, or an empty folder to start fresh — your previous folder stays untouched."
         />
 
         <form
-          onSubmit={handleApplyMigration}
+          onSubmit={handleApplyFolderSwitch}
           className="flex flex-wrap items-center gap-2.5"
         >
           <input
@@ -320,11 +323,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {isFolderDirty && (
           <div className="text-xs text-slate-500 dark:text-zinc-400 break-all">
-            Currently saved in{" "}
+            Currently using{" "}
             <span className="font-mono text-slate-700 dark:text-zinc-300">
               {settings.storageFolder}
             </span>{" "}
-            ·{" "}
+            (will stay untouched) ·{" "}
             <button
               type="button"
               onClick={() => {

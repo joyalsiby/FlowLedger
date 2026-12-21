@@ -40,12 +40,27 @@ export function formatCurrency(
   }
 }
 
+export function formatTime12Hour(timePart?: string): string {
+  if (!timePart) return "";
+  const match = /^(\d{1,2}):(\d{2})/.exec(timePart.trim());
+  if (!match) return timePart.slice(0, 5);
+  const hour24 = Number(match[1]);
+  const minute = match[2];
+  if (!Number.isFinite(hour24) || hour24 < 0 || hour24 > 23) {
+    return timePart.slice(0, 5);
+  }
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+  return `${hour12}:${minute} ${period}`;
+}
+
 export function formatDateTimeDisplay(isoString: string): {
   dateLabel: string;
   timeLabel: string;
 } {
   if (!isoString) return { dateLabel: "-", timeLabel: "" };
   const [datePart, timePart] = isoString.split("T");
+  const timeLabel = formatTime12Hour(timePart);
   try {
     const [y, m, d] = datePart.split("-").map(Number);
     const dt = new Date(y, (m || 1) - 1, d || 1);
@@ -56,10 +71,10 @@ export function formatDateTimeDisplay(isoString: string): {
     });
     return {
       dateLabel,
-      timeLabel: (timePart || "").slice(0, 5),
+      timeLabel,
     };
   } catch {
-    return { dateLabel: datePart, timeLabel: (timePart || "").slice(0, 5) };
+    return { dateLabel: datePart, timeLabel };
   }
 }
 

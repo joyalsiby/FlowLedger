@@ -212,13 +212,59 @@ async function rpcCall<T>(
   return executeLocalFallbackCommand(cmd, args || {}) as unknown as T;
 }
 
+export interface FileDialogFilter {
+  name: string;
+  extensions: string[];
+}
+
+export interface NativeDialogResult {
+  supported: boolean;
+  path: string | null;
+}
+
+function toWindowsFilterString(filters?: FileDialogFilter[]): string {
+  if (!filters || filters.length === 0) return "All Files (*.*)|*.*";
+  return filters
+    .map((f) => {
+      const patterns = f.extensions.map((ext) => `*.${ext.replace(/^\./, "")}`).join(";");
+      return `${f.name} (${patterns})|${patterns}`;
+    })
+    .join("|");
+}
+
+function bytesToBase64(data: Uint8Array | string): string {
+  const bytes =
+    typeof data === "string" ? new TextEncoder().encode(data) : data;
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+function joinDefaultSavePath(
+  initialDir?: string,
+  defaultFileName?: string
+): string | undefined {
+  const dir = (initialDir || "").trim().replace(/[\\/]+$/, "");
+  const name = (defaultFileName || "").trim();
+  if (dir && name) return `${dir}\\${name}`;
+  return name || dir || undefined;
+}
+
 function applyUiPrefsToSnapshot<T>(data: T): T {
   if (data && typeof data === "object" && "settings" in data) {
     const prefs = loadUiPrefs();
     const snap = data as unknown as FullDatabaseSnapshot;
     snap.settings.density = prefs.density;
     snap.settings.theme = prefs.theme;
-    if (prefs.storageFolder && prefs.storageFolder.trim()) {
+    if (
+      (!snap.settings.storageFolder || !snap.settings.storageFolder.trim()) &&
+      prefs.storageFolder &&
+      prefs.storageFolder.trim()
+    ) {
       snap.settings.storageFolder = prefs.storageFolder.trim();
     }
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snap));
@@ -369,19 +415,23 @@ export const backendService = {
     });
   },
 
-  async openNativeFolderDialog(initialDir?: string): Promise<string | null> {
+  async openNativeFolderDialog(
+    initialDir?: string,
+    title: string = "Select FlowLedger Storage Folder"
+  ): Promise<string | null> {
     if (isTauriRuntime()) {
       try {
         const { open } = await import("@tauri-apps/plugin-dialog");
         const selected = await open({
           directory: true,
           multiple: false,
-          defaultPath: initialDir,
-          title: "Select FlowLedger Storage Folder",
+          defaultPath: initialDir || undefined,
+          title,
         });
         if (typeof selected === "string" && selected.trim()) {
           return selected.trim();
         }
+        return null;
       } catch {}
     }
     try {
@@ -390,18 +440,145 @@ export const backendService = {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ initialDir }),
+          body: JSON.stringify({ initialDir, title }),
         },
-        45000
+        120000
       );
       if (res.ok) {
         const json = await res.json();
         if (json.ok && typeof json.data === "string" && json.data.trim()) {
           return json.data.trim();
         }
+        return null;
       }
     } catch {}
     return null;
+  },
+
+  async openNativeSaveFileDialog(options: {
+    title?: string;
+    defaultFileName?: string;
+    initialDir?: string;
+    filters?: FileDialogFilter[];
+  }): Promise<NativeDialogResult> {
+    const title = options.title || "Save FlowLedger File";
+    const defaultExt = options.filters?.[0]?.extensions?.[0] || "";
+    if (isTauriRuntime()) {
+      try {
+        const { save } = await import("@tauri-apps/plugin-dialog");
+        const selected = await save({
+          title,
+          defaultPath: joinDefaultSavePath(
+            options.initialDir,
+            options.defaultFileName
+          ),
+          filters: options.filters,
+        });
+        return {
+          supported: true,
+          path:
+            typeof selected === "string" && selected.trim()
+              ? selected.trim()
+              : null,
+        };
+      } catch {
+        return { supported: false, path: null };
+      }
+    }
+    try {
+      const res = await fetchWithTimeout(
+        "/__flowledger/pick-save-file",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            initialDir: options.initialDir,
+            defaultFileName: options.defaultFileName,
+            filter: toWindowsFilterString(options.filters),
+            defaultExt,
+          }),
+        },
+        120000
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          supported: true,
+          path:
+            json.ok && typeof json.data === "string" && json.data.trim()
+              ? json.data.trim()
+              : null,
+        };
+      }
+    } catch {}
+    return { supported: false, path: null };
+  },
+
+  async openNativeOpenFileDialog(options: {
+    title?: string;
+    initialDir?: string;
+    filters?: FileDialogFilter[];
+  }): Promise<NativeDialogResult> {
+    const title = options.title || "Open FlowLedger Backup";
+    if (isTauriRuntime()) {
+      try {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        const selected = await open({
+          directory: false,
+          multiple: false,
+          title,
+          defaultPath: options.initialDir || undefined,
+          filters: options.filters,
+        });
+        return {
+          supported: true,
+          path:
+            typeof selected === "string" && selected.trim()
+              ? selected.trim()
+              : null,
+        };
+      } catch {
+        return { supported: false, path: null };
+      }
+    }
+    try {
+      const res = await fetchWithTimeout(
+        "/__flowledger/pick-open-file",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            initialDir: options.initialDir,
+            filter: toWindowsFilterString(options.filters),
+          }),
+        },
+        120000
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          supported: true,
+          path:
+            json.ok && typeof json.data === "string" && json.data.trim()
+              ? json.data.trim()
+              : null,
+        };
+      }
+    } catch {}
+    return { supported: false, path: null };
+  },
+
+  async writeExportFile(
+    filePath: string,
+    data: Uint8Array | string
+  ): Promise<string> {
+    const contentBase64 = bytesToBase64(data);
+    return rpcCall<string>("save_export_file", {
+      filePath,
+      contentBase64,
+    });
   },
 
   async saveTransaction(
@@ -535,21 +712,48 @@ export const backendService = {
     return rpcCall<FullDatabaseSnapshot>("update_settings", { settings });
   },
 
-  async migrateStorageFolder(
+  async switchStorageFolder(
     newFolderPath: string
   ): Promise<FullDatabaseSnapshot> {
     const cleanPath = newFolderPath
       .trim()
       .replace(/^["']+|["']+$/g, "")
       .trim();
-    saveUiPrefs({ storageFolder: cleanPath });
-    const snap = await rpcCall<FullDatabaseSnapshot>("migrate_storage_folder", {
+    const snap = await rpcCall<FullDatabaseSnapshot>("switch_storage_folder", {
       newFolderPath: cleanPath,
     });
     if (snap && snap.settings) {
       saveUiPrefs({ storageFolder: snap.settings.storageFolder || cleanPath });
     }
     return snap;
+  },
+
+  async migrateStorageFolder(
+    newFolderPath: string
+  ): Promise<FullDatabaseSnapshot> {
+    return this.switchStorageFolder(newFolderPath);
+  },
+
+  async createVaultBackup(
+    format: "folder" | "db" | "json",
+    targetPath: string
+  ): Promise<string> {
+    return rpcCall<string>("create_vault_backup", {
+      format,
+      targetPath,
+    });
+  },
+
+  async restoreVaultBackup(
+    sourcePath: string,
+    sourceKind: "file" | "folder",
+    mode: "merge" | "replace"
+  ): Promise<FullDatabaseSnapshot> {
+    return rpcCall<FullDatabaseSnapshot>("restore_vault_backup", {
+      sourcePath,
+      sourceKind,
+      mode,
+    });
   },
 
   async toggleSampleData(enable: boolean): Promise<FullDatabaseSnapshot> {
@@ -875,6 +1079,7 @@ function executeLocalFallbackCommand(
       return saveAndReturn(snap);
     }
 
+    case "switch_storage_folder":
     case "migrate_storage_folder": {
       snap.settings.storageFolder = String(args.newFolderPath).trim();
       return saveAndReturn(snap);

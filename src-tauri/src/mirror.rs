@@ -1,4 +1,4 @@
-use crate::db::{load_full_snapshot, open_db};
+use crate::db::{load_backup_snapshot, open_db};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -77,22 +77,26 @@ fn atomic_replace_file(tmp_path: &Path, final_path: &Path, bytes: &[u8]) -> Resu
         .unwrap_or_else(|| "Failed to replace mirror file".to_string()))
 }
 
-pub fn write_mirrors_now(storage_folder: &Path) -> Result<(), String> {
-    let conn = open_db(storage_folder).map_err(|e| e.to_string())?;
-    let mut snapshot = load_full_snapshot(&conn, storage_folder).map_err(|e| e.to_string())?;
+pub fn write_mirrors_from_conn_to_dir(
+    conn: &rusqlite::Connection,
+    storage_folder: &Path,
+    output_dir: &Path,
+) -> Result<(), String> {
+    fs::create_dir_all(output_dir).map_err(|e| e.to_string())?;
+    let mut snapshot = load_backup_snapshot(conn, storage_folder).map_err(|e| e.to_string())?;
 
-    // Never persist the local HTTP Bearer token into cloud-synced JSON mirror files
+    // Never persist the local HTTP Bearer token into plaintext JSON mirror files
     snapshot.settings.agent_api_token = None;
 
     // 1. Atomic write for expenses_mirror.json
-    let json_tmp = storage_folder.join("expenses_mirror.json.tmp");
-    let json_final = storage_folder.join("expenses_mirror.json");
+    let json_tmp = output_dir.join("expenses_mirror.json.tmp");
+    let json_final = output_dir.join("expenses_mirror.json");
     let json_bytes = serde_json::to_vec_pretty(&snapshot).map_err(|e| e.to_string())?;
     atomic_replace_file(&json_tmp, &json_final, &json_bytes)?;
 
     // 2. Atomic write for expenses_mirror.csv (UTF-8 with BOM for Excel ₹ compatibility)
-    let csv_tmp = storage_folder.join("expenses_mirror.csv.tmp");
-    let csv_final = storage_folder.join("expenses_mirror.csv");
+    let csv_tmp = output_dir.join("expenses_mirror.csv.tmp");
+    let csv_final = output_dir.join("expenses_mirror.csv");
     let mut csv_buf = Vec::new();
     // UTF-8 BOM
     csv_buf.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
@@ -127,6 +131,11 @@ pub fn write_mirrors_now(storage_folder: &Path) -> Result<(), String> {
     atomic_replace_file(&csv_tmp, &csv_final, &csv_buf)?;
 
     Ok(())
+}
+
+pub fn write_mirrors_now(storage_folder: &Path) -> Result<(), String> {
+    let conn = open_db(storage_folder).map_err(|e| e.to_string())?;
+    write_mirrors_from_conn_to_dir(&conn, storage_folder, storage_folder)
 }
 
 /// Neutralizes CSV formula injection (Excel DDE/formula execution) and quotes special characters.
