@@ -90,8 +90,8 @@ Connect **Antigravity**, **Claude Code**, or **Hermes** via stdio MCP or the Bea
 </td>
 <td width="50%" valign="top">
 
-#### 💾 Cloud-Safe Mirrors & Clean Exports
-Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or OneDrive sync. Bulk import bank CSV/XLSX sheets and export formatted CSV, Excel, A4 PDF, or full JSON backups.
+#### 💾 Cloud-Safe Mirrors, Multi-Vault & Clean Exports
+Atomic JSON & UTF-8 BOM CSV mirrors update automatically, and you can switch storage folders non-destructively without migrating or overwriting data. Bulk import bank CSV/XLSX sheets, export CSV/Excel/A4 PDF statements via Windows **Save As**, and back up or restore full vaults (Folder, `.db`, or `.json`).
 
 </td>
 </tr>
@@ -136,7 +136,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | Data privacy & ownership | ❌ Cloud accounts & lock-in | ✅ **100% local SQLite WAL + live JSON/CSV mirrors** |
 | Entry speed & math | ❌ Slow forms or manual cells | ✅ **Inline math, `Source → Category` auto-fill & `Ctrl+K`** |
 | AI assistant logging | ❌ None or third-party cloud APIs | ✅ **Local MCP + Bearer HTTP bridge with Undo & guardrails** |
-| Exports & backups | 💰 Paywalled or raw CSVs | ✅ **Formatted Excel, A4 PDF, UTF-8 CSV & full JSON backups** |
+| Exports & backups | 💰 Paywalled or raw CSVs | ✅ **Save As Excel, A4 PDF, UTF-8 CSV & full backups (Folder / `.db` / `.json`)** |
 | Desktop footprint | ❌ Heavy Electron (~150 MB+) | ✅ **Native Tauri v2 (~5–12 MB) or 1-click app window** |
 
 ---
@@ -150,7 +150,7 @@ Atomic JSON & UTF-8 BOM CSV mirrors update automatically for Google Drive or One
 | 🔄 **In-App Updates & Release Notes** | Built in: open **Settings → About & Updates** or press `Ctrl+K` → **Release Notes** to download, SHA-256 verify, and install new releases directly inside FlowLedger with live progress. |
 
 > [!NOTE]
-> **Full transparency:** FlowLedger is a **vibe-coded** app — designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants, then verified with automated Node/SQLite and Rust test suites. Keep occasional JSON backups (built right into the app) and feel free to open an issue if you spot a quirk.
+> **Full transparency:** FlowLedger is a **vibe-coded** app — designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants, then verified with automated Node/SQLite and Rust test suites. Keep occasional full backups (Vault Folder, `.db`, or `.json` — built right into the app) and feel free to open an issue if you spot a quirk.
 
 > [!TIP]
 > Want to preview all charts, card dues, budgets, and AI audit timelines right away? Open **Settings → Sample Personal Finance Dataset** and click **Load Sample Data** (removable in one click anytime).
@@ -229,7 +229,7 @@ FlowLedger/
 ├── agent-bridge/
 │   ├── http-bridge.mjs                 # Node native node:sqlite WAL engine + controllable HTTP bridge
 │   ├── mcp-server.mjs                  # Zero-dependency stdio MCP Server (works when app is closed)
-│   ├── pick-folder.ps1                 # Native Windows 11 Explorer folder picker helper
+│   ├── pick-folder.ps1                 # Native Windows 11 folder, Save As, and Open File dialog helper
 │   └── SKILL.md                        # AI Agent skill documentation
 ├── .github/
 │   ├── workflows/build-release.yml     # Automated Windows Tauri v2 build & GitHub Release pipeline
@@ -248,9 +248,9 @@ FlowLedger/
 │   ├── subscriptions.md                # Recurring rules, Remind vs Auto-log & monthly burn
 │   ├── sources-and-categories.md       # Auto-fill sources, duplicate merge & category targets
 │   ├── analytics-and-budgets.md        # Health diagnostics, charts, rhythm & inline caps
-│   ├── import-export-and-backup.md     # CSV/XLSX import, CSV/Excel/PDF export & JSON restore
+│   ├── import-export-and-backup.md     # CSV/XLSX import, Save As CSV/Excel/PDF export & multi-format Backup/Restore
 │   ├── ai-agents.md                    # Antigravity, Claude Code & Hermes MCP/HTTP setup
-│   ├── settings-and-shortcuts.md       # Vault migration, custom cards, zoom, updates & shortcuts
+│   ├── settings-and-shortcuts.md       # Non-destructive vault switching, custom cards, zoom, updates & shortcuts
 │   ├── troubleshooting-and-faq.md      # Common questions, cloud sync & recovery
 │   └── DEPENDENCIES.md                 # Packages, Rust crates, ports & storage path reference
 ├── tests/

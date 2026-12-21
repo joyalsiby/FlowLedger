@@ -24,7 +24,7 @@ This document catalogs every dependency, runtime requirement, port, and file pat
 | `react` & `react-dom` | `^18.3.1` | Core UI rendering and state hooks |
 | `lucide-react` | `^0.460.0` | Crisp geometric SVG icons across all views and `OrvenUI` components |
 | `@tauri-apps/api` | `^2.1.1` | Tauri v2 frontend IPC bridge (`invoke`, `listen` for real-time `agent-data-changed` events) |
-| `@tauri-apps/plugin-dialog` | `^2.0.3` | Native Windows folder picker dialog for changing Storage Folder |
+| `@tauri-apps/plugin-dialog` | `^2.0.3` | Native Windows folder picker, Save As, and Open File dialogs for Storage Folder, Statement Exports, and Vault Backup/Restore |
 | `@tauri-apps/plugin-fs` | `^2.0.3` | Native filesystem permissions in Tauri v2 |
 | `@tauri-apps/plugin-global-shortcut` | `^2.0.3` | Global Windows hotkey (`Ctrl+Alt+E`) registration |
 | `xlsx` | `^0.18.5` | Dynamically imported on demand to parse `.csv`/`.xlsx` files in the Bulk Statement Importer and generate formatted `.xlsx` workbooks with Summary Totals and Card Dues sheets |
@@ -72,11 +72,13 @@ Both `agent-bridge/http-bridge.mjs`, `agent-bridge/mcp-server.mjs`, and `tests/f
 
 | Resource | Default Value / Location | Notes |
 | :--- | :--- | :--- |
-| **Vite Dev Server** | `http://localhost:1420` | Includes `/__flowledger/rpc` and `/__flowledger/bridge/*` middleware |
+| **Vite Dev Server** | `http://localhost:1420` | Includes `/__flowledger/rpc` (including `save_export_file`, `switch_storage_folder`, `create_vault_backup`, `restore_vault_backup`), `/__flowledger/pick-folder`, `/__flowledger/pick-save-file`, `/__flowledger/pick-open-file`, and `/__flowledger/bridge/*` middleware |
 | **AI Agent HTTP Bridge** | `http://127.0.0.1:7420` | Startable/stoppable from inside the app UI; port configurable in **AI & Agents**; exact local-origin CORS allowlist; fail-closed constant-time Bearer token (`agent_api_token` in `app_settings`) required on `/api/context`, `/api/snapshot`, and all mutations |
 | **Bootstrap Config** | `%APPDATA%\FlowLedger\bootstrap_config.json` | Stores the active `storageFolder` path (falls back to `./data/bootstrap_config.json` if `%APPDATA%` is restricted) |
 | **Primary SQLite DB** | `<storageFolder>\expenses.db` | Runs in `WAL` mode with `busy_timeout = 5000`, `PRAGMA user_version = 1`, and 7 transaction indexes |
 | **Live JSON Mirror** | `<storageFolder>\expenses_mirror.json` | Written atomically (`.tmp` → retry rename) 1.5s after any database change; `agentApiToken` is redacted |
 | **Live CSV Mirror** | `<storageFolder>\expenses_mirror.csv` | UTF-8 with BOM (`\uFEFF`) written atomically 1.5s after any database change with CSV formula-injection guards |
 | **Reusable UI Library** | `src/components/ui/OrvenUI.tsx` | Exports `SurfaceCard`, `ActionButton`, `IconActionButton`, `SegmentedTabs`, `OrvenInput`, `SectionHeader`, `EmptyStateBox`, `SegmentedMeter`, `TrendBadge`, `StatusPill`, `FormulaBadge`, `KpiCardHeader`, `OrvenTrajectoryChart`, `OrvenDonutRing`, `OrvenRhythmMatrix`, `FloatingPortalPopover`, `OrvenSelect`, `OrvenDatePicker`, `OrvenDateTimePicker`, `ConfirmModal`, `OrvenContextMenuProvider`, `WorkspaceLayoutProvider`, `useWorkspaceLayout` |
+| **Unified Statement Exporter** | `src/components/StatementExporter.tsx` | Shared filtered exporter panel (`StatementExporterPanel`) and top-bar **Export** overlay (`ExportModal`) supporting `.csv`, `.xlsx`, and `.pdf` via native Windows **Save As** dialogs (`save_export_file`) |
+| **Windows Native Dialog Helper** | `agent-bridge/pick-folder.ps1` | PowerShell STA WinForms helper supporting `-Mode folder`, `-Mode save`, and `-Mode open` for the Vite/browser runtime (Tauri desktop builds use `tauri-plugin-dialog` natively) |
 | **In-App Updater Staging** | `%TEMP%\FlowLedger-Updates\` | Stores SHA-256 verified `.exe`/`.msi` installers downloaded in-app via `download_app_update` (checked against `SHA256SUMS.txt` using pure-Rust FIPS 180-4 SHA-256) before launching `install_downloaded_update` |

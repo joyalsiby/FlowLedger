@@ -13,7 +13,7 @@ import makerPortrait from "../../images/maker-portrait.webp";
 
 declare const __FL_DOC_VERSION__: string;
 const version =
-  typeof __FL_DOC_VERSION__ !== "undefined" ? __FL_DOC_VERSION__ : "1.0.301";
+  typeof __FL_DOC_VERSION__ !== "undefined" ? __FL_DOC_VERSION__ : "1.0.401";
 
 const showcaseTabs = [
   {
@@ -21,7 +21,7 @@ const showcaseTabs = [
     label: "Dashboard & Ledger",
     title: "Your daily cash flow on one screen",
     summary:
-      "Period KPIs, unsettled card dues, keyboard-first Quick-Add, and date-grouped rows with double-click cell editing.",
+      "Period KPIs, unsettled card dues, keyboard-first Quick-Add, 1-click Save As exports, and date-grouped rows with 12-hour timestamps and double-click cell editing.",
     image: imgDashboard,
     guideLink: "/dashboard-and-ledger",
     guideLabel: "Read Dashboard guide",
@@ -129,7 +129,7 @@ const featureChapters = [
     accent: "emerald",
     title: "AI Bridge, Exports & Sync",
     description:
-      "Connect local AI agents via MCP or HTTP, import bank sheets, export Excel and A4 PDF statements, or move your vault to cloud storage.",
+      "Connect local AI agents via MCP or HTTP, import bank sheets, export Excel and A4 PDF statements via Save As, create full multi-format backups, or switch vaults non-destructively.",
     link: "/ai-agents",
   },
 ];

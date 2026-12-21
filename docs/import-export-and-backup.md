@@ -23,7 +23,9 @@ Open **Import, Export & Backup** in the sidebar — or click the **Export** butt
 | **Printable A4 PDF (`.pdf`)** | Clean printable **A4 Financial Statement** with filter header, summary totals block, **Card & PayLater Dues** table, and paginated transaction ledger (12-hour timestamps). | Printing, record-keeping, visa/reimbursement packets |
 
 > [!TIP]
-> You can also open the Export modal anytime via the workspace right-click menu (**Export Statement...**) or `Ctrl+K` → **Export Statement (CSV / Excel / PDF)...**.
+> You can also open the Export modal anytime via the top-bar **Export** button, the workspace right-click menu (**Export Statement...**), or `Ctrl+K` → **Export Statement (CSV / Excel / PDF)...**.
+
+![Top-Bar Export Statement & Reports Modal](./images/export-modal.png)
 
 ---
 
@@ -44,7 +46,7 @@ Already have past expenses in a bank export, Google Sheet, or Excel file?
 4. Click **Import Rows** — all valid rows are written atomically in a single SQLite transaction, and your mirror files update immediately.
 
 > [!TIP]
-> Before importing a large bank statement for the first time, take a quick **Download Full JSON Backup** below so you can roll back effortlessly if you want to tweak your column mapping.
+> Before importing a large bank statement for the first time, take a quick **Full Vault Backup** (`Full Vault Folder`, `.db`, or `.json`) below so you can roll back effortlessly if you want to tweak your column mapping.
 
 ---
 

@@ -87,7 +87,7 @@ Open **AI & Agents**, make sure the bridge is stopped, change the **Port** field
 ## About FlowLedger
 
 ### Was FlowLedger vibe-coded?
-Yes — to be completely transparent, FlowLedger is a **vibe-coded** app designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants. Core database rules, security checks, and calculations are backed by automated Node/SQLite and Rust unit tests, and FlowLedger keeps live local JSON/CSV mirrors plus 1-click JSON backups. If you ever run into a bug or rough edge, feel free to open an issue on [GitHub](https://github.com/joyalsiby/FlowLedger/issues).
+Yes — to be completely transparent, FlowLedger is a **vibe-coded** app designed and directed by [Joyal Siby](https://joyalsiby.com) and built with AI coding assistants. Core database rules, security checks, and calculations are backed by automated Node/SQLite and Rust unit tests, and FlowLedger keeps live local JSON/CSV mirrors plus full multi-format backups (Full Vault Folder, `.db`, and `.json`). If you ever run into a bug or rough edge, feel free to open an issue on [GitHub](https://github.com/joyalsiby/FlowLedger/issues).
 
 ---
 

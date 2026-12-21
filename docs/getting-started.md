@@ -57,9 +57,9 @@ FlowLedger is organized around **7 focused views** in the left sidebar:
 | **Subscriptions** | Recurring bills & subscriptions (`Remind & confirm` or `Auto-log`), monthly burn rate, and 12-month projection |
 | **Sources & Categories** | Manage saved merchants/payees (auto-fill rules, rename, merge duplicates, archive) and per-category monthly budgets |
 | **Analytics & Budgets** | Cash-Flow Health pacing diagnostics, trajectory charts, distribution rings, top sources, and spending rhythm |
-| **Import, Export & Backup** | Import bank CSV/Excel sheets, export filtered CSV/XLSX/PDF statements, and create/restore full JSON backups |
+| **Import, Export & Backup** | Import bank CSV/Excel sheets, export filtered CSV/XLSX/PDF statements via Windows Save As, and create/restore full backups (Vault Folder, `.db`, or `.json`) |
 | **AI & Agents** | Connect Antigravity, Claude Code, or Hermes via MCP or the local HTTP bridge, review audit logs, and approve deletes |
-| **Settings** | Storage folder migration, custom cards & payment methods, currency, budget cap, theme, density, zoom, and in-app updates |
+| **Settings** | Non-destructive multi-vault storage folder switching, custom cards & payment methods, currency, budget cap, theme, density, zoom, and in-app updates |
 
 ### Adaptive Window Layout
 FlowLedger adapts smoothly whether it's maximized or snapped to a narrow Windows 11 side pane:
