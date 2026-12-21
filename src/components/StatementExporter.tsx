@@ -19,6 +19,7 @@ import {
 } from "../utils/exporters";
 import {
   ActionButton,
+  IconActionButton,
   OrvenDatePicker,
   OrvenSelect,
   SectionHeader,
@@ -80,7 +81,7 @@ const DEFAULT_FILTERS: LedgerFilters = {
 interface StatementExporterPanelProps {
   snapshot: FullDatabaseSnapshot;
   initialFilters?: Partial<LedgerFilters>;
-  hideHeader?: boolean;
+  modalCloseAction?: () => void;
   onNotify?: (msg: string) => void;
   onExportComplete?: (savedPath: string) => void;
 }
@@ -88,7 +89,7 @@ interface StatementExporterPanelProps {
 export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
   snapshot,
   initialFilters,
-  hideHeader = false,
+  modalCloseAction,
   onNotify,
   onExportComplete,
 }) => {
@@ -221,36 +222,12 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      {!hideHeader ? (
-        <SectionHeader
-          icon={<Download className="w-4 h-4" />}
-          title="Filtered Statement & Report Exporter"
-          description="Filter by period, transaction type, category, source, or payment instrument, pick a format, and choose where to save."
-          actions={
-            <>
-              {hasActiveExportFilters && (
-                <ActionButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={resetExportFilters}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Filters</span>
-                </ActionButton>
-              )}
-              <StatusPill tone="emerald" dot>
-                {filteredForExport.length} matching entries
-              </StatusPill>
-            </>
-          }
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-slate-500 dark:text-zinc-400">
-            Filter transactions, choose a format, and pick the save location and
-            filename.
-          </span>
-          <div className="flex items-center gap-2 shrink-0">
+      <SectionHeader
+        icon={<Download className="w-4 h-4" />}
+        title="Filtered Statement & Report Exporter"
+        description="Filter by period, transaction type, category, source, or payment instrument, pick a format, and choose where to save."
+        actions={
+          <>
             {hasActiveExportFilters && (
               <ActionButton
                 variant="ghost"
@@ -264,9 +241,19 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
             <StatusPill tone="emerald" dot>
               {filteredForExport.length} matching entries
             </StatusPill>
-          </div>
-        </div>
-      )}
+            {modalCloseAction && (
+              <IconActionButton
+                size="md"
+                onClick={modalCloseAction}
+                title="Close (Esc)"
+                aria-label="Close export modal"
+              >
+                <X className="w-4 h-4" />
+              </IconActionButton>
+            )}
+          </>
+        }
+      />
 
       <div className="fl-grid-filters-5 gap-2.5">
         <OrvenSelect
@@ -387,7 +374,7 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
       </div>
 
       {/* Unified Format Dropdown + Native Save As Export CTA */}
-      <div className="pt-2 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-end gap-2.5">
+      <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-end gap-2.5">
         <div className="flex-1 min-w-[14rem]">
           <label className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5">
             Export Format
@@ -411,9 +398,7 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
         >
           <Download className="w-4 h-4" />
           <span>
-            {exporting
-              ? "Saving..."
-              : `Export .${exportFormat}...`}
+            {exporting ? "Saving..." : `Export .${exportFormat}...`}
           </span>
         </ActionButton>
       </div>
@@ -481,46 +466,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Export Statement & Reports"
-        className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden bg-white/95 dark:bg-[#13161d]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.1] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.55)]"
+        aria-label="Filtered Statement & Report Exporter"
+        className="w-full max-w-[66rem] max-h-[90vh] flex flex-col rounded-2xl overflow-hidden orven-card border border-slate-200/90 dark:border-white/[0.09] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.65)]"
       >
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 dark:border-white/[0.07] flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Download className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
-                Export Statement & Reports
-              </h2>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close export modal"
-            title="Close (Esc)"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body (Shared StatementExporterPanel) */}
-        <div className="p-4 sm:p-5 overflow-y-auto fl-workspace">
+        {/* Body: Exact mirror of ImportExportView's exporter card with matching density & Orven surfaces */}
+        <div className="fl-workspace fl-panel overflow-y-auto">
           <StatementExporterPanel
             snapshot={snapshot}
             initialFilters={initialFilters}
-            hideHeader
+            modalCloseAction={onClose}
             onNotify={onNotify}
             onExportComplete={() => onClose()}
           />
         </div>
 
-        {/* Footer */}
+        {/* Subtle Footer Link to Full Import / Backup Suite */}
         {onOpenImportExportView && (
-          <div className="px-4 sm:px-5 py-2.5 border-t border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 shrink-0">
+          <div className="px-5 py-2.5 border-t border-slate-200/80 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.015] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 shrink-0">
             <span>
               Need CSV import or Full Vault Backup (.db / .json / folder)?
             </span>

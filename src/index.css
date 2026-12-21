@@ -65,7 +65,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* App-wide Density Scaling System (Comfortable vs Compact) */
+/* App-wide Density Scaling System (Comfortable vs Compact)
+ * Defined on :root as defaults so portaled modals/popovers always inherit exact control heights & typography. */
+:root,
 .app-density-comfortable {
   --panel-pad: 1.25rem;
   --panel-gap: 1rem;

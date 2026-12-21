@@ -371,6 +371,12 @@ export function App() {
   }, [uiScale]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("app-density-compact", density === "compact");
+    root.classList.toggle("app-density-comfortable", density !== "compact");
+  }, [density]);
+
+  useEffect(() => {
     const onResize = () => setViewportPx(window.innerWidth);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);

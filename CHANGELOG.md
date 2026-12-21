@@ -1,6 +1,15 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.400 12-Hour Ledger Time, Non-Destructive Vault Switching, Unified Native-Dialog Exporter & Full Multi-Format Backup/Restore**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.401 Export Modal Orven Design System & Portal Density Fix**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.401] — 2026-12-21: Export Modal Orven Design System & Portal Density Fix
+
+- **Portal Density Token Inheritance (`src/index.css`, `src/App.tsx`)**:
+  - Defined default density CSS custom properties (`--ctrl-height`, `--ctrl-font`, `--label-font`, `--panel-pad`, `--panel-gap`, `--metric-value`) on `:root` and synced `.app-density-comfortable` / `.app-density-compact` onto `document.documentElement` so all portaled modals and popovers inherit exact control heights and typography across Comfortable/Compact density and `75%–150%` UI Zoom.
+- **Export Overlay Visual Parity (`src/components/StatementExporter.tsx`)**:
+  - Upgraded `ExportModal` to use the exact `.orven-card` tonal surface (enabling `.orven-card .orven-input` recessed dropdown styling), `max-w-[66rem]` container width (matching the 5-column filter row and 4-column totals strip of **Import, Export & Backup**), and a single unified `SectionHeader` + `IconActionButton` close control.
 
 ---
 
