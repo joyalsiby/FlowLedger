@@ -8,6 +8,8 @@ import imgCards from "../../images/credit-cards-settle.png";
 import imgAnalytics from "../../images/analytics-budgets-view.png";
 import imgAgents from "../../images/ai-agents-view.png";
 import imgLight from "../../images/theme-light-dashboard.png";
+import makerPreview from "../../images/maker-portfolio-preview.jpg";
+import makerPortrait from "../../images/maker-portrait.webp";
 
 declare const __FL_DOC_VERSION__: string;
 const version =
@@ -178,16 +180,45 @@ function handleSpotlight(e: PointerEvent) {
             height="36"
           />
           <span class="fl-eyebrow-dark">
-            FlowLedger v{{ version }} documentation · Windows 10 &amp; 11 · By
+            FlowLedger v{{ version }} documentation · Windows 10 &amp; 11
+          </span>
+
+          <div class="fl-hero-creator-wrap">
             <a
-              href="https://joyalsiby.com"
+              href="https://joyalsiby.com/?ref=flowledger-hero"
               target="_blank"
               rel="noopener noreferrer"
-              class="fl-eyebrow-link"
+              class="fl-hero-creator-pill"
             >
-              Joyal Siby ↗
+              <img
+                :src="makerPortrait"
+                alt="Joyal Siby"
+                class="fl-hero-creator-avatar"
+                width="22"
+                height="22"
+              />
+              <span>By Joyal Siby</span>
+              <span class="fl-hero-creator-arrow" aria-hidden="true">↗</span>
             </a>
-          </span>
+
+            <a
+              href="https://joyalsiby.com/?ref=flowledger-hero-card"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="fl-hero-creator-popover"
+              tabindex="-1"
+            >
+              <img
+                :src="makerPreview"
+                alt="joyalsiby.com portfolio preview"
+                class="fl-hero-popover-img"
+              />
+              <div class="fl-hero-popover-meta">
+                <strong>joyalsiby.com</strong>
+                <span>Product design, visual identities, and other tools I build ↗</span>
+              </div>
+            </a>
+          </div>
         </div>
 
         <h1 class="fl-hero-display">
@@ -400,56 +431,102 @@ function handleSpotlight(e: PointerEvent) {
           </div>
         </div>
 
-        <!-- Prominent Maker / Portfolio Card -->
-        <div class="fl-maker-card" @pointermove="handleSpotlight">
-          <div class="fl-maker-left">
-            <div class="fl-maker-logo-vessel" aria-hidden="true">
-              <svg viewBox="0 0 84 141" width="24" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M0 99.1041L67.4158 60.1819C77.4714 54.3763 83.6659 43.6472 83.6659 32.036V0L16.2501 38.9222C6.19451 44.7278 0 55.4569 0 67.0681L0 99.1041Z" fill="#094FC2" />
-                <path d="M67.5437 121.744L45.5628 134.434L35.3438 140.334C41.6905 136.429 45.5577 129.511 45.5603 122.059L45.5628 114.795V105.253C45.5628 93.6414 51.7573 82.9122 61.8129 77.1067L83.7938 64.416V93.5978C83.7938 105.209 77.5993 115.938 67.5437 121.744Z" fill="#3B82F6" />
-              </svg>
-            </div>
-            <div class="fl-maker-copy">
-              <p class="fl-maker-eyebrow">Designed &amp; vibe-coded by</p>
-              <h3 class="fl-maker-name">Joyal Siby</h3>
-              <p class="fl-maker-bio">
-                Product designer and creative developer. FlowLedger was vibe-coded with AI coding assistants for real daily offline cash-flow tracking and verified with automated tests.
-              </p>
-            </div>
-          </div>
+        <!-- Editorial "Behind FlowLedger" Showcase Card -->
+        <div class="fl-maker-showcase" @pointermove="handleSpotlight">
+          <a
+            href="https://joyalsiby.com/?ref=flowledger-showcase"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="fl-maker-preview-frame"
+            aria-label="Open Joyal Siby's portfolio at joyalsiby.com"
+          >
+            <img
+              :src="makerPreview"
+              alt="Joyal Siby portfolio preview — Product Designer and Creative Developer"
+              class="fl-maker-preview-img"
+            />
+            <span class="fl-maker-preview-badge">
+              <span>joyalsiby.com</span>
+              <span aria-hidden="true">↗</span>
+            </span>
+          </a>
 
-          <div class="fl-maker-actions">
-            <a
-              href="https://joyalsiby.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="fl-btn fl-btn-dark group"
-            >
-              <span class="fl-slot-roll" data-label="Visit joyalsiby.com">
-                <span class="fl-slot-roll-inner">Visit joyalsiby.com</span>
-              </span>
-              <span class="fl-btn-orb fl-orb-dark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M7 17L17 7M7 7h10v10" />
-                </svg>
-              </span>
-            </a>
+          <div class="fl-maker-story">
+            <div class="fl-maker-identity">
+              <img
+                :src="makerPortrait"
+                alt="Joyal Siby"
+                class="fl-maker-portrait"
+                width="48"
+                height="48"
+              />
+              <div>
+                <p class="fl-maker-eyebrow">Behind FlowLedger</p>
+                <h3 class="fl-maker-name">Joyal Siby</h3>
+              </div>
+            </div>
 
-            <a
-              href="https://github.com/joyalsiby"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="fl-btn fl-btn-light group"
-            >
-              <span class="fl-slot-roll" data-label="GitHub @joyalsiby">
-                <span class="fl-slot-roll-inner">GitHub @joyalsiby</span>
-              </span>
-              <span class="fl-btn-orb fl-orb-light" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M7 17L17 7M7 7h10v10" />
-                </svg>
-              </span>
-            </a>
+            <blockquote class="fl-maker-quote">
+              “I built FlowLedger because every expense app I tried either double-counted credit card bills or locked personal numbers in the cloud. It was vibe-coded with AI assistance and shaped with the same product craft I bring to client work.”
+            </blockquote>
+
+            <div class="fl-maker-actions">
+              <a
+                href="https://joyalsiby.com/projects?ref=flowledger"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="fl-btn fl-btn-dark group"
+              >
+                <span class="fl-slot-roll" data-label="See my other work">
+                  <span class="fl-slot-roll-inner">See my other work</span>
+                </span>
+                <span class="fl-btn-orb fl-orb-dark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 17L17 7M7 7h10v10" />
+                  </svg>
+                </span>
+              </a>
+
+              <a
+                href="https://joyalsiby.com/contact?ref=flowledger"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="fl-btn fl-btn-light group"
+              >
+                <span class="fl-slot-roll" data-label="Work with me">
+                  <span class="fl-slot-roll-inner">Work with me</span>
+                </span>
+                <span class="fl-btn-orb fl-orb-light" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 17L17 7M7 7h10v10" />
+                  </svg>
+                </span>
+              </a>
+            </div>
+
+            <div class="fl-maker-quicklinks">
+              <a
+                href="https://joyalsiby.com/?ref=flowledger"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Portfolio home ↗
+              </a>
+              <a
+                href="https://joyalsiby.com/articles?ref=flowledger"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Articles &amp; notes ↗
+              </a>
+              <a
+                href="https://github.com/joyalsiby"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub @joyalsiby ↗
+              </a>
+            </div>
           </div>
         </div>
       </div>
