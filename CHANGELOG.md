@@ -1,6 +1,18 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.401 Export Modal Orven Design System & Portal Density Fix**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.402 Project-Wide FlowLedger Naming Consistency**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.402] — 2026-12-24: Project-Wide FlowLedger Naming Consistency
+
+- **Manifest & Rust Crate Unification (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/src/main.rs`)**:
+  - Renamed remaining legacy `expense-calculator` / `expense_calculator_lib` package and crate identifiers to `flowledger` / `flowledger_lib` while preserving the silent one-time `%APPDATA%\ExpenseCalculator` legacy vault migration fallback.
+- **Tauri Bundle Identifier (`src-tauri/tauri.conf.json`)**:
+  - Updated `identifier` from `com.flowledger.expensecalculator` to `com.joyalsiby.flowledger`.
+- **AI Bridge & Release Tooling (`agent-bridge/mcp-server.mjs`, `agent-bridge/SKILL.md`, `src/components/AiAgentsView.tsx`, `scripts/sync-version.mjs`)**:
+  - Standardized MCP `serverInfo.name` to `flowledger-mcp` and Agent Skill metadata to `flowledger`.
+  - Updated `scripts/sync-version.mjs` to automatically keep `src-tauri/Cargo.lock` synchronized during version bumps.
 
 ---
 

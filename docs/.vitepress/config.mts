@@ -5,8 +5,8 @@ import path from "node:path";
 const releaseMetaPath = path.resolve(process.cwd(), "release/version.json");
 const releaseMeta = fs.existsSync(releaseMetaPath)
   ? JSON.parse(fs.readFileSync(releaseMetaPath, "utf8"))
-  : { version: "1.0.401" };
-const appVersion = releaseMeta.version || "1.0.401";
+  : { version: "1.0.402" };
+const appVersion = releaseMeta.version || "1.0.402";
 
 const SITE_URL = "https://joyalsiby.github.io/FlowLedger";
 const SITE_DESCRIPTION =

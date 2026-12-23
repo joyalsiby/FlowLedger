@@ -13,7 +13,7 @@ import makerPortrait from "../../images/maker-portrait.webp";
 
 declare const __FL_DOC_VERSION__: string;
 const version =
-  typeof __FL_DOC_VERSION__ !== "undefined" ? __FL_DOC_VERSION__ : "1.0.401";
+  typeof __FL_DOC_VERSION__ !== "undefined" ? __FL_DOC_VERSION__ : "1.0.402";
 
 const showcaseTabs = [
   {

@@ -32,6 +32,7 @@ const pkgPath = path.join(root, "package.json");
 const pkgLockPath = path.join(root, "package-lock.json");
 const tauriConfPath = path.join(root, "src-tauri", "tauri.conf.json");
 const cargoTomlPath = path.join(root, "src-tauri", "Cargo.toml");
+const cargoLockPath = path.join(root, "src-tauri", "Cargo.lock");
 
 function parseDisplayVersion(raw) {
   const cleaned = String(raw || "")
@@ -204,6 +205,16 @@ function writeAllManifests({ display, semver, importance }) {
     `$1${semver}$2`
   );
   fs.writeFileSync(cargoTomlPath, updatedCargo, "utf8");
+
+  // 5. src-tauri/Cargo.lock (root flowledger package entry)
+  if (fs.existsSync(cargoLockPath)) {
+    const cargoLockRaw = fs.readFileSync(cargoLockPath, "utf8");
+    const updatedCargoLock = cargoLockRaw.replace(
+      /(name\s*=\s*"flowledger"\r?\nversion\s*=\s*")[^"]+(")/,
+      `$1${semver}$2`
+    );
+    fs.writeFileSync(cargoLockPath, updatedCargoLock, "utf8");
+  }
 
   console.log(
     `Synchronized FlowLedger to v${display} (manifests SemVer: ${semver})`

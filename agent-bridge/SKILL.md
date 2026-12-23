@@ -1,6 +1,6 @@
 ---
-name: flowledger-expenses
-description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger Expense Calculator. Activate whenever the user asks to log an expense, record spending, settle a credit card or Amazon Pay Later bill, or check their expenses/budgets.
+name: flowledger
+description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger. Activate whenever the user asks to log an expense, record spending, settle a credit card or Amazon Pay Later bill, or check their expenses/budgets.
 ---
 
 # FlowLedger Personal Expense & Cash-Flow Calculator Skill

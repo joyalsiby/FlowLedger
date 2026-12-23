@@ -285,7 +285,7 @@ rl.on("line", (line) => {
           result: {
             protocolVersion: "2024-11-05",
             capabilities: { tools: {} },
-            serverInfo: { name: "flowledger-expense-mcp", version: "1.0.0" },
+            serverInfo: { name: "flowledger-mcp", version: "1.0.0" },
           },
         }) + "\n"
       );

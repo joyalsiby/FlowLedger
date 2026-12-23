@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "FlowLedger",
-  "version": "1.0.401",
-  "identifier": "com.flowledger.expensecalculator",
+  "version": "1.0.402",
+  "identifier": "com.joyalsiby.flowledger",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",

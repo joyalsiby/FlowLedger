@@ -186,8 +186,8 @@ export const AiAgentsView: React.FC<AiAgentsViewProps> = ({
   );
 
   const dynamicSkillMarkdown = `---
-name: flowledger-expenses
-description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger Expense Calculator.
+name: flowledger
+description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger.
 ---
 
 # FlowLedger AI Agent Skill (${selectedAgent})
