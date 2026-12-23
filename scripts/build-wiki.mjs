@@ -105,7 +105,7 @@ for (const [srcFile, wikiSlug] of PAGE_MAP.entries()) {
 const sidebarMd = `### 📖 FlowLedger Docs
 
 - **[Home](Home)**
-- [Live Docs Website ↗](https://joyalsiby.github.io/FlowLedger/)
+- [Live Docs Website ↗](https://flowledger.joyalsiby.com/)
 
 **Start Here**
 - [Getting Started](Getting-Started)
@@ -133,7 +133,7 @@ const sidebarMd = `### 📖 FlowLedger Docs
 `;
 
 const footerMd = `---
-*Auto-synced from [\`docs/\`](https://github.com/joyalsiby/FlowLedger/tree/main/docs) on \`main\` · [Live Docs Website](https://joyalsiby.github.io/FlowLedger/) · [Download Latest Release](https://github.com/joyalsiby/FlowLedger/releases/latest) · Vibe-coded with AI by [Joyal Siby](https://joyalsiby.com)*
+*Auto-synced from [\`docs/\`](https://github.com/joyalsiby/FlowLedger/tree/main/docs) on \`main\` · [Live Docs Website](https://flowledger.joyalsiby.com/) · [Download Latest Release](https://github.com/joyalsiby/FlowLedger/releases/latest) · Vibe-coded with AI by [Joyal Siby](https://joyalsiby.com)*
 `;
 
 fs.writeFileSync(path.join(outDir, "_Sidebar.md"), sidebarMd, "utf8");

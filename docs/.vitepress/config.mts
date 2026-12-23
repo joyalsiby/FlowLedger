@@ -8,12 +8,12 @@ const releaseMeta = fs.existsSync(releaseMetaPath)
   : { version: "1.0.402" };
 const appVersion = releaseMeta.version || "1.0.402";
 
-const SITE_URL = "https://joyalsiby.github.io/FlowLedger";
+const SITE_URL = "https://flowledger.joyalsiby.com";
 const SITE_DESCRIPTION =
   "Fast, 100% offline Personal Expense & Cash-Flow Calculator for Windows with zero double-counting for Credit Cards & Pay Later accounts.";
 
 export default defineConfig({
-  base: "/FlowLedger/",
+  base: "/",
   lang: "en-US",
   title: "FlowLedger",
   titleTemplate: ":title | FlowLedger Docs",
@@ -69,7 +69,7 @@ export default defineConfig({
       {
         rel: "icon",
         type: "image/svg+xml",
-        href: "/FlowLedger/logo.svg",
+        href: "/logo.svg",
         sizes: "any",
       },
     ],
@@ -79,14 +79,14 @@ export default defineConfig({
         rel: "icon",
         type: "image/png",
         sizes: "64x64",
-        href: "/FlowLedger/favicon.png",
+        href: "/favicon.png",
       },
     ],
     [
       "link",
       {
         rel: "shortcut icon",
-        href: "/FlowLedger/favicon.ico",
+        href: "/favicon.ico",
       },
     ],
     [
@@ -94,14 +94,14 @@ export default defineConfig({
       {
         rel: "apple-touch-icon",
         sizes: "256x256",
-        href: "/FlowLedger/apple-touch-icon.png",
+        href: "/apple-touch-icon.png",
       },
     ],
     [
       "link",
       {
         rel: "mask-icon",
-        href: "/FlowLedger/logo.svg",
+        href: "/logo.svg",
         color: "#10b981",
       },
     ],
