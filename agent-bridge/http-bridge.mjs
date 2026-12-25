@@ -248,8 +248,6 @@ export function openDb(storageFolder = getStorageFolder()) {
   if (pmCount === 0) {
     const pms = [
       ["pm-upi", "UPI", "Standard"],
-      ["pm-hdfc-cc", "HDFC Credit Card", "CreditCard"],
-      ["pm-amazon-pl", "Amazon Pay Later", "PayLater"],
       ["pm-cc-generic", "Credit Card", "CreditCard"],
       ["pm-pl-generic", "Pay Later", "PayLater"],
       ["pm-debit", "Debit Card", "Standard"],
@@ -652,7 +650,9 @@ export function upsertTransaction(db, input) {
         lower.includes("credit") ||
         (lower.includes("card") && !lower.includes("debit"))
           ? "CreditCard"
-          : lower.includes("pay later") || lower.includes("simpl")
+          : lower.includes("pay later") ||
+            lower.includes("bnpl") ||
+            lower.includes("postpaid")
           ? "PayLater"
           : "Standard";
       db.prepare(
@@ -824,7 +824,7 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(24, "09", "30"),
       amount: 145000,
       txType: "Income",
-      sourceName: "TechCorp Salary",
+      sourceName: "Employer Payroll",
       categoryId: "cat-salary",
       paymentMethodId: "pm-bank",
       notes: "Monthly salary credit #sample",
@@ -835,7 +835,7 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(22, "10", "15"),
       amount: 18000,
       txType: "Expense",
-      sourceName: "Apartment Landlord",
+      sourceName: "Monthly Rent",
       categoryId: "cat-rent",
       paymentMethodId: "pm-upi",
       notes: "Monthly house rent #sample",
@@ -852,7 +852,7 @@ export function seedSampleData(db, enable = true) {
       amount: 580,
       rawExpression: "340 + 120 * 2",
       txType: "Expense",
-      sourceName: "Swiggy",
+      sourceName: "City Bistro",
       categoryId: "cat-food",
       paymentMethodId: "pm-upi",
       notes: "Dinner & dessert order #sample",
@@ -863,9 +863,9 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(12, "14", "20"),
       amount: 4299,
       txType: "Expense",
-      sourceName: "Amazon India",
+      sourceName: "Online Store",
       categoryId: "cat-shopping",
-      paymentMethodId: "pm-amazon-pl",
+      paymentMethodId: "pm-pl-generic",
       notes: "Mechanical keyboard & desk mat #sample",
       createdBy: "user",
     },
@@ -875,9 +875,9 @@ export function seedSampleData(db, enable = true) {
       amount: 2450,
       rawExpression: "1850 + 600",
       txType: "Expense",
-      sourceName: "Zepto Instamart",
+      sourceName: "Fresh Market",
       categoryId: "cat-groceries",
-      paymentMethodId: "pm-hdfc-cc",
+      paymentMethodId: "pm-cc-generic",
       notes: "Weekly groceries & coffee #sample",
       createdBy: "user",
     },
@@ -886,10 +886,10 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(7, "11", "00"),
       amount: 649,
       txType: "Expense",
-      sourceName: "Netflix",
+      sourceName: "Streaming Plan",
       categoryId: "cat-subs",
-      paymentMethodId: "pm-hdfc-cc",
-      notes: "Netflix 4K monthly plan #sample",
+      paymentMethodId: "pm-cc-generic",
+      notes: "Monthly streaming plan #sample",
       createdBy: "user",
       createSubscription: {
         frequency: "Monthly",
@@ -902,7 +902,7 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(5, "17", "30"),
       amount: 1500,
       txType: "OtherIn",
-      sourceName: "Rahul (Trip Split)",
+      sourceName: "Friend Split",
       categoryId: "cat-transfer",
       paymentMethodId: "pm-upi",
       notes: "Fuel reimbursement #sample",
@@ -913,11 +913,11 @@ export function seedSampleData(db, enable = true) {
       timestamp: daysAgo(3, "16", "00"),
       amount: 2000,
       txType: "BillSettlement",
-      sourceName: "Amazon Pay Later Bill",
+      sourceName: "Pay Later Bill",
       categoryId: "cat-settlement",
       paymentMethodId: "pm-upi",
-      settlesMethodId: "pm-amazon-pl",
-      notes: "Partial settlement of Amazon Pay Later #sample",
+      settlesMethodId: "pm-pl-generic",
+      notes: "Partial settlement of Pay Later due #sample",
       createdBy: "user",
     },
     {
@@ -926,10 +926,10 @@ export function seedSampleData(db, enable = true) {
       amount: 420,
       rawExpression: "210 * 2",
       txType: "Expense",
-      sourceName: "Uber",
+      sourceName: "City Transit",
       categoryId: "cat-transport",
       paymentMethodId: "pm-upi",
-      notes: "Airport drop & metro #sample",
+      notes: "Airport ride & metro #sample",
       createdBy: "agent:antigravity",
     },
   ];
@@ -940,7 +940,7 @@ export function seedSampleData(db, enable = true) {
 
   db.prepare(
     `INSERT OR IGNORE INTO agent_audit_log (id, timestamp, agent_name, action_type, summary, undo_payload_json, is_reverted)
-     VALUES ('audit-sample-1', ?, 'antigravity', 'create', 'Logged ₹420.00 for Uber (Travel & Commute) via UPI', '{"createdIds":["tx-sample-9"]}', 0)`
+     VALUES ('audit-sample-1', ?, 'antigravity', 'create', 'Logged ₹420.00 for City Transit (Travel & Commute) via UPI', '{"createdIds":["tx-sample-9"]}', 0)`
   ).run(daysAgo(1, "21", "15"));
 
   db.prepare(

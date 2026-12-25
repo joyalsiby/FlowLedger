@@ -105,7 +105,7 @@ const featureChapters = [
     accent: "vermilion",
     title: "Dashboard & Power Ledger",
     description:
-      "Master inline math expressions, Ctrl+K quick-log, double-click cell edits, right-click menus, and on-demand bulk selection.",
+      "Master inline math expressions, Markdown notes with paste-to-hyperlink & right-click link editing, Ctrl+K quick-log, double-click cell edits, and on-demand bulk selection.",
     link: "/dashboard-and-ledger",
   },
   {
@@ -113,7 +113,7 @@ const featureChapters = [
     accent: "amber",
     title: "Credit Cards & Pay Later",
     description:
-      "Track HDFC Credit Card, Amazon Pay Later, and custom accounts with chronological running dues, refunds, and 1-click settlements.",
+      "Track Credit Cards, Pay Later accounts, and custom cards with chronological running dues, refunds, and 1-click settlements.",
     link: "/credit-cards-and-pay-later",
   },
   {

@@ -1,6 +1,6 @@
 [package]
 name = "flowledger"
-version = "1.0.402"
+version = "1.0.500"
 description = "Offline-first Personal Expense & Cash-Flow Calculator with AI Agent Bridge"
 authors = ["Joyal Siby"]
 edition = "2021"

@@ -224,7 +224,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
       {
         "amount": 340,
         "txType": "Expense",
-        "sourceName": "Swiggy",
+        "sourceName": "City Bistro",
         "paymentMethodName": "UPI",
         "notes": "Logged via ${selectedAgent}"
       }
@@ -319,7 +319,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
 
     if (parsedItems.length === 0) {
       setChatFeedback(
-        "Could not detect a valid amount. Try: Spent 340 on Swiggy via UPI and 1200 on Amazon via Amazon Pay Later"
+        "Could not detect a valid amount. Try: Spent 340 at City Bistro via UPI and 1200 at Online Store via Pay Later"
       );
       return;
     }
@@ -387,6 +387,11 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               variant={bridgeStatus.running ? "danger" : "pearl"}
               size="md"
               disabled={isTogglingBridge}
+              title={
+                bridgeStatus.running
+                  ? `Stop local HTTP Agent Bridge on 127.0.0.1:${bridgeStatus.port}`
+                  : `Start local HTTP Agent Bridge on 127.0.0.1:${portInput}`
+              }
               onClick={handleToggleBridge}
             >
               {bridgeStatus.running ? (
@@ -405,6 +410,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
             <ActionButton
               variant="glass"
               size="md"
+              title="Verify the local HTTP Agent Bridge responds on /api/health"
               onClick={handleTestHealth}
             >
               <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -524,7 +530,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               onChange={(e) => setChatInput(e.target.value)}
               onClear={() => setChatInput("")}
               clearTitle="Clear prompt"
-              placeholder="e.g. Spent 250 on coffee via UPI and 1499 on Amazon India via Amazon Pay Later"
+              placeholder="e.g. Spent 250 at Coffee Shop via UPI and 1499 at Online Store via Pay Later"
               aria-label="Natural-language transaction entry"
               containerClassName="flex-1 min-w-0"
             />
@@ -533,6 +539,7 @@ curl -X POST http://127.0.0.1:${portInput}/api/agent/log \\
               variant="pearl"
               size="lg"
               disabled={!chatInput.trim()}
+              title="Parse natural-language prompt and log matching transactions (Enter)"
               className="whitespace-nowrap"
             >
               <Send className="w-4 h-4" />

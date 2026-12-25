@@ -1,6 +1,27 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.402 Project-Wide FlowLedger Naming Consistency**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.500 Markdown Notes & Smart Links, Prominent Export Links, Scoped Shortcuts, Generic Defaults & Responsive Polish**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.500] — 2026-12-25: Markdown Notes & Smart Links, Prominent Export Links, Scoped Shortcuts, Generic Defaults & Responsive Polish
+
+- **Prominent Separated Attachment Links Across CSV, Excel & PDF Exports (`src/utils/markdown.ts`, `src/utils/exporters.ts`, `src/components/StatementExporter.tsx`)**:
+  - Added `extractPlainNoteAndLinks` so all 3 statement exports display clean plain-text notes alongside prominent separated attachment links: dedicated `Attachment Links` column in CSV and Excel (with native clickable `.xlsx` cell hyperlinks), bold emerald clickable `Links` column plus a dedicated **Attached Links & References** table in A4 PDF statements, and a live Attached Links preview strip in the Statement Exporter.
+- **Descriptive & Keyboard-Shortcut Hover Tooltips (`src/App.tsx`, `src/components/ui/OrvenUI.tsx`, `src/components/*.tsx`)**:
+  - Added `title` tooltip support on `OrvenSelect` and added descriptive hover tooltips—including exact keyboard shortcuts (`Ctrl+B`, `Ctrl+I`, `Ctrl+Shift+K`, `Ctrl+K`, `Ctrl+N`/`/`, `Ctrl+F`, `Ctrl+Shift+D`, `Ctrl++/- /0`, `Enter`, `Esc`)—across header, Quick-Add, Ledger, Exporter, Import/Backup, Subscriptions, Sources/Categories, AI Agents, and Settings controls.
+
+- **Neutralized Initial-Dev Bank & Regional Brand Remnants (`src-tauri/src/db.rs`, `src-tauri/src/seed.rs`, `agent-bridge/http-bridge.mjs`, `agent-bridge/mcp-server.mjs`, `agent-bridge/SKILL.md`, `src/services/backend.ts`, `src/components/*.tsx`, `docs/*.md`, `README.md`)**:
+  - Removed brand-specific `HDFC Credit Card` and `Amazon Pay Later` from newly seeded vault defaults (keeping generic `UPI`, `Credit Card`, `Pay Later`, `Debit Card`, `Cash`, `Bank Transfer`, `Subscription / Auto-Debit`, while leaving all existing user vaults completely untouched).
+  - Replaced regional/bank brand names across Sample Data, UI placeholders, MCP/SKILL examples, and documentation with clean generic global names while retaining `INR (₹)` as the default currency.
+- **Scoped Global Shortcuts & Layered Escape Handling (`src/App.tsx`, `src/components/ui/OrvenUI.tsx`, `src/components/CommandPalette.tsx`, `src/components/StatementExporter.tsx`, `src/components/ReleaseNotesModal.tsx`, `src/components/LedgerView.tsx`)**:
+  - Scoped `Ctrl+B` (sidebar toggle) so it never fires while typing inside inputs, textareas, or `contentEditable` fields (allowing `Ctrl+B` bold formatting in Description & Notes without toggling the sidebar) or while a modal/menu is open.
+  - Added strict modifier checks (`!shiftKey && !altKey`), `defaultPrevented` guards, and modal awareness across `Ctrl+K`, `Ctrl+N`, `Ctrl+F`, `/`, and `Ctrl+Shift+D`, plus layered `Escape` propagation (`stopPropagation` on context menus → popovers → `ConfirmModal` → modals → drawer / selection mode) and portaled `ConfirmModal` to `document.body` (`z-[9998]`).
+- **Markdown Description & Notes with Smart Hyperlinks (`src/utils/markdown.ts`, `src/components/ui/OrvenUI.tsx`, `src/components/QuickAddBar.tsx`, `src/components/LedgerView.tsx`, `src/components/SubscriptionsView.tsx`, `src-tauri/src/commands.rs`, `src/utils/releaseNotes.ts`)**:
+  - Added reusable `OrvenMarkdownInput`, `OrvenMarkdownText`, and `OrvenLinkEditorModal` components supporting **Bold (`Ctrl+B`)**, *Italic (`Ctrl+I`)*, ~~Strikethrough (`Ctrl+Shift+X`)~~, `` `Inline Code` (Ctrl+`) ``, **Insert/Edit Link (`Ctrl+Shift+K`)**, inline formatting toolbar, and live Preview toggle.
+  - Pasting a valid URL (`https://`, `http://`, `www.`) onto selected text automatically hyperlinks it (`[selected text](url)`), and right-clicking a link (in the editor or directly in the Ledger / Subscriptions view) lets users **Edit Attached Link...**, **Open Link**, **Copy Link URL**, or **Remove Link**.
+- **Responsive Layout, Truncation & Container-Query Stability (`src/index.css`, `src/App.tsx`, `src/components/ui/OrvenUI.tsx`, `src/components/SummaryCards.tsx`, `src/components/QuickAddBar.tsx`, `src/components/LedgerView.tsx`, `src/components/AnalyticsBudgetsView.tsx`, `src/components/SubscriptionsView.tsx`, `src/components/SourcesCategoriesView.tsx`, `src/components/SettingsView.tsx`)**:
+  - Tuned container-query breakpoints (`fl-grid-kpi-4`, `fl-grid-kpi-6`, `fl-grid-3`, `fl-grid-form-12`, `fl-grid-filters-5`, `fl-grid-diag-4`), gave Category Budget Health Matrix (`fl-cat-matrix`) and Date-Time Picker (`fl-datetime-popover`) self-contained container queries, tuned fluid KPI metric `cqi` scaling without destructive number truncation, prevented header title crushing and premature label disappearance, and replaced viewport-only `sm:`/`lg:` squeezes inside split panels with workspace-aware wrapping.
 
 ---
 

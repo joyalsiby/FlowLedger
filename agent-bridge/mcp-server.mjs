@@ -72,11 +72,11 @@ const TOOLS = [
                 enum: ["Expense", "Income", "OtherIn", "OtherOut", "BillSettlement"],
                 description: "Transaction type",
               },
-              sourceName: { type: "string", description: "Merchant, person, or source name (e.g. 'Swiggy', 'Amazon', 'Uber')" },
+              sourceName: { type: "string", description: "Merchant, person, or source name (e.g. 'City Bistro', 'Online Store', 'City Transit')" },
               categoryName: { type: "string", description: "Optional category name (auto-filled if Source already exists)" },
               paymentMethodName: {
                 type: "string",
-                description: "Payment method (e.g. 'UPI', 'HDFC Credit Card', 'Amazon Pay Later', 'Cash')",
+                description: "Payment method (e.g. 'UPI', 'Credit Card', 'Pay Later', 'Cash')",
               },
               settlesMethodName: {
                 type: "string",

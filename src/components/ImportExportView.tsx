@@ -455,6 +455,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               <ActionButton
                 variant="pearl"
                 size="lg"
+                title="Import mapped rows atomically into SQLite and update mirror files"
                 onClick={handleRunBulkImport}
               >
                 Import {importRows.length} Rows
@@ -493,6 +494,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             size="lg"
             onClick={handleCreateBackup}
             disabled={creatingBackup}
+            title="Save a complete 7-table vault backup in the selected format"
             className="shrink-0"
           >
             <Download className="w-4 h-4" />
@@ -551,6 +553,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             <ActionButton
               variant="glass"
               size="md"
+              title="Restore from a standalone .db SQLite database or .json backup file (saves safety snapshot first)"
               onClick={handleRestoreFileClick}
               disabled={restoring}
             >
@@ -560,6 +563,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             <ActionButton
               variant="glass"
               size="md"
+              title="Restore from a Full Vault Backup folder containing expenses.db and mirror files"
               onClick={handleRestoreFolderClick}
               disabled={restoring}
             >

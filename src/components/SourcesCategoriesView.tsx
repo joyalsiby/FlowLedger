@@ -241,7 +241,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     value={mergeFromId}
                     onChange={setMergeFromId}
                     placeholder="Duplicate source..."
-                    className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.5rem]"
                     options={[
                       { value: "", label: "Duplicate source..." },
                       ...sources.map((s) => ({
@@ -257,7 +257,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     value={mergeIntoId}
                     onChange={setMergeIntoId}
                     placeholder="Target source..."
-                    className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-44"
+                    className="flex-1 min-w-[8.5rem]"
                     options={[
                       { value: "", label: "Target source..." },
                       ...sources
@@ -273,6 +273,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                     type="submit"
                     variant="glass"
                     size="sm"
+                    title="Reassign all transactions and subscriptions from the duplicate source into the target source"
                     disabled={!mergeFromId || !mergeIntoId}
                   >
                     Merge
@@ -720,7 +721,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
           />
 
           <form onSubmit={handleSaveCategoryForm} className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <OrvenInput
                 size="md"
                 type="text"
@@ -729,7 +730,7 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                 onClear={() => setCatName("")}
                 clearTitle="Clear category name"
                 placeholder="Category name..."
-                containerClassName="flex-1 min-w-0"
+                containerClassName="flex-1 min-w-[10rem]"
               />
               <OrvenInput
                 size="md"
@@ -742,13 +743,18 @@ export const SourcesCategoriesView: React.FC<SourcesCategoriesViewProps> = ({
                   CURRENCY_CONFIG[currency]?.symbol.trim() || currency
                 })`}
                 className="tabular-nums"
-                containerClassName="sm:w-40 shrink-0"
+                containerClassName="flex-1 min-w-[8.75rem] max-w-[12rem]"
               />
               <div className="flex gap-1.5 shrink-0">
                 <ActionButton
                   type="submit"
                   variant="pearl"
                   size="md"
+                  title={
+                    catId
+                      ? "Save changes to this category (Enter)"
+                      : "Create new category with optional monthly target (Enter)"
+                  }
                   className="!px-3.5"
                 >
                   {catId ? (

@@ -77,7 +77,7 @@ Want to see charts, unsettled credit card dues, recurring bills, and AI audit tr
 2. Scroll to **Sample Personal Finance Dataset**.
 3. Click **Load Sample Data**.
 
-This loads 9 realistic sample entries (salary, rent, Swiggy with inline math, Amazon Pay Later purchase + partial settlement, Zepto, Netflix, a friend split, and an AI-logged Uber ride).
+This loads 9 realistic sample entries (payroll, rent, City Bistro with inline math, Online Store Pay Later purchase + partial settlement, Fresh Market, Streaming Plan, a friend split, and an AI-logged City Transit ride).
 
 > [!TIP]
 > Whenever sample data is loaded, a **Clear Sample** button appears in the top header bar so you can remove all sample entries in one click without touching any real entries you've logged.
@@ -88,16 +88,16 @@ This loads 9 realistic sample entries (salary, rent, Swiggy with inline math, Am
 
 1. Go to **Dashboard & Ledger** (or press `Ctrl+N` / `/` from anywhere).
 2. Keep **Expense** selected (or pick `Income`, `Other In`, `Other Out`, or `Bill Settlement`).
-3. Click a payment instrument pill on the top right (for example, **UPI** or **HDFC Credit Card**).
+3. Click a payment instrument pill on the top right (for example, **UPI** or **Credit Card**).
 4. Type an amount — or an arithmetic expression like `250 + 120 * 2` — into **Amount**.
-5. Type a merchant or payee into **Source or merchant** (e.g., `Swiggy`).
-6. Pick a **Category** (next time you type `Swiggy`, FlowLedger will auto-fill its category and last payment instrument for you!).
+5. Type a merchant or payee into **Source or merchant** (e.g., `City Bistro`).
+6. Pick a **Category** (next time you type `City Bistro`, FlowLedger will auto-fill its category and last payment instrument for you!).
 7. Press **Enter** (or click **+ Add Entry**).
 
 Your KPI cards, card dues, charts, and local mirror files update immediately.
 
 > [!TIP]
-> You can also press **`Ctrl+K`** from any screen and type a quick-log command like `340 swiggy upi`, then hit **Enter** to log an expense without even switching views.
+> You can also press **`Ctrl+K`** from any screen and type a quick-log command like `340 coffee upi`, then hit **Enter** to log an expense without even switching views.
 
 ---
 

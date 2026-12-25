@@ -255,8 +255,6 @@ fn seed_defaults_if_empty(conn: &Connection) -> Result<()> {
     if pm_count == 0 {
         let default_methods = [
             ("pm-upi", "UPI", "Standard"),
-            ("pm-hdfc-cc", "HDFC Credit Card", "CreditCard"),
-            ("pm-amazon-pl", "Amazon Pay Later", "PayLater"),
             ("pm-cc-generic", "Credit Card", "CreditCard"),
             ("pm-pl-generic", "Pay Later", "PayLater"),
             ("pm-debit", "Debit Card", "Standard"),
@@ -701,8 +699,8 @@ pub fn upsert_transaction(conn: &Connection, input: &SaveTransactionInput) -> Re
                     {
                         "CreditCard"
                     } else if lower.contains("pay later")
-                        || lower.contains("simpl")
-                        || lower.contains("lazypay")
+                        || lower.contains("bnpl")
+                        || lower.contains("postpaid")
                     {
                         "PayLater"
                     } else {
@@ -893,12 +891,12 @@ mod tests {
                 raw_expression: None,
                 currency: Some("INR".into()),
                 tx_type: "BillSettlement".into(),
-                source_name: "HDFC Bill".into(),
+                source_name: "Credit Card Bill".into(),
                 category_id: Some("cat-settlement".into()),
                 category_name: None,
                 payment_method_id: Some("pm-upi".into()),
                 payment_method_name: None,
-                settles_method_id: Some("pm-hdfc-cc".into()),
+                settles_method_id: Some("pm-cc-generic".into()),
                 settles_method_name: None,
                 subscription_id: None,
                 notes: None,
@@ -908,7 +906,7 @@ mod tests {
         )
         .unwrap();
 
-        // Subsequent spend of 1200 on HDFC CC -> due must be 1200 (not 0)
+        // Subsequent spend of 1200 on Credit Card -> due must be 1200 (not 0)
         upsert_transaction(
             &conn,
             &SaveTransactionInput {
@@ -918,10 +916,10 @@ mod tests {
                 raw_expression: None,
                 currency: Some("INR".into()),
                 tx_type: "Expense".into(),
-                source_name: "Swiggy".into(),
+                source_name: "City Bistro".into(),
                 category_id: None,
                 category_name: None,
-                payment_method_id: Some("pm-hdfc-cc".into()),
+                payment_method_id: Some("pm-cc-generic".into()),
                 payment_method_name: None,
                 settles_method_id: None,
                 settles_method_name: None,
@@ -933,7 +931,7 @@ mod tests {
         )
         .unwrap();
 
-        // Refund of 200 on HDFC CC -> due must be 1000
+        // Refund of 200 on Credit Card -> due must be 1000
         upsert_transaction(
             &conn,
             &SaveTransactionInput {
@@ -943,10 +941,10 @@ mod tests {
                 raw_expression: None,
                 currency: Some("INR".into()),
                 tx_type: "OtherIn".into(),
-                source_name: "Swiggy".into(),
+                source_name: "City Bistro".into(),
                 category_id: None,
                 category_name: None,
-                payment_method_id: Some("pm-hdfc-cc".into()),
+                payment_method_id: Some("pm-cc-generic".into()),
                 payment_method_name: None,
                 settles_method_id: None,
                 settles_method_name: None,
@@ -959,11 +957,12 @@ mod tests {
         .unwrap();
 
         let snap = load_full_snapshot(&conn, Path::new(".")).unwrap();
-        let hdfc = snap
+        let cc = snap
             .card_dues
             .iter()
-            .find(|d| d.payment_method_id == "pm-hdfc-cc")
+            .find(|d| d.payment_method_id == "pm-cc-generic")
             .unwrap();
-        assert_eq!(hdfc.outstanding_due, 1000.0);
+        assert_eq!(cc.outstanding_due, 1000.0);
+        assert!(!snap.payment_methods.iter().any(|p| p.id == "pm-hdfc-cc" || p.id == "pm-amazon-pl"));
     }
 }

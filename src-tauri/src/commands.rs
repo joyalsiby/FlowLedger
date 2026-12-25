@@ -1670,12 +1670,16 @@ pub fn stop_agent_bridge(state: State<'_, AppState>) -> Result<AgentBridgeStatus
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://")
+    let lower = trimmed.to_ascii_lowercase();
+    let allowed_scheme = lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:");
+    if !allowed_scheme
         || trimmed
             .chars()
             .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
     {
-        return Err("Only clean https:// URLs can be opened externally.".into());
+        return Err("Only clean http://, https://, or mailto: URLs can be opened externally.".into());
     }
     #[cfg(target_os = "windows")]
     {
@@ -2202,11 +2206,11 @@ mod tests {
             transactions: vec![],
             sources: vec![Source {
                 id: "src-1".into(),
-                name: "Netflix".into(),
+                name: "Streaming Plan".into(),
                 default_category_id: Some("cat-subs".into()),
                 default_category_name: Some("Subscriptions".into()),
-                last_payment_method_id: Some("pm-hdfc-cc".into()),
-                last_payment_method_name: Some("HDFC Credit Card".into()),
+                last_payment_method_id: Some("pm-cc-generic".into()),
+                last_payment_method_name: Some("Credit Card".into()),
                 is_archived: true,
                 tx_count: 0,
                 total_spent: 0.0,
@@ -2220,18 +2224,18 @@ mod tests {
             subscriptions: vec![SubscriptionRule {
                 id: "sub-1".into(),
                 source_id: Some("src-1".into()),
-                source_name: "Netflix".into(),
+                source_name: "Streaming Plan".into(),
                 category_id: Some("cat-subs".into()),
                 category_name: "Subscriptions".into(),
-                payment_method_id: Some("pm-hdfc-cc".into()),
-                payment_method_name: "HDFC Credit Card".into(),
+                payment_method_id: Some("pm-cc-generic".into()),
+                payment_method_name: "Credit Card".into(),
                 amount: 649.0,
                 frequency: "Monthly".into(),
                 custom_interval_days: None,
                 next_due_date: "2026-12-20".into(),
                 mode: "AutoLog".into(),
                 is_active: true,
-                notes: "4K Plan".into(),
+                notes: "Monthly Plan".into(),
             }],
             audit_log: vec![],
             settings: load_settings(&conn, Path::new(".")).unwrap(),
@@ -2271,7 +2275,7 @@ mod tests {
                     source_name: "Rust Test Shop".into(),
                     category_id: Some("cat-food".into()),
                     category_name: None,
-                    payment_method_id: Some("pm-hdfc-cc".into()),
+                    payment_method_id: Some("pm-cc-generic".into()),
                     payment_method_name: None,
                     settles_method_id: None,
                     settles_method_name: None,

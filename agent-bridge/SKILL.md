@@ -1,6 +1,6 @@
 ---
 name: flowledger
-description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger. Activate whenever the user asks to log an expense, record spending, settle a credit card or Amazon Pay Later bill, or check their expenses/budgets.
+description: Log personal expenses, income, friend transfers/refunds, and credit card / Pay Later bill settlements, or query budgets and unsettled dues in FlowLedger. Activate whenever the user asks to log an expense, record spending, settle a credit card or Pay Later bill, or check their expenses/budgets.
 ---
 
 # FlowLedger Personal Expense & Cash-Flow Calculator Skill
@@ -37,16 +37,16 @@ curl -X POST http://127.0.0.1:7420/api/agent/log \
         "amount": 380,
         "rawExpression": "260 + 120",
         "txType": "Expense",
-        "sourceName": "Swiggy",
+        "sourceName": "City Bistro",
         "paymentMethodName": "UPI",
         "notes": "Dinner order"
       },
       {
         "amount": 1499,
         "txType": "Expense",
-        "sourceName": "Amazon India",
+        "sourceName": "Online Store",
         "categoryName": "Shopping",
-        "paymentMethodName": "Amazon Pay Later",
+        "paymentMethodName": "Pay Later",
         "notes": "USB-C hub"
       }
     ]
@@ -66,7 +66,7 @@ curl -X POST http://127.0.0.1:7420/api/agent/delete-request \
 ```
 
 ## Transaction Type Rules
-- `Expense`: Real money spent on the day of purchase (including `UPI`, `Cash`, `Debit Card`, `Credit Card`, `HDFC Credit Card`, and `Amazon Pay Later`).
+- `Expense`: Real money spent on the day of purchase (including `UPI`, `Cash`, `Debit Card`, `Credit Card`, and `Pay Later` or any custom card).
 - `Income`: Salary, freelance income, dividends, interest.
 - `OtherIn` / `OtherOut`: Friend splits, reimbursements, or refunds. (Note: `OtherIn` on a Credit Card or Pay Later account reduces that card's unsettled due balance.)
-- `BillSettlement`: Paying off a Credit Card or Pay Later bill. Always specify `settlesMethodName` (e.g., `"HDFC Credit Card"` or `"Amazon Pay Later"`) and `paymentMethodName` (e.g., `"UPI"` or `"Bank Transfer"`).
+- `BillSettlement`: Paying off a Credit Card or Pay Later bill. Always specify `settlesMethodName` (e.g., `"Credit Card"` or `"Pay Later"`) and `paymentMethodName` (e.g., `"UPI"` or `"Bank Transfer"`).

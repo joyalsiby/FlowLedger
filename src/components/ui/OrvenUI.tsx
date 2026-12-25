@@ -12,15 +12,39 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Bold,
   Calendar,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Code,
+  Copy,
+  ExternalLink,
+  Eye,
   Info,
+  Italic,
+  Link2,
+  List,
+  Pencil,
+  Scissors,
+  Strikethrough,
+  Unlink,
   X,
 } from "lucide-react";
+import {
+  findMarkdownLinkAtSelection,
+  isSafeLinkUrl,
+  MarkdownLinkMatch,
+  normalizePastedUrl,
+  parseInlineMarkdown,
+  pasteUrlOntoSelection,
+  replaceMarkdownLink,
+  unlinkMarkdownLink,
+  wrapMarkdownSelection,
+} from "../../utils/markdown";
+import { openExternalUrl } from "../../utils/releaseNotes";
 
 /**
  * ============================================================================
@@ -651,7 +675,7 @@ export const TrendBadge: React.FC<TrendBadgeProps> = ({
       </span>
       {subtext && (
         <span
-          className="text-slate-400 dark:text-zinc-500 min-w-0 truncate"
+          className="text-slate-400 dark:text-zinc-500 min-w-0 leading-snug break-words"
           title={subtext}
         >
           {subtext}
@@ -748,8 +772,8 @@ export const KpiCardHeader: React.FC<{
   title: string;
   tooltip?: string;
 }> = ({ title, tooltip }) => (
-  <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 dark:text-zinc-400">
-    <span className="truncate" title={title}>
+  <div className="flex items-start justify-between gap-2 text-xs font-medium text-slate-500 dark:text-zinc-400 min-w-0">
+    <span className="leading-snug line-clamp-2 min-w-0" title={title}>
       {title}
     </span>
     {tooltip && (
@@ -1605,13 +1629,18 @@ export const FloatingPortalPopover: React.FC<FloatingPortalPopoverProps> = ({
       onClose();
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
+    document.addEventListener("keydown", handleEsc, true);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
+      document.removeEventListener("keydown", handleEsc, true);
     };
   }, [open, onClose, anchorRef]);
 
@@ -1620,6 +1649,7 @@ export const FloatingPortalPopover: React.FC<FloatingPortalPopoverProps> = ({
   return createPortal(
     <div
       ref={popupRef}
+      data-orven-popover="true"
       role={role}
       aria-label={ariaLabel}
       style={{
@@ -1662,6 +1692,7 @@ interface OrvenSelectProps {
   buttonClassName?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  title?: string;
   align?: "left" | "right";
 }
 
@@ -1675,6 +1706,7 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
   buttonClassName = "",
   disabled = false,
   ariaLabel,
+  title,
   align = "left",
 }) => {
   const [open, setOpen] = useState(false);
@@ -1693,23 +1725,28 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
     setHighlightedIdx(selIdx >= 0 ? selIdx : 0);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!options.length) return;
+      if (e.defaultPrevented || !options.length) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
+        e.stopPropagation();
         setHighlightedIdx((prev) => (prev + 1) % options.length);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
+        e.stopPropagation();
         setHighlightedIdx((prev) =>
           prev <= 0 ? options.length - 1 : prev - 1
         );
       } else if (e.key === "Home") {
         e.preventDefault();
+        e.stopPropagation();
         setHighlightedIdx(0);
       } else if (e.key === "End") {
         e.preventDefault();
+        e.stopPropagation();
         setHighlightedIdx(options.length - 1);
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        e.stopPropagation();
         setHighlightedIdx((curr) => {
           const picked = options[curr >= 0 ? curr : 0];
           if (picked) {
@@ -1739,6 +1776,7 @@ export const OrvenSelect: React.FC<OrvenSelectProps> = ({
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
+        title={title}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => !disabled && setOpen((prev) => !prev)}
@@ -1878,8 +1916,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     }, 10);
 
     const handler = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         onCancel();
         return;
       }
@@ -1909,11 +1949,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     };
   }, [open, onCancel]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[9998] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
@@ -1965,7 +2005,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           </ActionButton>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -2365,17 +2406,13 @@ const BaseOrvenCalendarPicker: React.FC<BaseOrvenCalendarProps> = ({
         preferredMaxHeight={410}
         role="dialog"
         ariaLabel="Calendar picker"
-        className={`rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl select-none overflow-y-auto ${
+        className={`fl-datetime-popover rounded-2xl p-3.5 orven-card shadow-2xl border border-slate-200/90 dark:border-white/[0.1] backdrop-blur-xl select-none overflow-y-auto overflow-x-auto ${
           includeTime
-            ? "w-[min(25.5rem,calc(100vw-1.5rem))]"
-            : "w-[min(17.5rem,calc(100vw-1.5rem))]"
+            ? "w-[min(25.5rem,calc(100vw-1.25rem))]"
+            : "w-[min(17.5rem,calc(100vw-1.25rem))]"
         }`}
       >
-        <div
-          className={`flex flex-col ${
-            includeTime ? "sm:flex-row gap-3.5" : ""
-          }`}
-        >
+        <div className={includeTime ? "fl-datetime-body" : "flex flex-col"}>
           {/* Left / Main Calendar Grid */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-1 mb-2.5">
@@ -3033,6 +3070,7 @@ export const OrvenContextMenuProvider: React.FC<{
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
+        ev.stopPropagation();
         if (submenuState) {
           setSubmenuState(null);
           setSubmenuActiveIndex(-1);
@@ -3372,5 +3410,968 @@ export const OrvenContextMenuProvider: React.FC<{
           document.body
         )}
     </OrvenContextMenuContext.Provider>
+  );
+};
+
+/**
+ * ============================================================================
+ * Orven Link Editor Modal (for editing / inserting Markdown hyperlinks)
+ * ============================================================================
+ */
+interface OrvenLinkEditorModalProps {
+  open: boolean;
+  initialLabel: string;
+  initialUrl: string;
+  canRemove?: boolean;
+  onSave: (label: string, url: string) => void;
+  onRemove?: () => void;
+  onClose: () => void;
+}
+
+export const OrvenLinkEditorModal: React.FC<OrvenLinkEditorModalProps> = ({
+  open,
+  initialLabel,
+  initialUrl,
+  canRemove = false,
+  onSave,
+  onRemove,
+  onClose,
+}) => {
+  const [label, setLabel] = useState(initialLabel);
+  const [url, setUrl] = useState(initialUrl);
+  const [error, setError] = useState<string | null>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
+  const labelRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setLabel(initialLabel);
+    setUrl(initialUrl);
+    setError(null);
+    const t = setTimeout(() => {
+      if (initialLabel && !initialUrl) {
+        urlRef.current?.focus();
+        urlRef.current?.select();
+      } else {
+        labelRef.current?.focus();
+        labelRef.current?.select();
+      }
+    }, 15);
+    return () => clearTimeout(t);
+  }, [open, initialLabel, initialUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = normalizePastedUrl(url) || url.trim();
+    if (!isSafeLinkUrl(normalized)) {
+      setError("Enter a valid https://, http://, or mailto: link.");
+      urlRef.current?.focus();
+      return;
+    }
+    onSave(label.trim() || normalized, normalized);
+    onClose();
+  };
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9998] flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <form
+        onSubmit={handleSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-label={canRemove ? "Edit Link" : "Insert Link"}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-2xl orven-card p-4 sm:p-5 space-y-3.5 shadow-2xl border border-slate-200 dark:border-white/[0.1]"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Link2 className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+              {canRemove ? "Edit Attached Link" : "Insert Hyperlink"}
+            </h3>
+          </div>
+          <IconActionButton
+            onClick={onClose}
+            title="Close (Esc)"
+            aria-label="Close link editor"
+          >
+            <X className="w-4 h-4" />
+          </IconActionButton>
+        </div>
+
+        <div className="space-y-2.5">
+          <div>
+            <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1">
+              Display text
+            </label>
+            <input
+              ref={labelRef}
+              type="text"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="e.g. Receipt PDF"
+              className="w-full fl-input px-3 rounded-xl orven-input text-sm"
+            />
+          </div>
+          <div>
+            <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1">
+              Link URL
+            </label>
+            <input
+              ref={urlRef}
+              type="text"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="https://example.com/receipt"
+              className="w-full fl-input px-3 rounded-xl orven-input text-sm font-mono"
+            />
+            {error && (
+              <p className="text-[0.75rem] text-rose-600 dark:text-rose-400 mt-1">
+                {error}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
+          <div className="flex items-center gap-1.5">
+            {canRemove && onRemove && (
+              <ActionButton
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  onRemove();
+                  onClose();
+                }}
+              >
+                <Unlink className="w-3.5 h-3.5" />
+                <span>Remove</span>
+              </ActionButton>
+            )}
+            {isSafeLinkUrl(normalizePastedUrl(url) || url) && (
+              <ActionButton
+                variant="glass"
+                size="sm"
+                onClick={() => openExternalUrl(normalizePastedUrl(url) || url)}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open</span>
+              </ActionButton>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <ActionButton variant="glass" size="sm" onClick={onClose}>
+              Cancel
+            </ActionButton>
+            <ActionButton type="submit" variant="pearl" size="sm">
+              <Check className="w-3.5 h-3.5" />
+              <span>Save Link</span>
+            </ActionButton>
+          </div>
+        </div>
+      </form>
+    </div>,
+    document.body
+  );
+};
+
+/**
+ * ============================================================================
+ * Orven Markdown Text Renderer (safe inline + bullet rendering + right-click link editing)
+ * ============================================================================
+ */
+interface OrvenMarkdownTextProps {
+  text: string;
+  className?: string;
+  /** Optional callback to persist link edits/removals directly when right-clicking a rendered link */
+  onChangeText?: (nextText: string) => void | Promise<void>;
+  /** Single-line compact clamp mode (still renders links & formatting cleanly) */
+  inline?: boolean;
+}
+
+export const OrvenMarkdownText: React.FC<OrvenMarkdownTextProps> = ({
+  text,
+  className = "",
+  onChangeText,
+  inline = false,
+}) => {
+  const { openContextMenu } = useContextMenu();
+  const [editingLink, setEditingLink] = useState<{
+    lineOffset: number;
+    link: MarkdownLinkMatch;
+  } | null>(null);
+
+  if (!text) return null;
+
+  const lines = text.split(/\r?\n/);
+
+  const renderTokens = (lineText: string, lineOffset: number) => {
+    const tokens = parseInlineMarkdown(lineText);
+    return tokens.map((tok, idx) => {
+      if (tok.type === "bold") {
+        return (
+          <strong
+            key={idx}
+            className="font-semibold text-slate-900 dark:text-zinc-100"
+          >
+            {tok.value}
+          </strong>
+        );
+      }
+      if (tok.type === "italic") {
+        return (
+          <em key={idx} className="italic">
+            {tok.value}
+          </em>
+        );
+      }
+      if (tok.type === "strike") {
+        return (
+          <del key={idx} className="line-through opacity-75">
+            {tok.value}
+          </del>
+        );
+      }
+      if (tok.type === "code") {
+        return (
+          <code
+            key={idx}
+            className="px-1 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] font-mono text-[0.9em] text-emerald-700 dark:text-emerald-300"
+          >
+            {tok.value}
+          </code>
+        );
+      }
+      if (tok.type === "link") {
+        const matchObj: MarkdownLinkMatch = {
+          start: tok.start,
+          end: tok.end,
+          label: tok.label,
+          url: tok.url,
+          isBareUrl: tok.isBareUrl,
+        };
+        return (
+          <a
+            key={idx}
+            href={tok.url}
+            title={`${tok.url} (Click to open · Right-click to edit)`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openExternalUrl(tok.url);
+            }}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const entries: OrvenContextMenuEntry[] = [
+                {
+                  id: "md-link-header",
+                  type: "header",
+                  label: tok.label,
+                },
+                {
+                  id: "md-link-open",
+                  label: "Open Link",
+                  icon: <ExternalLink className="w-3.5 h-3.5" />,
+                  onSelect: () => openExternalUrl(tok.url),
+                },
+                ...(onChangeText
+                  ? [
+                      {
+                        id: "md-link-edit",
+                        label: "Edit Attached Link...",
+                        icon: <Pencil className="w-3.5 h-3.5" />,
+                        onSelect: () =>
+                          setEditingLink({ lineOffset, link: matchObj }),
+                      } as OrvenContextMenuEntry,
+                    ]
+                  : []),
+                {
+                  id: "md-link-copy",
+                  label: "Copy Link URL",
+                  icon: <Copy className="w-3.5 h-3.5" />,
+                  onSelect: () => {
+                    try {
+                      navigator.clipboard?.writeText(tok.url);
+                    } catch {}
+                  },
+                },
+                ...(onChangeText
+                  ? [
+                      { id: "md-link-div", type: "divider" as const },
+                      {
+                        id: "md-link-remove",
+                        label: "Remove Link",
+                        icon: <Unlink className="w-3.5 h-3.5" />,
+                        danger: true,
+                        onSelect: () => {
+                          const absLink: MarkdownLinkMatch = {
+                            ...matchObj,
+                            start: lineOffset + matchObj.start,
+                            end: lineOffset + matchObj.end,
+                          };
+                          const { nextValue } = unlinkMarkdownLink(text, absLink);
+                          onChangeText(nextValue);
+                        },
+                      } as OrvenContextMenuEntry,
+                    ]
+                  : []),
+              ];
+              openContextMenu(e, entries);
+            }}
+            className="inline text-emerald-600 dark:text-emerald-400 underline decoration-emerald-500/40 hover:decoration-emerald-500 underline-offset-2 cursor-pointer break-all"
+          >
+            {tok.label}
+          </a>
+        );
+      }
+      return <React.Fragment key={idx}>{tok.value}</React.Fragment>;
+    });
+  };
+
+  let runningOffset = 0;
+
+  return (
+    <>
+      {inline || lines.length === 1 ? (
+        <span className={className}>{renderTokens(text, 0)}</span>
+      ) : (
+        <div className={`space-y-0.5 ${className}`}>
+          {lines.map((line, lineIdx) => {
+            const currentOffset = runningOffset;
+            runningOffset += line.length + 1;
+            const bulletMatch = line.match(/^(\s*[-*]\s+)(.*)$/);
+            if (bulletMatch) {
+              const prefixLen = bulletMatch[1].length;
+              return (
+                <div key={lineIdx} className="flex items-start gap-1.5">
+                  <span className="mt-1.5 w-1 h-1 rounded-full bg-current opacity-60 shrink-0" />
+                  <span className="min-w-0 flex-1 break-words">
+                    {renderTokens(bulletMatch[2], currentOffset + prefixLen)}
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <div key={lineIdx} className="break-words">
+                {renderTokens(line, currentOffset)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {editingLink && onChangeText && (
+        <OrvenLinkEditorModal
+          open={true}
+          initialLabel={editingLink.link.label}
+          initialUrl={editingLink.link.url}
+          canRemove={true}
+          onSave={(nextLabel, nextUrl) => {
+            const absStart = editingLink.lineOffset + editingLink.link.start;
+            const absEnd = editingLink.lineOffset + editingLink.link.end;
+            const { nextValue } = replaceMarkdownLink(
+              text,
+              absStart,
+              absEnd,
+              nextLabel,
+              nextUrl
+            );
+            onChangeText(nextValue);
+          }}
+          onRemove={() => {
+            const absLink: MarkdownLinkMatch = {
+              ...editingLink.link,
+              start: editingLink.lineOffset + editingLink.link.start,
+              end: editingLink.lineOffset + editingLink.link.end,
+            };
+            const { nextValue } = unlinkMarkdownLink(text, absLink);
+            onChangeText(nextValue);
+          }}
+          onClose={() => setEditingLink(null)}
+        />
+      )}
+    </>
+  );
+};
+
+/**
+ * ============================================================================
+ * Orven Markdown Description & Notes Input
+ * Supports Ctrl+B (Bold), Ctrl+I (Italic), Ctrl+Shift+X (Strike), Ctrl+` (Code),
+ * Ctrl+Shift+K (Insert/Edit Link), paste-URL-onto-selected-text hyperlinking,
+ * right-click link editing & Format submenu, and optional formatting toolbar + preview.
+ * ============================================================================
+ */
+interface OrvenMarkdownInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+  multiline?: boolean;
+  rows?: number;
+  showToolbar?: boolean;
+  compact?: boolean;
+  autoFocus?: boolean;
+  className?: string;
+  inputClassName?: string;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+  onClear?: () => void;
+}
+
+export const OrvenMarkdownInput: React.FC<OrvenMarkdownInputProps> = ({
+  value,
+  onChange,
+  placeholder = "Add note (supports **bold**, *italic*, and pasting links onto selected text)...",
+  ariaLabel = "Description and notes",
+  multiline = false,
+  rows = 2,
+  showToolbar = false,
+  compact = false,
+  autoFocus = false,
+  className = "",
+  inputClassName = "",
+  onKeyDown,
+  onClear,
+}) => {
+  const { openContextMenu } = useContextMenu();
+  const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [linkModalState, setLinkModalState] = useState<{
+    start: number;
+    end: number;
+    initialLabel: string;
+    initialUrl: string;
+    canRemove: boolean;
+    existingLink?: MarkdownLinkMatch;
+  } | null>(null);
+
+  const restoreSelection = useCallback((start: number, end: number) => {
+    requestAnimationFrame(() => {
+      const el = fieldRef.current;
+      if (!el) return;
+      el.focus();
+      try {
+        el.setSelectionRange(start, end);
+      } catch {}
+    });
+  }, []);
+
+  const applyWrap = useCallback(
+    (prefix: string, suffix: string = prefix, fallbackText: string = "text") => {
+      const el = fieldRef.current;
+      const start = el?.selectionStart ?? value.length;
+      const end = el?.selectionEnd ?? value.length;
+      const { nextValue, nextStart, nextEnd } = wrapMarkdownSelection(
+        value,
+        start,
+        end,
+        prefix,
+        suffix,
+        fallbackText
+      );
+      onChange(nextValue);
+      restoreSelection(nextStart, nextEnd);
+    },
+    [value, onChange, restoreSelection]
+  );
+
+  const applyBullet = useCallback(() => {
+    const el = fieldRef.current;
+    const start = el?.selectionStart ?? value.length;
+    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const alreadyBullet = value.slice(lineStart, lineStart + 2) === "- ";
+    const nextValue = alreadyBullet
+      ? value.slice(0, lineStart) + value.slice(lineStart + 2)
+      : value.slice(0, lineStart) + "- " + value.slice(lineStart);
+    const delta = alreadyBullet ? -2 : 2;
+    onChange(nextValue);
+    restoreSelection(Math.max(0, start + delta), Math.max(0, start + delta));
+  }, [value, onChange, restoreSelection]);
+
+  const openLinkEditor = useCallback(
+    (explicitStart?: number, explicitEnd?: number) => {
+      const el = fieldRef.current;
+      const start = explicitStart ?? el?.selectionStart ?? value.length;
+      const end = explicitEnd ?? el?.selectionEnd ?? value.length;
+      const existing = findMarkdownLinkAtSelection(value, start, end);
+      if (existing) {
+        setLinkModalState({
+          start: existing.start,
+          end: existing.end,
+          initialLabel: existing.label,
+          initialUrl: existing.url,
+          canRemove: true,
+          existingLink: existing,
+        });
+      } else {
+        const selected = value.slice(start, end);
+        const maybeUrl = normalizePastedUrl(selected);
+        setLinkModalState({
+          start,
+          end,
+          initialLabel: maybeUrl ? "" : selected,
+          initialUrl: maybeUrl || "",
+          canRemove: false,
+        });
+      }
+    },
+    [value]
+  );
+
+  const handlePaste = (
+    e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const pasted = e.clipboardData?.getData("text/plain") || "";
+    const res = pasteUrlOntoSelection(value, start, end, pasted);
+    if (res.handled) {
+      e.preventDefault();
+      onChange(res.nextValue);
+      restoreSelection(res.nextStart, res.nextEnd);
+    }
+  };
+
+  const handleFieldKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const keyLower = e.key.toLowerCase();
+
+    if (mod && !e.shiftKey && !e.altKey && keyLower === "b") {
+      e.preventDefault();
+      e.stopPropagation();
+      applyWrap("**", "**", "bold");
+      return;
+    }
+    if (mod && !e.shiftKey && !e.altKey && keyLower === "i") {
+      e.preventDefault();
+      e.stopPropagation();
+      applyWrap("*", "*", "italic");
+      return;
+    }
+    if (mod && e.shiftKey && !e.altKey && keyLower === "x") {
+      e.preventDefault();
+      e.stopPropagation();
+      applyWrap("~~", "~~", "strikethrough");
+      return;
+    }
+    if (mod && !e.shiftKey && !e.altKey && (e.key === "`" || keyLower === "e")) {
+      e.preventDefault();
+      e.stopPropagation();
+      applyWrap("`", "`", "code");
+      return;
+    }
+    if (mod && e.shiftKey && !e.altKey && keyLower === "k") {
+      e.preventDefault();
+      e.stopPropagation();
+      openLinkEditor();
+      return;
+    }
+
+    onKeyDown?.(e);
+  };
+
+  const handleFieldContextMenu = (
+    e: React.MouseEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? value.length;
+    const hasSelection = end > start;
+    const selectedText = hasSelection ? value.slice(start, end) : "";
+    const existingLink = findMarkdownLinkAtSelection(value, start, end);
+
+    const entries: OrvenContextMenuEntry[] = [];
+
+    if (existingLink) {
+      entries.push(
+        {
+          id: "note-link-header",
+          type: "header",
+          label: existingLink.label,
+        },
+        {
+          id: "note-link-edit",
+          label: "Edit Attached Link...",
+          shortcut: "Ctrl+Shift+K",
+          icon: <Pencil className="w-3.5 h-3.5" />,
+          onSelect: () => openLinkEditor(start, end),
+        },
+        {
+          id: "note-link-open",
+          label: "Open Link",
+          icon: <ExternalLink className="w-3.5 h-3.5" />,
+          onSelect: () => openExternalUrl(existingLink.url),
+        },
+        {
+          id: "note-link-copy",
+          label: "Copy Link URL",
+          icon: <Copy className="w-3.5 h-3.5" />,
+          onSelect: () => {
+            try {
+              navigator.clipboard?.writeText(existingLink.url);
+            } catch {}
+          },
+        },
+        {
+          id: "note-link-unlink",
+          label: "Remove Link",
+          icon: <Unlink className="w-3.5 h-3.5" />,
+          danger: true,
+          onSelect: () => {
+            const res = unlinkMarkdownLink(value, existingLink);
+            onChange(res.nextValue);
+            restoreSelection(res.nextStart, res.nextEnd);
+          },
+        },
+        { id: "note-link-div", type: "divider" }
+      );
+    } else {
+      entries.push(
+        {
+          id: "note-add-link",
+          label: hasSelection ? "Hyperlink Selection..." : "Insert Link...",
+          shortcut: "Ctrl+Shift+K",
+          icon: <Link2 className="w-3.5 h-3.5" />,
+          onSelect: () => openLinkEditor(start, end),
+        },
+        { id: "note-add-div", type: "divider" }
+      );
+    }
+
+    entries.push(
+      {
+        id: "note-format-menu",
+        label: "Format",
+        icon: <Bold className="w-3.5 h-3.5" />,
+        children: [
+          {
+            id: "fmt-bold",
+            label: "Bold",
+            shortcut: "Ctrl+B",
+            icon: <Bold className="w-3.5 h-3.5" />,
+            onSelect: () => applyWrap("**", "**", "bold"),
+          },
+          {
+            id: "fmt-italic",
+            label: "Italic",
+            shortcut: "Ctrl+I",
+            icon: <Italic className="w-3.5 h-3.5" />,
+            onSelect: () => applyWrap("*", "*", "italic"),
+          },
+          {
+            id: "fmt-strike",
+            label: "Strikethrough",
+            shortcut: "Ctrl+Shift+X",
+            icon: <Strikethrough className="w-3.5 h-3.5" />,
+            onSelect: () => applyWrap("~~", "~~", "strikethrough"),
+          },
+          {
+            id: "fmt-code",
+            label: "Inline Code",
+            shortcut: "Ctrl+`",
+            icon: <Code className="w-3.5 h-3.5" />,
+            onSelect: () => applyWrap("`", "`", "code"),
+          },
+          ...(multiline
+            ? [
+                {
+                  id: "fmt-bullet",
+                  label: "Bullet Point",
+                  icon: <List className="w-3.5 h-3.5" />,
+                  onSelect: applyBullet,
+                } as OrvenContextMenuEntry,
+              ]
+            : []),
+        ],
+      },
+      { id: "note-clip-div", type: "divider" },
+      {
+        id: "note-cut",
+        label: "Cut",
+        shortcut: "Ctrl+X",
+        icon: <Scissors className="w-3.5 h-3.5" />,
+        disabled: !hasSelection,
+        onSelect: async () => {
+          if (!hasSelection) return;
+          try {
+            await navigator.clipboard?.writeText(selectedText);
+          } catch {}
+          const next = value.slice(0, start) + value.slice(end);
+          onChange(next);
+          restoreSelection(start, start);
+        },
+      },
+      {
+        id: "note-copy",
+        label: "Copy",
+        shortcut: "Ctrl+C",
+        icon: <Copy className="w-3.5 h-3.5" />,
+        disabled: !hasSelection,
+        onSelect: async () => {
+          if (!hasSelection) return;
+          try {
+            await navigator.clipboard?.writeText(selectedText);
+          } catch {}
+        },
+      },
+      {
+        id: "note-paste",
+        label: hasSelection ? "Paste (or Hyperlink URL)" : "Paste",
+        shortcut: "Ctrl+V",
+        onSelect: async () => {
+          try {
+            const clip = await navigator.clipboard?.readText();
+            if (!clip) return;
+            const smart = pasteUrlOntoSelection(value, start, end, clip);
+            if (smart.handled) {
+              onChange(smart.nextValue);
+              restoreSelection(smart.nextStart, smart.nextEnd);
+            } else {
+              const next = value.slice(0, start) + clip + value.slice(end);
+              const caret = start + clip.length;
+              onChange(next);
+              restoreSelection(caret, caret);
+            }
+          } catch {}
+        },
+      },
+      {
+        id: "note-select-all",
+        label: "Select All",
+        shortcut: "Ctrl+A",
+        disabled: !value,
+        onSelect: () => {
+          el.focus();
+          el.select();
+        },
+      }
+    );
+
+    openContextMenu(e, entries);
+  };
+
+  const hasClear = Boolean(onClear && value);
+
+  const toolbarBtnCls =
+    "h-6 w-6 rounded-md inline-flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0";
+
+  return (
+    <div className={`min-w-0 ${className}`}>
+      {showToolbar && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyWrap("**", "**", "bold")}
+              title="Bold (Ctrl+B)"
+              aria-label="Bold"
+              className={toolbarBtnCls}
+            >
+              <Bold className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyWrap("*", "*", "italic")}
+              title="Italic (Ctrl+I)"
+              aria-label="Italic"
+              className={toolbarBtnCls}
+            >
+              <Italic className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyWrap("~~", "~~", "strikethrough")}
+              title="Strikethrough (Ctrl+Shift+X)"
+              aria-label="Strikethrough"
+              className={toolbarBtnCls}
+            >
+              <Strikethrough className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => applyWrap("`", "`", "code")}
+              title="Inline Code (Ctrl+`)"
+              aria-label="Inline code"
+              className={toolbarBtnCls}
+            >
+              <Code className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => openLinkEditor()}
+              title="Insert / Edit Link (Ctrl+Shift+K · or paste URL onto selected text)"
+              aria-label="Insert or edit link"
+              className={toolbarBtnCls}
+            >
+              <Link2 className="w-3 h-3" />
+            </button>
+            {multiline && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={applyBullet}
+                title="Bullet point"
+                aria-label="Bullet point"
+                className={toolbarBtnCls}
+              >
+                <List className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPreviewMode((p) => !p)}
+            title={previewMode ? "Switch back to editing" : "Preview formatted note"}
+            className={`h-6 px-1.5 rounded-md inline-flex items-center gap-1 text-[0.6875rem] font-medium transition-colors cursor-pointer ${
+              previewMode
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08]"
+            }`}
+          >
+            <Eye className="w-3 h-3" />
+            <span>{previewMode ? "Edit" : "Preview"}</span>
+          </button>
+        </div>
+      )}
+
+      {previewMode ? (
+        <div
+          className={`w-full rounded-xl orven-input px-3 py-2 text-xs leading-relaxed text-slate-700 dark:text-zinc-200 min-h-[var(--ctrl-height)] ${inputClassName}`}
+        >
+          {value.trim() ? (
+            <OrvenMarkdownText text={value} onChangeText={onChange} />
+          ) : (
+            <span className="text-slate-400 dark:text-zinc-500 italic">
+              Nothing to preview yet...
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="relative min-w-0">
+          {multiline ? (
+            <textarea
+              ref={fieldRef as React.RefObject<HTMLTextAreaElement>}
+              value={value}
+              rows={rows}
+              autoFocus={autoFocus}
+              onChange={(e) => onChange(e.target.value)}
+              onPaste={handlePaste}
+              onKeyDown={handleFieldKeyDown}
+              onContextMenu={handleFieldContextMenu}
+              placeholder={placeholder}
+              aria-label={ariaLabel}
+              className={`w-full px-3 py-2 ${
+                hasClear ? "pr-8" : ""
+              } rounded-xl orven-input text-xs sm:text-sm leading-relaxed resize-y placeholder:text-slate-400 dark:placeholder:text-zinc-500 ${inputClassName}`}
+            />
+          ) : (
+            <input
+              ref={fieldRef as React.RefObject<HTMLInputElement>}
+              type="text"
+              value={value}
+              autoFocus={autoFocus}
+              onChange={(e) => onChange(e.target.value)}
+              onPaste={handlePaste}
+              onKeyDown={handleFieldKeyDown}
+              onContextMenu={handleFieldContextMenu}
+              placeholder={placeholder}
+              aria-label={ariaLabel}
+              className={`w-full ${
+                compact ? "h-8 px-2.5 text-xs rounded-lg" : "fl-input px-3 rounded-xl"
+              } ${
+                hasClear ? "pr-8" : ""
+              } orven-input placeholder:text-slate-400 dark:placeholder:text-zinc-500 ${inputClassName}`}
+            />
+          )}
+
+          {hasClear && (
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={onClear}
+              title="Clear note"
+              aria-label="Clear note"
+              className={`absolute right-2 ${
+                multiline ? "top-2" : "top-1/2 -translate-y-1/2"
+              } w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer`}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {linkModalState && (
+        <OrvenLinkEditorModal
+          open={true}
+          initialLabel={linkModalState.initialLabel}
+          initialUrl={linkModalState.initialUrl}
+          canRemove={linkModalState.canRemove}
+          onSave={(nextLabel, nextUrl) => {
+            const res = replaceMarkdownLink(
+              value,
+              linkModalState.start,
+              linkModalState.end,
+              nextLabel,
+              nextUrl
+            );
+            onChange(res.nextValue);
+            restoreSelection(res.nextStart, res.nextEnd);
+          }}
+          onRemove={
+            linkModalState.existingLink
+              ? () => {
+                  const res = unlinkMarkdownLink(
+                    value,
+                    linkModalState.existingLink!
+                  );
+                  onChange(res.nextValue);
+                  restoreSelection(res.nextStart, res.nextEnd);
+                }
+              : undefined
+          }
+          onClose={() => setLinkModalState(null)}
+        />
+      )}
+    </div>
   );
 };

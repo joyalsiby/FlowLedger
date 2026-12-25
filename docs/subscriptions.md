@@ -30,7 +30,7 @@ When creating a recurring rule, pick the mode that fits the bill:
 | Mode | How It Works | Best For |
 | :--- | :--- | :--- |
 | **`Remind & confirm on dashboard`** *(Default)* | When `Next due date` is today or earlier, an amber **Due Subscriptions** banner appears at the top of the Dashboard with a 1-click **Log Now** button. Nothing is logged until you confirm. | Variable bills (electricity, rent, phone bill) or subscriptions you want to verify before logging |
-| **`Auto-log silently on due date`** | Whenever you open FlowLedger (or refresh data) on or after `Next due date`, FlowLedger automatically records the expense in your ledger and advances `Next due date` to the next cycle. | Fixed auto-debited plans (Netflix, Spotify, iCloud, broadband) |
+| **`Auto-log silently on due date`** | Whenever you open FlowLedger (or refresh data) on or after `Next due date`, FlowLedger automatically records the expense in your ledger and advances `Next due date` to the next cycle. | Fixed auto-debited plans (streaming, cloud storage, broadband) |
 
 > [!NOTE]
 > Monthly and yearly due dates advance using **calendar-aware dates** (e.g., a bill on Jan 31 advances safely to Feb 28/29 instead of overflowing into March).
@@ -44,7 +44,7 @@ You can create a recurring rule in **two ways**:
 ### Way 1: Directly in the Subscriptions View
 1. Open **Subscriptions** in the left sidebar.
 2. Fill in the **Add Recurring Subscription or Bill Rule** form:
-   - **Service or payee** (e.g., `Netflix`, `Apartment Landlord`, `Airtel Fiber`)
+   - **Service or payee** (e.g., `Streaming Plan`, `Monthly Rent`, `Fiber Internet`)
    - **Amount**
    - **Category** (defaults to `Subscriptions`)
    - **Payment instrument** (works with Standard, Credit Card, or Pay Later — auto-logged card subscriptions also update that card's unsettled due!)

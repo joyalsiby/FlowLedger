@@ -119,10 +119,10 @@ const KEYBOARD_SHORTCUTS: { label: string; keys: string }[] = [
   { label: "Quick-Add Entry", keys: "Ctrl + N or /" },
   { label: "Search Ledger", keys: "Ctrl + F" },
   { label: "Toggle Row Density", keys: "Ctrl + Shift + D" },
-  { label: "Toggle Sidebar", keys: "Ctrl + B" },
-  { label: "Zoom In (+5%)", keys: "Ctrl + +" },
-  { label: "Zoom Out (-5%)", keys: "Ctrl + -" },
-  { label: "Reset Zoom (100%)", keys: "Ctrl + 0" },
+  { label: "Toggle Sidebar (outside inputs)", keys: "Ctrl + B" },
+  { label: "Bold / Italic in Notes", keys: "Ctrl + B / Ctrl + I" },
+  { label: "Insert / Edit Link in Notes", keys: "Ctrl + Shift + K" },
+  { label: "Zoom In / Out / Reset", keys: "Ctrl + + / - / 0" },
   { label: "Smooth Zoom", keys: "Ctrl + Scroll" },
 ];
 
@@ -227,7 +227,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     if (!newPmName.trim()) {
       setPmMsg(
-        "Enter an instrument or card name first (e.g. ICICI Sapphiro Card)."
+        "Enter an instrument or card name first (e.g. Rewards Credit Card)."
       );
       setTimeout(() => setPmMsg(null), 3200);
       return;
@@ -295,7 +295,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               setIsFolderDirty(val.trim() !== settings.storageFolder);
               setMigrationStatus(null);
             }}
-            placeholder="e.g. D:\MyExpenses"
+            placeholder="e.g. C:\Users\You\Documents\FlowLedger"
             className="flex-1 min-w-[12.5rem] fl-input px-3.5 rounded-xl orven-input font-mono"
           />
           <div className="flex items-center gap-2 shrink-0">
@@ -304,6 +304,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               size="lg"
               onClick={handleBrowseFolder}
               disabled={pickingFolder}
+              title="Choose a local or cloud-synced vault folder"
               className="whitespace-nowrap"
             >
               <FolderOpen className="w-4 h-4" />
@@ -314,6 +315,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               variant={isFolderDirty ? "pearl" : "glass"}
               size="lg"
               disabled={!isFolderDirty}
+              title="Switch active vault non-destructively (keeps previous folder untouched)"
               className="whitespace-nowrap"
             >
               Apply
@@ -379,7 +381,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onChange={(e) => setNewPmName(e.target.value)}
             onClear={() => setNewPmName("")}
             clearTitle="Clear instrument name"
-            placeholder="e.g. ICICI Sapphiro Card, Flipkart Pay Later, Simpl..."
+            placeholder="e.g. Rewards Credit Card, Store Pay Later, Savings Bank..."
             containerClassName="flex-1 min-w-[12.5rem]"
           />
           <OrvenSelect
@@ -392,6 +394,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             type="submit"
             variant="pearl"
             size="lg"
+            title="Add a new payment method, Credit Card, or Pay Later account"
             className="shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -470,15 +473,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <div className="min-w-0 flex-1">
                   <div
-                    className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug break-words flex items-center gap-2"
+                    className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug break-words flex items-start gap-2"
                     title={pm.name}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
+                      className={`w-2 h-2 mt-1.5 rounded-full shrink-0 ${
                         isCard ? "bg-amber-400" : "bg-emerald-400"
                       }`}
                     />
-                    <span className="truncate">{pm.name}</span>
+                    <span className="break-words">{pm.name}</span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-zinc-400 pl-4">
                     {pm.methodGroup === "CreditCard"
@@ -587,6 +590,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <ActionButton
                 variant={isBudgetDirty ? "pearl" : "glass"}
                 size="lg"
+                title="Save overall monthly budget target"
                 className="shrink-0 !px-4"
                 onClick={() =>
                   onUpdateSettings({
@@ -636,6 +640,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   density: val as AppSettings["density"],
                 })
               }
+              title="Switch Comfortable / Compact spacing (Ctrl+Shift+D)"
               options={DENSITY_OPTIONS}
             />
           </div>
@@ -643,7 +648,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="min-w-0 fl-span-last-sm">
             <label
               className="block fl-label font-medium text-slate-600 dark:text-zinc-400 mb-1.5 truncate"
-              title="UI Zoom & Display Scale (75%-150%)"
+              title="UI Zoom & Display Scale (Ctrl++, Ctrl+-, Ctrl+0, or Ctrl+Scroll)"
             >
               UI Zoom & Display Scale
             </label>
@@ -652,6 +657,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(val) => onChangeUiScale(Number(val) || 100)}
               options={uiScaleOptions}
               ariaLabel="UI Zoom & Display Scale"
+              title="Scale interface 75%–150% (Ctrl++, Ctrl+-, Ctrl+0, or Ctrl+Scroll)"
             />
           </div>
         </div>
@@ -674,12 +680,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {KEYBOARD_SHORTCUTS.map((item) => (
             <div
               key={item.label}
-              className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-slate-100/75 dark:bg-white/[0.03]"
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-100/75 dark:bg-white/[0.03]"
             >
-              <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 truncate">
+              <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug">
                 {item.label}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-sans font-medium text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0">
+              <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-sans font-medium text-slate-800 dark:text-zinc-100 bg-white/90 dark:bg-white/[0.07] shrink-0 whitespace-nowrap">
                 {item.keys}
               </span>
             </div>
@@ -695,9 +701,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Sample Personal Finance Dataset
           </h3>
           <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-            Load or clear sample transactions (Swiggy, Amazon Pay Later, HDFC
-            Credit Card, Rent, Salary, Bill Settlement) without affecting your
-            own entries.
+            Load or clear sample transactions (Payroll, Rent, City Bistro,
+            Online Store, Fresh Market, Credit Card, Pay Later, Bill Settlement)
+            without affecting your own entries.
           </p>
         </div>
 
@@ -705,6 +711,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <ActionButton
             variant="glass"
             size="md"
+            title="Load 9 realistic sample transactions & recurring rules (removable anytime)"
             onClick={() => onToggleSampleData(true)}
           >
             Load Sample Data
@@ -712,6 +719,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <ActionButton
             variant="glass"
             size="md"
+            title="Remove only #sample transactions and unused sample sources"
             onClick={() => onToggleSampleData(false)}
           >
             Clear Sample Data

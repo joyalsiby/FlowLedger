@@ -12,11 +12,11 @@ Every entry in FlowLedger has one of five types:
 
 | Type | Badge Color | Counts in Expenses? | Counts in Income? | Affects Card / Pay Later Due? | Typical Examples |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **`Expense`** | Coral | Yes | No | **+ Increases due** (if paid via Credit Card / Pay Later) | Swiggy, groceries, rent, Amazon order, Uber |
+| **`Expense`** | Coral | Yes | No | **+ Increases due** (if paid via Credit Card / Pay Later) | Dining, groceries, rent, online shopping, transit |
 | **`Income`** | Emerald | No | Yes | No | Monthly salary, freelance invoice, interest, dividends |
 | **`Other In`** | Teal | No | No | **− Reduces due** (if credited to a Credit Card / Pay Later) | Friend paying back dinner split, travel reimbursement, merchant refund |
 | **`Other Out`** | Amber | No | No | No | Paying a friend's share upfront, temporary loan, reimbursable work spend |
-| **`Bill Settlement`** | Sky Blue | **No** | No | **− Reduces due** of the settled Card / Pay Later | Paying your HDFC Credit Card or Amazon Pay Later monthly bill via UPI/Bank |
+| **`Bill Settlement`** | Sky Blue | **No** | No | **− Reduces due** of the settled Card / Pay Later | Paying your Credit Card or Pay Later monthly bill via UPI/Bank |
 
 ### Why Separate `Other In` / `Other Out`?
 If you pay ₹2,000 for a group dinner and your friend UPIs you ₹1,000 back:
@@ -26,12 +26,12 @@ If you pay ₹2,000 for a group dinner and your friend UPIs you ₹1,000 back:
 Similarly, if you temporarily lend ₹5,000 to a sibling, logging it as **`Other Out`** tracks the outflow without blowing up your personal monthly spending budget.
 
 ### Why `Bill Settlement` Never Double-Counts
-1. On May 10, you buy a keyboard for **₹4,299** on **Amazon Pay Later** → logged as **`Expense`**.
+1. On May 10, you buy a keyboard for **₹4,299** on **Pay Later** → logged as **`Expense`**.
    - **Expenses** goes up by ₹4,299 immediately on the day you actually spent the money.
-   - **Amazon Pay Later Unsettled Due** goes up by ₹4,299.
-2. On June 5, you pay off that **₹4,299** bill from **UPI** → logged as **`Bill Settlement`** (settling *Amazon Pay Later*, paid from *UPI*).
+   - **Pay Later Unsettled Due** goes up by ₹4,299.
+2. On June 5, you pay off that **₹4,299** bill from **UPI** → logged as **`Bill Settlement`** (settling *Pay Later*, paid from *UPI*).
    - **Expenses** does **not** change (it was already counted on May 10!).
-   - **Amazon Pay Later Unsettled Due** drops back to ₹0.
+   - **Pay Later Unsettled Due** drops back to ₹0.
 
 ![How FlowLedger Tracks Credit Cards & Pay Later Without Double-Counting](./images/diagram-zero-double-counting.svg)
 
@@ -75,11 +75,11 @@ Every payment method belongs to one of three groups (configured in **Settings** 
 1. **`Standard`** — Immediate cash/bank instruments that do **not** accrue a bill due:
    - Default seeded: `UPI`, `Debit Card`, `Cash`, `Bank Transfer`, `Subscription / Auto-Debit`.
 2. **`CreditCard`** — Accrues unsettled dues on `Expense` entries and clears dues via `Bill Settlement` or card refunds (`Other In`):
-   - Default seeded: `HDFC Credit Card`, `Credit Card`.
+   - Default seeded: `Credit Card`.
 3. **`PayLater`** — Same due-tracking behavior as Credit Cards, grouped for Buy-Now-Pay-Later accounts:
-   - Default seeded: `Amazon Pay Later`, `Pay Later`.
+   - Default seeded: `Pay Later`.
 
-You can rename, deactivate, delete, or add as many custom cards and accounts as you like (e.g., `ICICI Sapphiro Card`, `Simpl`, `Flipkart Pay Later`).
+You can rename, deactivate, delete, or add as many custom cards and accounts as you like (e.g., `Rewards Credit Card`, `Travel Card`, `Store Pay Later`).
 
 ---
 

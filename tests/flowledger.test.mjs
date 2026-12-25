@@ -20,6 +20,17 @@ import {
   verifyBearerToken,
   writeMirrorsNow,
 } from "../agent-bridge/http-bridge.mjs";
+import {
+  extractPlainNoteAndLinks,
+  findMarkdownLinkAtSelection,
+  isSafeLinkUrl,
+  normalizePastedUrl,
+  parseInlineMarkdown,
+  pasteUrlOntoSelection,
+  replaceMarkdownLink,
+  unlinkMarkdownLink,
+  wrapMarkdownSelection,
+} from "../src/utils/markdown.ts";
 
 function invokeHandler(handler, { method = "GET", url = "/", headers = {}, body = "" }) {
   return new Promise((resolve) => {
@@ -145,7 +156,7 @@ test("FK-safe upsert survives deleted default cat-food/pm-upi and preserves defa
       timestamp: "2026-05-01T10:00",
       amount: 500,
       txType: "Expense",
-      sourceName: "Swiggy",
+      sourceName: "City Bistro",
       categoryId: "cat-groceries",
       paymentMethodId: "pm-debit",
       notes: "Order 1",
@@ -157,14 +168,14 @@ test("FK-safe upsert survives deleted default cat-food/pm-upi and preserves defa
       timestamp: "2026-05-01T10:00",
       amount: 500,
       txType: "Expense",
-      sourceName: "Swiggy",
+      sourceName: "City Bistro",
       categoryId: "cat-shopping",
       paymentMethodId: "pm-cash",
       notes: "Edited order",
     });
 
     const src = db
-      .prepare("SELECT default_category_id, last_payment_method_id FROM sources WHERE name = 'Swiggy'")
+      .prepare("SELECT default_category_id, last_payment_method_id FROM sources WHERE name = 'City Bistro'")
       .get();
     assert.equal(src.default_category_id, "cat-groceries");
     assert.equal(src.last_payment_method_id, "pm-debit");
@@ -193,27 +204,33 @@ test("cardDues chronological floor-at-0 and AutoLog subscription catch-up", () =
       amount: 1000,
       txType: "Expense",
       sourceName: "Shop A",
-      paymentMethodId: "pm-hdfc-cc",
+      paymentMethodId: "pm-cc-generic",
     });
     upsertTransaction(db, {
       timestamp: "2026-01-10T10:00",
       amount: 2500,
       txType: "BillSettlement",
-      sourceName: "HDFC Bill",
+      sourceName: "Credit Card Bill",
       paymentMethodId: "pm-upi",
-      settlesMethodId: "pm-hdfc-cc",
+      settlesMethodId: "pm-cc-generic",
     });
     upsertTransaction(db, {
       timestamp: "2026-01-15T10:00",
       amount: 750,
       txType: "Expense",
       sourceName: "Shop B",
-      paymentMethodId: "pm-hdfc-cc",
+      paymentMethodId: "pm-cc-generic",
     });
 
     const snap1 = loadSnapshot(db, dir);
-    const hdfc = snap1.cardDues.find((d) => d.paymentMethodId === "pm-hdfc-cc");
-    assert.equal(hdfc.outstandingDue, 750);
+    const cc = snap1.cardDues.find((d) => d.paymentMethodId === "pm-cc-generic");
+    assert.equal(cc.outstandingDue, 750);
+    assert.equal(
+      snap1.paymentMethods.some(
+        (p) => p.id === "pm-hdfc-cc" || p.id === "pm-amazon-pl"
+      ),
+      false
+    );
 
     // 2. AutoLog subscription due yesterday logs automatically and advances next_due_date
     const d = new Date();
@@ -230,9 +247,9 @@ test("cardDues chronological floor-at-0 and AutoLog subscription catch-up", () =
       timestamp: "2026-01-01T10:00",
       amount: 15,
       txType: "Expense",
-      sourceName: "Spotify",
+      sourceName: "Streaming Plan",
       categoryId: "cat-subs",
-      paymentMethodId: "pm-hdfc-cc",
+      paymentMethodId: "pm-cc-generic",
       createSubscription: {
         frequency: "Monthly",
         nextDueDate: yesterday,
@@ -700,4 +717,116 @@ test("create_vault_backup and restore_vault_backup preserve 100% of data across 
     fs.rmSync(backupRoot, { recursive: true, force: true });
     fs.rmSync(restoreTarget, { recursive: true, force: true });
   }
+});
+
+test("new vaults seed generic payment methods while existing vaults retain custom/legacy cards untouched", () => {
+  const dir = makeTempVault();
+  try {
+    const db1 = openDb(dir);
+    try {
+      const snapNew = loadSnapshot(db1, dir);
+      const ids = snapNew.paymentMethods.map((p) => p.id);
+      assert.ok(ids.includes("pm-upi"));
+      assert.ok(ids.includes("pm-cc-generic"));
+      assert.ok(ids.includes("pm-pl-generic"));
+      assert.ok(!ids.includes("pm-hdfc-cc"));
+      assert.ok(!ids.includes("pm-amazon-pl"));
+
+      // Simulate an existing user vault with a custom bank card
+      db1
+        .prepare(
+          "INSERT INTO payment_methods (id, name, method_group, is_active) VALUES ('pm-user-bank', 'My Custom Bank Card', 'CreditCard', 1)"
+        )
+        .run();
+    } finally {
+      db1.close();
+    }
+
+    // Reopening the vault must never overwrite or drop the user's existing payment methods
+    const db2 = openDb(dir);
+    try {
+      const snapExisting = loadSnapshot(db2, dir);
+      assert.ok(
+        snapExisting.paymentMethods.some(
+          (p) => p.id === "pm-user-bank" && p.name === "My Custom Bank Card"
+        )
+      );
+    } finally {
+      db2.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("markdown description helpers support bold toggle, paste-URL-onto-selection, link edit/unlink, and protocol safety", () => {
+  // Bold wrap & unwrap toggle
+  const wrapped = wrapMarkdownSelection("Dinner receipt", 0, 6, "**", "**", "bold");
+  assert.equal(wrapped.nextValue, "**Dinner** receipt");
+  const unwrapped = wrapMarkdownSelection(
+    wrapped.nextValue,
+    wrapped.nextStart,
+    wrapped.nextEnd,
+    "**",
+    "**",
+    "bold"
+  );
+  assert.equal(unwrapped.nextValue, "Dinner receipt");
+
+  // Paste URL onto selected text turns selection into markdown hyperlink
+  const pasted = pasteUrlOntoSelection(
+    "View invoice here",
+    5,
+    12,
+    "https://example.com/inv/42"
+  );
+  assert.equal(pasted.handled, true);
+  assert.equal(pasted.nextValue, "View [invoice](https://example.com/inv/42) here");
+
+  // Reject unsafe protocols
+  assert.equal(isSafeLinkUrl("javascript:alert(1)"), false);
+  assert.equal(isSafeLinkUrl("https://example.com"), true);
+  assert.equal(normalizePastedUrl("www.example.com/receipt"), "https://www.example.com/receipt");
+
+  // Find, edit, and unlink existing attached link
+  const found = findMarkdownLinkAtSelection(pasted.nextValue, 8, 12);
+  assert.ok(found);
+  assert.equal(found.label, "invoice");
+  assert.equal(found.url, "https://example.com/inv/42");
+
+  const edited = replaceMarkdownLink(
+    pasted.nextValue,
+    found.start,
+    found.end,
+    "Invoice #42",
+    "https://example.com/inv/42?v=2"
+  );
+  assert.equal(
+    edited.nextValue,
+    "View [Invoice #42](https://example.com/inv/42?v=2) here"
+  );
+
+  const foundEdited = findMarkdownLinkAtSelection(edited.nextValue, 10, 10);
+  assert.ok(foundEdited);
+  const unlinked = unlinkMarkdownLink(edited.nextValue, foundEdited);
+  assert.equal(unlinked.nextValue, "View Invoice #42 here");
+
+  // Parse inline tokens cleanly
+  const tokens = parseInlineMarkdown(
+    "**Bold** *italic* ~~old~~ `code` [link](https://example.com)"
+  );
+  assert.deepEqual(
+    tokens.map((t) => t.type),
+    ["bold", "text", "italic", "text", "strike", "text", "code", "text", "link"]
+  );
+
+  // Extract clean plain text and separated attachment links for CSV/XLSX/PDF exports
+  const extracted = extractPlainNoteAndLinks(
+    "**Dinner** with team · [Receipt PDF](https://example.com/r/1) https://example.com/split"
+  );
+  assert.equal(extracted.plainText, "Dinner with team · Receipt PDF");
+  assert.deepEqual(extracted.links, [
+    { label: "Receipt PDF", url: "https://example.com/r/1" },
+    { label: "example.com/split", url: "https://example.com/split" },
+  ]);
 });

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 370" fill="none">
+  <defs>
+    <linearGradient id="mdBg" x1="0" y1="0" x2="980" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b0e14"/>
+      <stop offset="100%" stop-color="#08090c"/>
+    </linearGradient>
+    <linearGradient id="mdCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171b24"/>
+      <stop offset="100%" stop-color="#11141c"/>
+    </linearGradient>
+    <marker id="mdArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="370" rx="18" fill="url(#mdBg)" stroke="#ffffff" stroke-opacity="0.08"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="18" font-weight="700">Markdown Description &amp; Notes → Clean Separated Export Links</text>
+  <text x="32" y="61" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="12.5">Format notes with Ctrl+B / Ctrl+I, paste any URL onto selected text to hyperlink, and export clickable reference links</text>
+
+  <!-- Step 1: Write & Paste-to-Hyperlink -->
+  <rect x="32" y="88" width="286" height="204" rx="14" fill="url(#mdCard)" stroke="#ffffff" stroke-opacity="0.09"/>
+  <rect x="48" y="106" width="114" height="22" rx="6" fill="#10b981" fill-opacity="0.16"/>
+  <text x="58" y="121" fill="#6ee7b7" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="600">1. Smart Editor</text>
+
+  <text x="48" y="152" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600">Paste URL onto selected text</text>
+  <rect x="48" y="166" width="254" height="44" rx="8" fill="#0b0e14" stroke="#ffffff" stroke-opacity="0.09"/>
+  <text x="58" y="185" fill="#cbd5e1" font-family="Consolas, monospace" font-size="11.5">**Dinner** · [Receipt](https://...)</text>
+  <text x="58" y="201" fill="#64748b" font-family="Segoe UI, system-ui, sans-serif" font-size="10.5">Ctrl+B Bold · Ctrl+I Italic · Ctrl+Shift+K Link</text>
+
+  <text x="48" y="232" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Ctrl+B never toggles sidebar while typing</text>
+  <text x="48" y="252" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Live Preview toggle &amp; Format toolbar</text>
+  <text x="48" y="272" fill="#94a3b8" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">• Safe http / https / mailto protocol checks</text>
+
+  <line x1="326" y1="190" x2="352" y2="190" stroke="#34d399" stroke-width="2" marker-end="url(#mdArrow)"/>
+
+  <!-- Step 2: Right-Click Link Editing -->
+  <rect x="360" y="88" width="260" height="204" rx="14" fill="url(#mdCard)" stroke="#ffffff" stroke-opacity="0.09"/>
+  <rect x="376" y="106" width="128" height="22" rx="6" fill="#0ea5e9" fill-opacity="0.16"/>
+  <text x="386" y="121" fill="#7dd3fc" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="600">2. Right-Click Link</text>
+
+  <text x="376" y="152" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600">Edit or Unlink in Place</text>
+  <rect x="376" y="166" width="228" height="106" rx="10" fill="#0d1118" stroke="#ffffff" stroke-opacity="0.12"/>
+  <text x="390" y="187" fill="#6ee7b7" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="600">✎  Edit Attached Link...   Ctrl+Shift+K</text>
+  <text x="390" y="209" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">↗  Open Link</text>
+  <text x="390" y="231" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">⧉  Copy Link URL</text>
+  <line x1="388" y1="242" x2="592" y2="242" stroke="#ffffff" stroke-opacity="0.08"/>
+  <text x="390" y="261" fill="#fda4af" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5">⊘  Remove Link (keeps label)</text>
+
+  <line x1="628" y1="190" x2="654" y2="190" stroke="#34d399" stroke-width="2" marker-end="url(#mdArrow)"/>
+
+  <!-- Step 3: Clean Separated Exports -->
+  <rect x="662" y="88" width="286" height="204" rx="14" fill="url(#mdCard)" stroke="#10b981" stroke-opacity="0.35"/>
+  <rect x="678" y="106" width="136" height="22" rx="6" fill="#10b981" fill-opacity="0.18"/>
+  <text x="688" y="121" fill="#6ee7b7" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5" font-weight="600">3. Prominent Exports</text>
+
+  <text x="678" y="152" fill="#f8fafc" font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600">Dedicated Links in CSV, XLSX, PDF</text>
+
+  <rect x="678" y="166" width="254" height="32" rx="7" fill="#10b981" fill-opacity="0.1"/>
+  <text x="688" y="186" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5"><tspan fill="#6ee7b7" font-weight="700">CSV</tspan>  · Clean Notes + Attachment Links col</text>
+
+  <rect x="678" y="204" width="254" height="32" rx="7" fill="#0ea5e9" fill-opacity="0.1"/>
+  <text x="688" y="224" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5"><tspan fill="#7dd3fc" font-weight="700">XLSX</tspan> · Dedicated Links col + Excel hyperlinks</text>
+
+  <rect x="678" y="242" width="254" height="32" rx="7" fill="#a855f7" fill-opacity="0.12"/>
+  <text x="688" y="262" fill="#e2e8f0" font-family="Segoe UI, system-ui, sans-serif" font-size="11.5"><tspan fill="#d8b4fe" font-weight="700">PDF</tspan>  · Clickable Links col + Reference Table</text>
+
+  <!-- Footer -->
+  <rect x="32" y="312" width="916" height="36" rx="10" fill="#13161d" stroke="#ffffff" stroke-opacity="0.07"/>
+  <text x="490" y="334" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, system-ui, sans-serif" font-size="12">
+    Hover any button or shortcut control across FlowLedger to see its description and keyboard shortcut tooltip
+  </text>
+</svg>

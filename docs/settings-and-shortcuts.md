@@ -35,7 +35,7 @@ What happens safely under the hood (**non-destructive switching — never migrat
 ## 2. Payment Instruments, Credit Cards & Pay Later Accounts
 
 In **Settings → Payment Instruments, Credit Cards & Pay Later Accounts**:
-- **Add a new instrument:** Enter a name (e.g., `ICICI Sapphiro Card`, `Flipkart Pay Later`, `Simpl`), select its group:
+- **Add a new instrument:** Enter a name (e.g., `Rewards Credit Card`, `Store Pay Later`, `Travel Card`), select its group:
   - **`Credit Card (Tracks Unsettled Dues)`**
   - **`Pay Later Account (Tracks Unsettled Dues)`**
   - **`Standard Method (UPI / Bank / Cash / Debit)`**
@@ -80,11 +80,15 @@ FlowLedger checks GitHub Releases automatically in the background (and on demand
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl + Alt + E` | **Global Windows Hotkey** *(Tauri desktop build)* — bring FlowLedger to front & focus Quick-Add from any app |
-| `Ctrl + K` | Open the **Command Palette** (quick-log `340 swiggy upi`, navigate, settle cards, zoom, release notes) |
+| `Ctrl + K` | Open the **Command Palette** (quick-log `340 coffee upi`, navigate, settle cards, zoom, release notes) |
 | `Ctrl + N` or `/` | Jump to Dashboard & focus the Quick-Add **Amount** input |
 | `Enter` *(in Quick-Add)* | Evaluate inline math, save transaction, and refocus **Amount** for fast batch entry |
 | `Ctrl + F` | Jump to Dashboard & focus the **Ledger Search** input |
-| `Ctrl + B` | Collapse or expand the left sidebar (or toggle the navigation drawer on narrow windows) |
+| `Ctrl + B` | Collapse or expand the left sidebar (outside text inputs/modals) — or **Bold** selected text inside Description & Notes |
+| `Ctrl + I` | **Italic** selected text inside Description & Notes |
+| `Ctrl + Shift + X` | **Strikethrough** selected text inside Description & Notes |
+| `Ctrl + \`` | **Inline Code** selected text inside Description & Notes |
+| `Ctrl + Shift + K` | **Insert / Edit Hyperlink** inside Description & Notes (or paste any URL directly onto selected text) |
 | `Ctrl + Shift + D` | Toggle between **Comfortable** and **Compact** row density |
 | `Ctrl + +` / `Ctrl + =` | Zoom In UI (`+5%`, up to `150%`) |
 | `Ctrl + -` | Zoom Out UI (`-5%`, down to `75%`) |

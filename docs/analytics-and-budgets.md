@@ -9,7 +9,7 @@ The **Analytics & Budgets** view turns your local ledger into real-time pacing d
 ## 1. Time Window & Dimension Slicers
 
 - **Top Period Tabs (`1D` / `7D` / `1M` / `1Y` / `Lifetime` / `Custom`):** Stays synchronized with your Dashboard period selector.
-- **Category & Instrument Slicers:** Narrow the entire Analytics view to a single **Category** (e.g., `Food & Dining`) or a single **Payment Instrument** (e.g., `HDFC Credit Card`) to inspect its dedicated burn rate, trajectory, and rhythm. Click **Reset** to clear slicers.
+- **Category & Instrument Slicers:** Narrow the entire Analytics view to a single **Category** (e.g., `Food & Dining`) or a single **Payment Instrument** (e.g., `Credit Card`) to inspect its dedicated burn rate, trajectory, and rhythm. Click **Reset** to clear slicers.
 
 ---
 
@@ -68,7 +68,7 @@ Track how your spending and income move over time:
 
 Interactive donut ring chart with a live center readout (hover any slice to inspect its exact amount and `%` share):
 
-- **`Instrument`** — Breakdown by payment method (UPI, HDFC Credit Card, Amazon Pay Later, Cash, etc.)
+- **`Instrument`** — Breakdown by payment method (UPI, Credit Card, Pay Later, Cash, etc.)
 - **`Category`** — Breakdown by expense category
 - **`Flow Type`** — Comparison across Expenses, Income, Other Out, Other In, and Card Bill Settlements
 

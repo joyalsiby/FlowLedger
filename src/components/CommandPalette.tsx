@@ -121,7 +121,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     };
   }, [open]);
 
-  // Parse inline quick-log syntax like "340 swiggy upi" or "> 250 + 50 coffee"
+  // Parse inline quick-log syntax like "340 coffee upi" or "> 250 + 50 coffee"
   const quickLogDraft = useMemo(() => {
     const cleaned = query.trim().replace(/^>\s*/, "");
     if (!cleaned) return null;
@@ -482,8 +482,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -545,7 +547,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Type a command or quick-log (e.g. "340 swiggy upi")...'
+            placeholder='Type a command or quick-log (e.g. "340 coffee upi")...'
             className="flex-1 min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none"
           />
           <kbd className="px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 shrink-0">

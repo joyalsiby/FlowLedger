@@ -298,7 +298,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
               tooltip={`Income logged during ${periodInfo.periodDescription} (click to filter ledger)`}
             />
             <div
-              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
               title={formatCurrency(metrics.totalIncome, currency)}
             >
               {formatCurrency(metrics.totalIncome, currency, true)}
@@ -355,7 +355,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
               tooltip={`Expenses logged during ${periodInfo.periodDescription} (${expenseTxCount} entries — click to filter ledger)`}
             />
             <div
-              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
               title={formatCurrency(metrics.totalExpenses, currency)}
             >
               {formatCurrency(metrics.totalExpenses, currency, true)}
@@ -406,7 +406,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
               tooltip={`Income minus Expenses for ${periodInfo.periodDescription}`}
             />
             <div
-              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
               title={`${metrics.netBalance >= 0 ? "+" : ""}${formatCurrency(
                 metrics.netBalance,
                 currency
@@ -489,7 +489,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
               tooltip={`Friend splits, transfers & refunds during ${periodInfo.periodDescription}`}
             />
             <div
-              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+              className="my-1.5 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
               title={`${metrics.otherNet >= 0 ? "+" : ""}${formatCurrency(
                 metrics.otherNet,
                 currency

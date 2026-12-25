@@ -35,6 +35,7 @@ import {
   OrvenDatePicker,
   OrvenDateTimePicker,
   OrvenInput,
+  OrvenMarkdownInput,
   OrvenSelect,
   SegmentedTabs,
   SurfaceCard,
@@ -148,7 +149,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
     if (!trimmed) {
       newPmInputRef.current?.focus();
       onValidationMessage?.(
-        "Enter an instrument name first (e.g. Steam Wallet, HDFC Card)."
+        "Enter an instrument name first (e.g. Rewards Credit Card, Travel Card)."
       );
       return;
     }
@@ -418,8 +419,8 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
   const availableMethods = activeMethods;
   const PINNED_PILL_IDS = [
     "pm-upi",
-    "pm-hdfc-cc",
-    "pm-amazon-pl",
+    "pm-cc-generic",
+    "pm-pl-generic",
     "pm-debit",
     "pm-cash",
   ];
@@ -663,7 +664,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                           handleQuickCreatePm();
                         }
                       }}
-                      placeholder="e.g. Steam Wallet, HDFC Card..."
+                      placeholder="e.g. Rewards Credit Card, Travel Card..."
                       className="h-8 w-full px-2.5 rounded-lg orven-input text-xs placeholder:text-slate-400 dark:placeholder:text-zinc-500"
                     />
 
@@ -684,6 +685,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                     <ActionButton
                       variant="glass"
                       size="sm"
+                      title="Close without creating (Esc)"
                       onClick={() => setNewPmOpen(false)}
                     >
                       Cancel
@@ -692,6 +694,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                       variant="pearl"
                       size="sm"
                       disabled={isCreatingPm}
+                      title="Create and select this payment instrument (Enter)"
                       onClick={handleQuickCreatePm}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -727,8 +730,8 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                 onChange={setCurrency}
                 ariaLabel="Currency"
                 options={currencySymbolOptions}
-                className="w-16 shrink-0"
-                buttonClassName="!rounded-r-none !border-r-0 !px-2.5 font-semibold"
+                className="w-[3.75rem] shrink-0"
+                buttonClassName="!rounded-r-none !border-r-0 !px-2 font-semibold"
               />
               <input
                 ref={amountRef}
@@ -740,8 +743,9 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                 }}
                 placeholder="250 + 120 * 2"
                 aria-label="Amount"
-                className={`fl-input w-full min-w-0 pl-3 ${
-                  amountInput ? "pr-14" : "pr-8"
+                title="Enter amount or inline math expression — focus anytime with Ctrl+N or /"
+                className={`fl-input w-full min-w-0 pl-2.5 ${
+                  amountInput ? "pr-12" : "pr-7"
                 } rounded-r-xl rounded-l-none orven-input font-semibold tabular-nums placeholder:text-slate-400 dark:placeholder:text-zinc-500 ${
                   amountError
                     ? "!border-rose-500/70 ring-2 ring-rose-500/20"
@@ -757,12 +761,12 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
                   }}
                   title="Clear amount"
                   aria-label="Clear amount"
-                  className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white cursor-pointer"
+                  className="absolute right-7 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
-              <Calculator className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute right-2.5 pointer-events-none" />
+              <Calculator className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute right-2.5 pointer-events-none" />
             </div>
           </div>
 
@@ -784,8 +788,8 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               clearTitle="Clear source"
               placeholder={
                 txType === "BillSettlement"
-                  ? "e.g. HDFC Credit Card Bill"
-                  : "Swiggy, Amazon, Salary..."
+                  ? "e.g. Credit Card Bill"
+                  : "Coffee Shop, Groceries, Salary..."
               }
             />
 
@@ -868,7 +872,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
           )}
 
           {/* 4. Compact Action Cluster: Details Toggle + Clear + Primary Pearl Add Button */}
-          <div className="fl-form-col-3 flex items-center justify-end gap-2 min-w-0">
+          <div className="fl-form-col-3 flex flex-wrap items-center justify-end gap-2 min-w-0">
             <ActionButton
               variant={showDetails || isRecurring || notes.trim() ? "emerald" : "glass"}
               size="lg"
@@ -899,7 +903,8 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               variant="pearl"
               size="lg"
               disabled={isSubmitting}
-              className="flex-1 whitespace-nowrap"
+              title="Save transaction and refocus Amount for batch logging (Enter)"
+              className="flex-1 min-w-[6.75rem] whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Add Entry</span>
@@ -909,7 +914,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
 
         {/* Expandable Row 2: Date & Time + Note + Recurring Toggle (collapsed by default to keep Ledger above the fold) */}
         {(showDetails || isRecurring) && (
-          <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-2.5">
+          <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-end gap-2.5">
             <OrvenDateTimePicker
               value={timestamp}
               onChange={(val) => {
@@ -918,18 +923,17 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               }}
               align="left"
               ariaLabel="Date & time"
-              className="w-full sm:w-56 shrink-0"
+              className={isCompactWidth ? "w-full" : "w-56 shrink-0"}
             />
 
-            <OrvenInput
-              type="text"
+            <OrvenMarkdownInput
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={setNotes}
               onClear={() => setNotes("")}
-              clearTitle="Clear note"
-              aria-label="Note"
-              placeholder="Optional note or context (e.g. Dinner with team, Order #402)..."
-              containerClassName="flex-1 min-w-[10rem]"
+              showToolbar
+              ariaLabel="Description and notes"
+              placeholder="Optional note (Ctrl+B bold, paste URL onto selected text to link)..."
+              className="flex-1 min-w-[12rem]"
             />
 
             <ActionButton
@@ -937,6 +941,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               size="lg"
               onClick={() => setIsRecurring(!isRecurring)}
               aria-pressed={isRecurring}
+              title="Also save a recurring subscription rule for this entry"
               className="whitespace-nowrap shrink-0"
             >
               <Repeat className="w-4 h-4" />

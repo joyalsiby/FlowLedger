@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "flowledger"
-version = "1.0.402"
+version = "1.0.500"
 dependencies = [
  "chrono",
  "dirs 5.0.1",

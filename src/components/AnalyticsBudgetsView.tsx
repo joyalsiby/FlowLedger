@@ -1098,11 +1098,11 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
 
         <div className="fl-col-8 fl-grid-diag-4 gap-2.5 text-xs">
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 leading-snug">
               Budget headroom
             </div>
             <div
-              className={`font-semibold tabular-nums truncate ${
+              className={`font-semibold tabular-nums leading-snug ${
                 budgetHeadroom >= 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-rose-600 dark:text-rose-400"
@@ -1113,7 +1113,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 : `${formatCurrency(Math.abs(budgetHeadroom), currency, true)} over`}
             </div>
             <div
-              className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate"
+              className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums leading-snug"
               title={
                 budgetHeadroom > 0
                   ? `Remaining headroom spread across ${healthDiagnostics.remainingDaysForPacing} day(s)`
@@ -1127,11 +1127,11 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 leading-snug">
               30D burn pace
             </div>
             <div
-              className={`font-semibold tabular-nums truncate ${
+              className={`font-semibold tabular-nums leading-snug ${
                 healthDiagnostics.pacePct > 100
                   ? "text-rose-600 dark:text-rose-400"
                   : healthDiagnostics.pacePct > 85
@@ -1141,17 +1141,17 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             >
               {healthDiagnostics.pacePct}% of cap
             </div>
-            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums leading-snug">
               {formatCurrency(projected30DayBurn, currency, true)} / 30d
             </div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 leading-snug">
               Savings rate
             </div>
             <div
-              className={`font-semibold tabular-nums truncate ${
+              className={`font-semibold tabular-nums leading-snug ${
                 healthDiagnostics.savingsRate === null
                   ? "text-slate-700 dark:text-zinc-300"
                   : healthDiagnostics.savingsRate >= 20
@@ -1165,18 +1165,18 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 ? "No income logged"
                 : `${healthDiagnostics.savingsRate}% saved`}
             </div>
-            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums leading-snug">
               Net {metrics.netBalance >= 0 ? "+" : ""}
               {formatCurrency(metrics.netBalance, currency, true)}
             </div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-slate-100/75 dark:bg-white/[0.025] space-y-0.5 min-w-0">
-            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 leading-snug">
               Unsettled card dues
             </div>
             <div
-              className={`font-semibold tabular-nums truncate ${
+              className={`font-semibold tabular-nums leading-snug ${
                 totalUnsettledDues === 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-amber-600 dark:text-amber-400"
@@ -1186,7 +1186,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
                 ? "All settled"
                 : formatCurrency(totalUnsettledDues, currency, true)}
             </div>
-            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums truncate">
+            <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 tabular-nums leading-snug">
               {monthlyRecurringBurn > 0
                 ? `${formatCurrency(monthlyRecurringBurn, currency, true)}/mo fixed`
                 : `${cardSharePct}% via cards`}
@@ -1214,7 +1214,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip={`Total expenses in ${periodInfo.periodDescription} vs prorated ${periodInfo.shortLabel} budget cap`}
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={formatCurrency(metrics.totalExpenses, currency)}
           >
             {formatCurrency(metrics.totalExpenses, currency, true)}
@@ -1240,7 +1240,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip={`Average daily expense across ${effectiveElapsedDays} active day(s) in window, plus 30-day projected run-rate`}
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={`${formatCurrency(dailyBurnRate, currency)} / day`}
           >
             {formatCurrency(dailyBurnRate, currency, true)}
@@ -1272,7 +1272,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip={`Total income and net savings rate (Income − Expenses) for ${periodInfo.periodDescription}`}
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={formatCurrency(metrics.totalIncome, currency)}
           >
             {formatCurrency(metrics.totalIncome, currency, true)}
@@ -1302,7 +1302,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip="Average expense transaction amount and largest single expense in the selected window"
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={`Average expense: ${formatCurrency(avgExpenseTicket, currency)}`}
           >
             {formatCurrency(avgExpenseTicket, currency, true)}
@@ -1334,7 +1334,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip="Credit Card & Pay Later spend during this period and current unsettled bill balance"
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={formatCurrency(metrics.creditAndPayLaterSpend, currency)}
           >
             {formatCurrency(metrics.creditAndPayLaterSpend, currency, true)}
@@ -1359,7 +1359,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
             tooltip={`Transfers, friend splits, loans & refunds (${otherInTxs.length} in, ${otherOutTxs.length} out)`}
           />
           <div
-            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate"
+            className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap"
             title={`${metrics.otherNet >= 0 ? "+" : ""}${formatCurrency(
               metrics.otherNet,
               currency
@@ -1558,7 +1558,7 @@ export const AnalyticsBudgetsView: React.FC<AnalyticsBudgetsViewProps> = ({
       {/* 4. Row 2: Period-Scoped Category Budget Matrix + Top Sources Leaderboard & Spending Rhythm */}
       <div className="fl-grid-12 fl-grid-gap">
         {/* Left 7 Cols: Category Budget Health Matrix */}
-        <SurfaceCard className="fl-col-7 space-y-3.5">
+        <SurfaceCard className="fl-col-7 fl-cat-matrix space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <KpiCardHeader

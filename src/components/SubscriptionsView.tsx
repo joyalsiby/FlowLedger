@@ -33,6 +33,8 @@ import {
   KpiCardHeader,
   OrvenDatePicker,
   OrvenInput,
+  OrvenMarkdownInput,
+  OrvenMarkdownText,
   OrvenSelect,
   SegmentedMeter,
   StatusPill,
@@ -154,7 +156,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
     const num = Number(amount);
     if (!sourceName.trim() || !Number.isFinite(num) || num <= 0) {
       setFormMsg(
-        "Please enter both a service/payee name (e.g. Netflix) and a valid amount."
+        "Please enter both a service/payee name (e.g. Streaming Plan) and a valid amount."
       );
       setTimeout(() => setFormMsg(null), 3500);
       return;
@@ -193,7 +195,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             title="Normalized monthly burn"
             tooltip="Estimated monthly recurring commitment across all active subscriptions"
           />
-          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate">
+          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
             {formatCurrency(monthlyBurnRate, currency)}
             <span className="text-sm font-normal text-slate-400 dark:text-zinc-500">
               {" "}
@@ -233,7 +235,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
             title="Annualized projection"
             tooltip="12-month projected cash-flow commitment"
           />
-          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white truncate">
+          <div className="my-2 fl-metric font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
             {formatCurrency(monthlyBurnRate * 12, currency)}
             <span className="text-sm font-normal text-slate-400 dark:text-zinc-500">
               {" "}
@@ -280,7 +282,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                 onChange={(e) => setSourceName(e.target.value)}
                 onClear={() => setSourceName("")}
                 clearTitle="Clear service or payee"
-                placeholder="Netflix, House Rent, Spotify..."
+                placeholder="Streaming Plan, House Rent, Fiber Internet..."
               />
               <datalist id="sub-sources-list">
                 {sources.map((s) => (
@@ -388,15 +390,15 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5">
                 Note (optional)
               </label>
-              <div className="flex flex-wrap sm:flex-nowrap gap-2">
-                <OrvenInput
-                  type="text"
+              <div className="flex flex-wrap items-end gap-2">
+                <OrvenMarkdownInput
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={setNotes}
                   onClear={() => setNotes("")}
-                  clearTitle="Clear note"
-                  placeholder="Optional note..."
-                  containerClassName="flex-1 min-w-[10rem]"
+                  showToolbar
+                  ariaLabel="Subscription note"
+                  placeholder="Optional note (Ctrl+B bold, paste URL onto text)..."
+                  className="flex-1 min-w-[12rem]"
                 />
                 {(editingId ||
                   sourceName.trim() !== "" ||
@@ -425,6 +427,11 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                   type="submit"
                   variant="pearl"
                   size="lg"
+                  title={
+                    editingId
+                      ? "Save changes to this recurring rule (Enter)"
+                      : "Create new recurring subscription or bill rule (Enter)"
+                  }
                   className="shrink-0 whitespace-nowrap"
                 >
                   {editingId ? (
@@ -494,6 +501,19 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
                           {sub.sourceName}
                         </div>
+                        {sub.notes && (
+                          <div className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 break-words">
+                            <OrvenMarkdownText
+                              text={sub.notes}
+                              onChangeText={(nextNotes) =>
+                                onSaveSubscription({
+                                  ...sub,
+                                  notes: nextNotes.trim(),
+                                })
+                              }
+                            />
+                          </div>
+                        )}
                         <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span>{sub.categoryName}</span>
                           <span>·</span>
@@ -531,6 +551,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <ActionButton
                           variant="glass"
                           size="sm"
+                          title="Log a transaction for this rule now and advance next due date"
                           onClick={() => onTriggerNow(sub.id)}
                         >
                           Log Now
@@ -691,17 +712,29 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         !sub.isActive ? "opacity-50" : ""
                       } hover:bg-slate-50/80 dark:hover:bg-white/[0.02]`}
                     >
-                      <td className="fl-cell font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                        <span
-                          className="block max-w-[16rem] truncate"
-                          title={
-                            sub.notes
-                              ? `${sub.sourceName} — ${sub.notes}`
-                              : sub.sourceName
-                          }
-                        >
-                          {sub.sourceName}
-                        </span>
+                      <td className="fl-cell font-semibold text-slate-900 dark:text-white">
+                        <div className="max-w-[16rem] min-w-0">
+                          <span
+                            className="block truncate"
+                            title={sub.sourceName}
+                          >
+                            {sub.sourceName}
+                          </span>
+                          {sub.notes && (
+                            <div className="text-xs font-normal text-slate-400 dark:text-zinc-500 truncate mt-0.5">
+                              <OrvenMarkdownText
+                                text={sub.notes}
+                                inline
+                                onChangeText={(nextNotes) =>
+                                  onSaveSubscription({
+                                    ...sub,
+                                    notes: nextNotes.trim(),
+                                  })
+                                }
+                              />
+                            </div>
+                          )}
+                        </div>
                       </td>
                       <td className="fl-cell whitespace-nowrap text-slate-600 dark:text-zinc-300">
                         {sub.categoryName}

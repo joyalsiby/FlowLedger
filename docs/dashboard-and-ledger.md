@@ -32,7 +32,7 @@ Designed for rapid keyboard-first logging without modal dialogs.
 
 ### Choosing Type & Payment Instrument
 - **Transaction Type track (top left):** Switch between `Expense`, `Income`, `Other In`, `Other Out`, and `Bill Settlement`. Switching types automatically selects a sensible default category (e.g., `Salary & Freelance` for Income, `Transfers & Refunds` for Other In/Out).
-- **Pinned Instrument chips (top right):** Your top 5 instruments (`UPI`, `HDFC Credit Card`, `Amazon Pay Later`, `Debit Card`, `Cash`) stay 1 click away. Credit Cards and Pay Later accounts show a subtle amber dot.
+- **Pinned Instrument chips (top right):** Your top 5 instruments (`UPI`, `Credit Card`, `Pay Later`, `Debit Card`, `Cash`) stay 1 click away. Credit Cards and Pay Later accounts show a subtle amber dot.
 - **`+N more` dropdown:** Additional active instruments tuck neatly into an overflow dropdown so the top bar never wraps awkwardly.
 - **Inline `+ New` button:** Create a new `Standard`, `Credit Card`, or `Pay Later` instrument right from Quick-Add without leaving the Dashboard or losing what you typed.
 
@@ -56,7 +56,12 @@ To keep the ledger visible above the fold, optional fields sit behind the **`Det
   - Click the **month** or **year** header inside the calendar to jump directly via a Month or 12-Year grid (or type a year directly).
   - Type **Hour** and **Minute** directly (typing 24-hour hours like `18` automatically switches to `06 PM`) or scroll the lists.
   - If you don't manually edit the date/time, FlowLedger automatically stamps the fresh current local time when you submit.
-- **Note:** Optional memo, order ID, or `#tag` (searchable in the ledger).
+- **Note (Markdown & Smart Links):** Optional memo, order ID, `#tag`, or clickable reference links (searchable in the ledger).
+  - Supports **Bold (`Ctrl+B`)**, *Italic (`Ctrl+I`)*, ~~Strikethrough (`Ctrl+Shift+X`)~~, `` `Inline Code` (Ctrl+`) ``, and **Insert / Edit Link (`Ctrl+Shift+K`)** plus a live **Preview** toggle.
+  - **Paste-to-Hyperlink:** Select any text in a Note field and paste a URL (`https://...`) to automatically wrap it as `[selected text](url)`.
+  - **Edit Attached Links:** Select or right-click any link (either inside the Note editor or directly on a rendered link in the ledger) to **Edit Attached Link...**, **Open Link**, **Copy Link URL**, or **Remove Link**.
+
+![Markdown Notes & Smart Link Workflow](./images/diagram-markdown-notes-exports.svg)
 - **Make Recurring:** Turn the entry into a recurring subscription rule right away (`Weekly`, `Monthly`, `Quarterly`, `Yearly`, or `Custom day interval`, in `Remind & confirm` or `Auto-log` mode).
 
 ### Fast Batch Logging
@@ -71,9 +76,9 @@ Press **`Ctrl+K`** from any screen to open the Spotlight-style Command Palette.
 In addition to switching views, settling cards, changing time windows, and adjusting zoom, you can **quick-log an expense directly in the search box**:
 
 ```text
-340 swiggy upi
-250 + 50 coffee cash
-1499 amazon india amazon pay later
+340 coffee upi
+250 + 50 lunch cash
+1499 online store pay later
 ```
 
 FlowLedger parses the leading amount or math expression, matches the payment instrument, looks up your saved source's default category, and logs the expense when you press **Enter**.

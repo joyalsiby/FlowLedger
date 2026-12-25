@@ -53,6 +53,8 @@ import {
   OrvenContextMenuEntry,
   OrvenDateTimePicker,
   OrvenInput,
+  OrvenMarkdownInput,
+  OrvenMarkdownText,
   OrvenSelect,
   StatusPill,
   SurfaceCard,
@@ -164,7 +166,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   onNotify,
 }) => {
   const { openContextMenu } = useContextMenu();
-  const { isNarrow } = useWorkspaceLayout();
+  const { isNarrow, isMedium } = useWorkspaceLayout();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingField, setEditingField] = useState<LedgerEditField | null>(
     null
@@ -186,11 +188,20 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const [batchPmId, setBatchPmId] = useState<string>("");
   const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
 
-  // Press Escape to exit Selection Mode cleanly when not editing a cell
+  // Press Escape to exit Selection Mode cleanly when not editing a cell or inside a modal/menu
   useEffect(() => {
     if (!selectionMode || editingId) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
+        if (
+          document.querySelector(
+            '[role="dialog"][aria-modal="true"], [role="menu"], [data-orven-popover="true"]'
+          )
+        ) {
+          return;
+        }
+        e.preventDefault();
         setSelectionMode(false);
         setSelectedIds([]);
         lastSelectedIdRef.current = null;
@@ -311,6 +322,25 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       createdBy: tx.createdBy,
     });
     cancelEditing();
+  };
+
+  const handleDirectNoteChange = async (tx: Transaction, nextNotes: string) => {
+    await onUpdateTransaction({
+      id: tx.id,
+      timestamp: tx.timestamp,
+      amount: tx.amount,
+      rawExpression: tx.rawExpression || null,
+      currency: tx.currency,
+      txType: tx.txType,
+      sourceName: tx.sourceName,
+      categoryId: tx.categoryId,
+      paymentMethodId: tx.paymentMethodId,
+      settlesMethodId: tx.settlesMethodId || null,
+      subscriptionId: tx.subscriptionId || null,
+      notes: nextNotes.trim(),
+      createdBy: tx.createdBy,
+    });
+    onNotify?.("Updated note link.");
   };
 
   const exitSelectionMode = () => {
@@ -844,8 +874,8 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               · {transactions.length}{" "}
               {transactions.length === 1 ? "entry" : "entries"} shown
             </span>
-            {!isNarrow && (
-              <span className="hidden lg:inline text-[0.6875rem] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+            {!isMedium && (
+              <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
                 · Double-click any cell to edit · Right-click for actions
               </span>
             )}
@@ -888,7 +918,12 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             )}
 
             {hasActiveFilters && (
-              <ActionButton variant="ghost" size="sm" onClick={resetFilters}>
+              <ActionButton
+                variant="ghost"
+                size="sm"
+                title="Clear active table search and filter dropdowns"
+                onClick={resetFilters}
+              >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Clear filters</span>
               </ActionButton>
@@ -924,7 +959,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, txType: val }))
             }
             options={TX_TYPE_FILTER_OPTIONS}
-            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.5rem] max-w-[14rem]"
           />
 
           <OrvenSelect
@@ -934,7 +969,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, categoryId: val }))
             }
             options={categoryFilterOptions}
-            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.5rem] max-w-[14rem]"
           />
 
           <OrvenSelect
@@ -944,7 +979,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, sourceName: val }))
             }
             options={sourceFilterOptions}
-            className="flex-1 min-w-[7.8rem] sm:flex-none sm:w-32"
+            className="flex-1 min-w-[8.25rem] max-w-[14rem]"
           />
 
           <OrvenSelect
@@ -954,11 +989,12 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               onChangeFilters((prev) => ({ ...prev, paymentMethodId: val }))
             }
             options={pmFilterOptions}
-            className="flex-1 min-w-[8.125rem] sm:flex-none sm:w-36"
+            className="flex-1 min-w-[8.5rem] max-w-[14rem]"
           />
 
           <ActionButton
             variant={filters.subscriptionsOnly ? "emerald" : "glass"}
+            title="Show only transactions created from recurring subscription rules"
             onClick={() =>
               onChangeFilters((prev) => ({
                 ...prev,
@@ -1052,6 +1088,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   <ActionButton
                     variant="danger"
                     size="sm"
+                    title="Delete all selected transactions"
                     onClick={() => setConfirmBatchDeleteOpen(true)}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1062,6 +1099,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               <ActionButton
                 variant="glass"
                 size="sm"
+                title="Exit bulk selection mode (Esc)"
                 onClick={exitSelectionMode}
               >
                 <X className="w-3.5 h-3.5" />
@@ -1209,16 +1247,16 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             editingField === "notes") && (
                             <div className="min-w-0 sm:col-span-2">
                               <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Note
+                                Description &amp; Notes (Markdown)
                               </label>
-                              <input
-                                type="text"
+                              <OrvenMarkdownInput
+                                compact
+                                showToolbar
                                 autoFocus={editingField === "notes"}
                                 value={editNotes}
-                                onChange={(e) => setEditNotes(e.target.value)}
+                                onChange={setEditNotes}
                                 onKeyDown={handleEditKeyDown}
-                                placeholder="Add description or note..."
-                                className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
+                                placeholder="Add note (Ctrl+B bold, paste link onto selected text)..."
                               />
                             </div>
                           )}
@@ -1497,10 +1535,18 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
 
                         {tx.notes && (
                           <div
-                            className="text-xs text-slate-400 dark:text-zinc-500 truncate"
-                            title={tx.notes}
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              if (!isEditingRow) startEditing(tx, "notes");
+                            }}
+                            className="text-xs text-slate-500 dark:text-zinc-400 break-words leading-relaxed"
                           >
-                            {tx.notes}
+                            <OrvenMarkdownText
+                              text={tx.notes}
+                              onChangeText={(nextNotes) =>
+                                handleDirectNoteChange(tx, nextNotes)
+                              }
+                            />
                           </div>
                         )}
                       </div>
@@ -1707,13 +1753,14 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             aria-label="Source"
                             className="h-8 w-full min-w-[10rem] px-2.5 rounded-lg orven-input text-xs mb-1"
                           />
-                          <input
-                            type="text"
+                          <OrvenMarkdownInput
+                            compact
+                            showToolbar
                             value={editNotes}
-                            onChange={(e) => setEditNotes(e.target.value)}
+                            onChange={setEditNotes}
                             onKeyDown={handleEditKeyDown}
-                            placeholder="Note..."
-                            className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
+                            placeholder="Note (Ctrl+B bold, paste URL onto text)..."
+                            className="min-w-[12rem]"
                           />
                         </td>
                         <td className="fl-cell">
@@ -1953,16 +2000,17 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           )}
 
                           {isEditingRow && editingField === "notes" ? (
-                            <div className="flex items-center gap-1.5 mt-1">
-                              <input
-                                type="text"
+                            <div className="flex items-end gap-1.5 mt-1">
+                              <OrvenMarkdownInput
+                                compact
+                                showToolbar
                                 autoFocus
                                 value={editNotes}
-                                onChange={(e) => setEditNotes(e.target.value)}
+                                onChange={setEditNotes}
                                 onKeyDown={handleEditKeyDown}
-                                placeholder="Add description or note..."
-                                aria-label="Edit description or note"
-                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs"
+                                placeholder="Add description or note (Ctrl+B bold, paste URL onto text)..."
+                                ariaLabel="Edit description or note"
+                                className="flex-1 min-w-[12rem]"
                               />
                               {renderInlineSaveCancel()}
                             </div>
@@ -1978,8 +2026,17 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                                 `${tx.categoryName} · ${tx.paymentMethodName}`
                               }
                             >
-                              {tx.notes ||
-                                `${tx.categoryName} · ${tx.paymentMethodName}`}
+                              {tx.notes ? (
+                                <OrvenMarkdownText
+                                  text={tx.notes}
+                                  inline
+                                  onChangeText={(nextNotes) =>
+                                    handleDirectNoteChange(tx, nextNotes)
+                                  }
+                                />
+                              ) : (
+                                `${tx.categoryName} · ${tx.paymentMethodName}`
+                              )}
                             </div>
                           )}
                         </td>

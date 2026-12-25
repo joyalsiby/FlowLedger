@@ -2,7 +2,7 @@
 
 # Credit Cards & Pay Later Dues
 
-FlowLedger tracks every **Credit Card** (like *HDFC Credit Card*) and **Pay Later** account (like *Amazon Pay Later*) independently so you always know how much you owe — without ever double-counting your expenses.
+FlowLedger tracks every **Credit Card** and **Pay Later** account independently so you always know how much you owe — without ever double-counting your expenses.
 
 ---
 
@@ -48,7 +48,7 @@ Imagine you start using FlowLedger on June 1 and immediately log a **₹15,000 B
 
 ### A. Logging a Credit Card or Pay Later Purchase
 1. In Quick-Add, leave the type as **`Expense`**.
-2. Click your card chip (e.g., **HDFC Credit Card** or **Amazon Pay Later**) in the top right.
+2. Click your card chip (e.g., **Credit Card** or **Pay Later**) in the top right.
 3. Enter the **Amount**, **Source**, and **Category**, then press **Enter**.
 4. Your **Expenses** KPI and that card's **Unsettled Due** both increase right away.
 
@@ -65,22 +65,22 @@ Imagine you start using FlowLedger on June 1 and immediately log a **₹15,000 B
 - Select **`Bill Settlement`** in Quick-Add → pick the card in **Settles card / account** → click the **`Full`** button next to the dropdown if you want to auto-fill the remaining balance → pick **Paid from** → save.
 
 ### C. Recording a Credit Card or Pay Later Refund
-Suppose you bought a ₹2,000 item on **Amazon Pay Later** and returned it for a refund back to Amazon Pay Later:
+Suppose you bought a ₹2,000 item on **Pay Later** and returned it for a refund back to Pay Later:
 1. In Quick-Add, select **`Other In`**.
-2. Select **`Amazon Pay Later`** as the **Instrument**.
-3. Enter `2000`, Source `Amazon India`, and optional note `Item returned`.
+2. Select **`Pay Later`** as the **Instrument**.
+3. Enter `2000`, Source `Online Store`, and optional note `Item returned`.
 4. Press **Enter**.
 
 Result:
 - Your **Income** KPI stays accurate (a refund isn't earned salary).
-- Your **Amazon Pay Later Unsettled Due** automatically drops by ₹2,000.
+- Your **Pay Later Unsettled Due** automatically drops by ₹2,000.
 
 ---
 
 ## 4. Adding or Managing Your Cards
 
 You can add custom Credit Cards or Pay Later accounts in two places:
-- **Inline in Quick-Add:** Click **`+ New`** next to the instrument chips → enter the card name (e.g., `ICICI Sapphiro Card`, `Flipkart Pay Later`) → choose **`Credit Card`** or **`Pay Later`** → click **Add & Select**.
+- **Inline in Quick-Add:** Click **`+ New`** next to the instrument chips → enter the card name (e.g., `Rewards Credit Card`, `Store Pay Later`) → choose **`Credit Card`** or **`Pay Later`** → click **Add & Select**.
 - **Full manager in Settings:** Open **Settings → Payment Instruments, Credit Cards & Pay Later Accounts** to add, rename, change group, toggle Active/Inactive, or delete instruments.
 
 > [!NOTE]

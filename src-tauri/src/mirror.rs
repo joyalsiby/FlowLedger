@@ -173,7 +173,7 @@ mod tests {
         assert_eq!(escape_csv("=SUM(A1:A2)"), "'=SUM(A1:A2)");
         assert_eq!(escape_csv("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0");
         assert_eq!(escape_csv("@HYPERLINK(\"http://x\")"), "\"'@HYPERLINK(\"\"http://x\"\")\"");
-        assert_eq!(escape_csv("Swiggy, India"), "\"Swiggy, India\"");
+        assert_eq!(escape_csv("City Bistro, Downtown"), "\"City Bistro, Downtown\"");
         assert_eq!(escape_csv("Plain Merchant"), "Plain Merchant");
     }
 }

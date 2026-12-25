@@ -399,7 +399,15 @@ export function App() {
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileDrawerOpen(false);
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        if (document.querySelector('[role="menu"], [data-orven-popover="true"]')) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        setMobileDrawerOpen(false);
+      }
     };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
@@ -640,40 +648,63 @@ export function App() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const inInput =
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT");
+      if (e.defaultPrevented) return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      const target = e.target as HTMLElement | null;
+      const inInput = Boolean(
+        target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable ||
+            target.closest('[contenteditable="true"]'))
+      );
+
+      // Detect any open modal dialog (ExportModal, ReleaseNotesModal, ConfirmModal, Link Editor, etc.)
+      const hasOpenModal = Boolean(
+        document.querySelector('[role="dialog"][aria-modal="true"]')
+      );
+      const hasOpenMenu = Boolean(document.querySelector('[role="menu"]'));
+      const mod = e.ctrlKey || e.metaKey;
+      const keyLower = e.key.toLowerCase();
+
+      if (mod && !e.shiftKey && !e.altKey && keyLower === "k") {
+        // Don't stack Command Palette on top of another modal (allow Ctrl+K to close Command Palette itself)
+        if (hasOpenModal && !commandPaletteOpen) return;
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+      } else if (mod && !e.shiftKey && !e.altKey && keyLower === "n") {
+        if (hasOpenModal || hasOpenMenu) return;
         e.preventDefault();
         setActiveTab("dashboard");
         setTimeout(() => quickAddAmountRef.current?.focus(), 50);
-      } else if (!inInput && e.key === "/") {
+      } else if (
+        !inInput &&
+        !hasOpenModal &&
+        !hasOpenMenu &&
+        !mod &&
+        !e.altKey &&
+        e.key === "/"
+      ) {
         e.preventDefault();
         setActiveTab("dashboard");
         setTimeout(() => quickAddAmountRef.current?.focus(), 50);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+      } else if (mod && !e.shiftKey && !e.altKey && keyLower === "f") {
+        if (hasOpenModal || hasOpenMenu) return;
         e.preventDefault();
         setActiveTab("dashboard");
         setTimeout(() => searchInputRef.current?.focus(), 50);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+      } else if (mod && !e.shiftKey && !e.altKey && keyLower === "b") {
+        // Never hijack Ctrl+B while editing text (e.g. bold formatting in Description & Notes) or inside an overlay
+        if (inInput || hasOpenModal || hasOpenMenu) return;
         e.preventDefault();
         handleToggleSidebar();
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        e.shiftKey &&
-        e.key.toLowerCase() === "d"
-      ) {
+      } else if (mod && e.shiftKey && !e.altKey && keyLower === "d") {
+        if (hasOpenModal || hasOpenMenu) return;
         e.preventDefault();
         handleToggleDensity();
       } else if (
-        (e.ctrlKey || e.metaKey) &&
+        mod &&
         !e.altKey &&
         (e.key === "+" ||
           e.key === "=" ||
@@ -683,7 +714,7 @@ export function App() {
         e.preventDefault();
         handleZoomIn();
       } else if (
-        (e.ctrlKey || e.metaKey) &&
+        mod &&
         !e.altKey &&
         (e.key === "-" ||
           e.key === "_" ||
@@ -693,7 +724,7 @@ export function App() {
         e.preventDefault();
         handleZoomOut();
       } else if (
-        (e.ctrlKey || e.metaKey) &&
+        mod &&
         !e.altKey &&
         (e.key === "0" || e.code === "Digit0" || e.code === "Numpad0")
       ) {
@@ -720,6 +751,7 @@ export function App() {
       window.removeEventListener("wheel", onWheel);
     };
   }, [
+    commandPaletteOpen,
     handleToggleDensity,
     handleToggleSidebar,
     handleZoomIn,
@@ -1233,8 +1265,10 @@ export function App() {
     : 256;
   const logicalMainWidth = Math.max(260, logicalViewportWidth - sidebarLogicalWidth);
   const showPeriodTabs = activeTab === "dashboard" || activeTab === "analytics";
-  const periodTabsInline = showPeriodTabs && logicalMainWidth >= 960;
-  const periodTabsCompact = logicalMainWidth < 560 || (periodTabsInline && logicalMainWidth < 1180);
+  const periodTabsInline =
+    showPeriodTabs && (hasSample ? logicalMainWidth >= 1160 : logicalMainWidth >= 1040);
+  const periodTabsCompact =
+    logicalMainWidth < 540 || (periodTabsInline && logicalMainWidth < 1260);
 
   const navigateToTab = (tab: NavTab) => {
     setActiveTab(tab);
@@ -1515,6 +1549,7 @@ export function App() {
               <ActionButton
                 variant="glass"
                 size="sm"
+                title="Open AI & Agents Bridge (MCP setup, local HTTP API & audit log)"
                 onClick={() => {
                   navigateToTab("agents");
                   showToast(
@@ -1670,10 +1705,12 @@ export function App() {
                 aria-hidden="true"
                 className="h-4 w-px bg-slate-200 dark:bg-white/[0.08] shrink-0"
               />
-              <h1 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">
+              <h1 className="text-sm sm:text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate min-w-[5.5rem]">
                 {navItems.find((n) => n.id === activeTab)?.label}
               </h1>
-              {logicalMainWidth >= 900 && (
+              {(periodTabsInline
+                ? logicalMainWidth >= 1240
+                : logicalMainWidth >= 900) && (
                 <span className="text-xs text-slate-400 dark:text-zinc-500 whitespace-nowrap shrink-0">
                   · {todayFormatted}
                 </span>
@@ -1689,7 +1726,7 @@ export function App() {
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                 <span>
-                  {logicalMainWidth < 540
+                  {logicalMainWidth < 460
                     ? syncedTxCount
                     : `${syncedTxCount} synced`}
                 </span>
@@ -1711,7 +1748,9 @@ export function App() {
                     showToast("Cleared sample dataset.");
                   }}
                 >
-                  {logicalMainWidth < 640 ? "Clear Sample" : "Clear Sample Data"}
+                  {logicalMainWidth < 760 || periodTabsInline
+                    ? "Clear Sample"
+                    : "Clear Sample Data"}
                 </ActionButton>
               )}
 
@@ -1721,12 +1760,12 @@ export function App() {
                 title="Open Command Palette & Quick-Log (Ctrl+K)"
                 aria-label="Open Command Palette (Ctrl+K)"
                 className={`h-8 ${
-                  logicalMainWidth < 600 ? "w-8 px-0 justify-center" : "px-2.5"
+                  logicalMainWidth < 540 ? "w-8 px-0 justify-center" : "px-2.5"
                 } rounded-lg inline-flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-[#eff2f6] hover:bg-[#e4e9f0] dark:bg-white/[0.055] dark:hover:bg-white/[0.095] transition-colors cursor-pointer shrink-0`}
               >
                 <Search className="w-3.5 h-3.5 shrink-0" />
-                {logicalMainWidth >= 1160 && <span>Command</span>}
-                {logicalMainWidth >= 600 && (
+                {logicalMainWidth >= 1220 && <span>Command</span>}
+                {logicalMainWidth >= 540 && (
                   <kbd className="text-[0.625rem] leading-none font-mono text-slate-400 dark:text-zinc-500">
                     Ctrl+K
                   </kbd>
@@ -1737,7 +1776,11 @@ export function App() {
                 variant="glass"
                 size="sm"
                 onClick={handleToggleTheme}
-                title="Toggle Dark / Light Theme"
+                title={
+                  resolvedDark
+                    ? "Switch to Alabaster Light Theme"
+                    : "Switch to Orven Obsidian Dark Theme"
+                }
                 aria-label="Toggle Dark / Light Theme"
                 className="h-8 w-8 !p-0"
               >
@@ -1751,13 +1794,13 @@ export function App() {
               <ActionButton
                 variant="pearl"
                 size="sm"
-                className={`h-8 ${logicalMainWidth < 500 ? "w-8 !p-0" : ""}`}
+                className={`h-8 ${logicalMainWidth < 440 ? "w-8 !p-0" : ""}`}
                 onClick={() => setExportModalOpen(true)}
-                title="Export Statement (CSV, Excel, PDF)..."
+                title="Open Filtered Statement Exporter (CSV, Excel, or Printable A4 PDF)"
                 aria-label="Export"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
-                {logicalMainWidth >= 500 && <span>Export</span>}
+                {logicalMainWidth >= 440 && <span>Export</span>}
               </ActionButton>
             </div>
           </div>

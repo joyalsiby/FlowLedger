@@ -73,11 +73,11 @@ Once connected via MCP, your assistant gets 3 focused tools:
 3. **`request_delete_transactions`** — Flags transactions for deletion **without** permanently deleting them (see Safety Guardrails below).
 
 ### Example Prompts You Can Say to Your Assistant
-- *"Log ₹340 on Swiggy via UPI and ₹1,499 on Amazon India via Amazon Pay Later."*
-- *"How much do I owe on my HDFC Credit Card and Amazon Pay Later right now?"*
-- *"I paid off ₹4,299 on Amazon Pay Later from UPI — log the bill settlement."*
+- *"Log ₹340 at City Bistro via UPI and ₹1,499 at Online Store via Pay Later."*
+- *"How much do I owe on my Credit Card and Pay Later accounts right now?"*
+- *"I paid off ₹4,299 on Pay Later from UPI — log the bill settlement."*
 - *"Check my Food & Dining spending so far this month."*
-- *"Remove that duplicate Uber entry from today."* *(Stages a deletion confirmation for your approval!)*
+- *"Remove that duplicate City Transit entry from today."* *(Stages a deletion confirmation for your approval!)*
 
 ---
 
@@ -86,7 +86,7 @@ Once connected via MCP, your assistant gets 3 focused tools:
 Right inside **AI & Agents**, you can test multi-item natural-language logging directly without even opening an external AI client. Type sentences separated by `and`, `;`, or new lines:
 
 ```text
-Spent 340 on Swiggy via UPI and 1250 on Amazon India via Amazon Pay Later
+Spent 340 at City Bistro via UPI and 1250 at Online Store via Pay Later
 ```
 
 FlowLedger parses amounts (including inline math like `260 + 120`), sources, payment methods, and transaction types, logs the batch, and records an entry in the Audit Trail.

@@ -224,8 +224,10 @@ export const ReleaseNotesModal: React.FC<ReleaseNotesModalProps> = ({
     }, 10);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }

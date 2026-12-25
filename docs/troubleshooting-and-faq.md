@@ -16,7 +16,7 @@ No. FlowLedger calculates each card's unsettled due as a **chronological running
 
 ### How should I log a friend paying me back or a merchant refund?
 - **Friend paying you back (e.g., via UPI):** Log as **`Other In`** with **Instrument = `UPI`**. It appears in **Other In / Out** without inflating your real Income.
-- **Refund back to a Credit Card or Pay Later account:** Log as **`Other In`** with **Instrument = `<that card>`** (e.g., `Amazon Pay Later`). FlowLedger automatically reduces that card's unsettled due by the refund amount.
+- **Refund back to a Credit Card or Pay Later account:** Log as **`Other In`** with **Instrument = `<that card>`** (e.g., `Pay Later`). FlowLedger automatically reduces that card's unsettled due by the refund amount.
 
 ### Why does `1M` show the last 30 days instead of only the current calendar month?
 FlowLedger's quick presets (`1D`, `7D`, `1M`, `1Y`) are **rolling windows** (`24h`, `7 days`, `30 days`, `365 days`) so your analytics don't suddenly reset to empty on the 1st of every month. To view a specific calendar month (like `2026-11-01` to `2026-11-30`), select **`Custom`** in the period bar and pick those dates.

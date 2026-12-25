@@ -151,7 +151,7 @@
 }
 
 .fl-kpi-surface .fl-metric {
-  font-size: clamp(1.125rem, 11.5cqi, var(--metric-value));
+  font-size: clamp(1rem, 10.2cqi, var(--metric-value));
 }
 
 @container workspace (max-width: 34rem) {
@@ -180,7 +180,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container workspace (min-width: 56rem) {
+@container workspace (min-width: 60rem) {
   .fl-grid-kpi-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -198,7 +198,7 @@
     grid-column: span 2 / span 2;
   }
 }
-@container workspace (min-width: 52rem) {
+@container workspace (min-width: 54rem) {
   .fl-grid-kpi-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -211,17 +211,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 25rem) {
+@container workspace (min-width: 26rem) {
   .fl-grid-kpi-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container workspace (min-width: 44rem) {
+@container workspace (min-width: 48rem) {
   .fl-grid-kpi-6 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@container workspace (min-width: 74rem) {
+@container workspace (min-width: 84rem) {
   .fl-grid-kpi-6 {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -231,7 +231,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 48rem) {
+@container workspace (min-width: 50rem) {
   .fl-grid-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -241,7 +241,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 34rem) {
+@container workspace (min-width: 36rem) {
   .fl-grid-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -249,7 +249,7 @@
     grid-column: span 2 / span 2;
   }
 }
-@container workspace (min-width: 58rem) {
+@container workspace (min-width: 64rem) {
   .fl-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -263,7 +263,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 56rem) {
+@container workspace (min-width: 60rem) {
   .fl-grid-12 {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
@@ -280,7 +280,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 33rem) {
+@container workspace (min-width: 34rem) {
   .fl-grid-form-12 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -288,7 +288,7 @@
     grid-column: span 2 / span 2;
   }
 }
-@container workspace (min-width: 58rem) {
+@container workspace (min-width: 64rem) {
   .fl-grid-form-12 {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
@@ -301,7 +301,7 @@
   .fl-form-col-6 { grid-column: span 6 / span 6; }
 }
 
-/* Health diagnostic 4-metric subgrid */
+/* Health diagnostic 4-metric subgrid (lives inside fl-col-8 when workspace >= 60rem) */
 .fl-grid-diag-4 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -311,13 +311,13 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container workspace (min-width: 48rem) {
+@container workspace (min-width: 72rem) {
   .fl-grid-diag-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
-/* Export filter 5-col grid */
+/* Export & Settings 5-col grid */
 .fl-grid-filters-5 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -330,7 +330,7 @@
     grid-column: span 2 / span 2;
   }
 }
-@container workspace (min-width: 44rem) {
+@container workspace (min-width: 46rem) {
   .fl-grid-filters-5 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -338,24 +338,44 @@
     grid-column: span 1 / span 1;
   }
 }
-@container workspace (min-width: 62rem) {
+@container workspace (min-width: 74rem) {
   .fl-grid-filters-5 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-/* Category budget row 12-col inside card */
+/* Category budget row 12-col inside its own card container so fl-col-7 splits never squish rows */
+.fl-cat-matrix {
+  container-type: inline-size;
+  container-name: catmatrix;
+}
 .fl-grid-cat-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-@container workspace (min-width: 34rem) {
+@container catmatrix (min-width: 34rem) {
   .fl-grid-cat-row {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
   .fl-cat-col-4 { grid-column: span 4 / span 4; }
   .fl-cat-col-5 { grid-column: span 5 / span 5; justify-content: flex-end; }
   .fl-cat-col-3 { grid-column: span 3 / span 3; }
+}
+
+/* Date-time picker popover adapts to its own width (works across all zoom levels) */
+.fl-datetime-popover {
+  container-type: inline-size;
+  container-name: datetimepop;
+}
+.fl-datetime-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+@container datetimepop (min-width: 23rem) {
+  .fl-datetime-body {
+    flex-direction: row;
+  }
 }
 
 /* Hide scrollbars cleanly on horizontal pill rails */

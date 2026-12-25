@@ -10,12 +10,12 @@ The **Sources & Categories** view is split into two panels: **Saved Sources** on
 
 ![Sources & Categories Registry and Monthly Budget Meters](./images/sources-categories-view.png)
 
-Every time you log a transaction with a new merchant or payee (such as `Swiggy`, `Zepto Instamart`, or `TechCorp Salary`), FlowLedger automatically saves it as a **Source** and remembers:
-- Its **Default Category** (e.g., `Swiggy → Food & Dining`)
-- Its **Last Payment Method** (e.g., `Swiggy → UPI`)
+Every time you log a transaction with a new merchant or payee (such as `City Bistro`, `Fresh Market`, or `Employer Payroll`), FlowLedger automatically saves it as a **Source** and remembers:
+- Its **Default Category** (e.g., `City Bistro → Food & Dining`)
+- Its **Last Payment Method** (e.g., `City Bistro → UPI`)
 - Its **Transaction Count** (`N entries`)
 
-Next time you type `Swiggy` in Quick-Add, FlowLedger auto-fills both the Category and Payment Instrument for you.
+Next time you type `City Bistro` in Quick-Add, FlowLedger auto-fills both the Category and Payment Instrument for you.
 
 > [!NOTE]
 > Editing an *existing* past transaction in the ledger will **not** overwrite a source's saved auto-fill defaults. To intentionally update a source's defaults, edit it here in **Sources & Categories**.
@@ -31,11 +31,11 @@ Next time you type `Swiggy` in Quick-Add, FlowLedger auto-fills both the Categor
 - **Delete:** Permanently removes the source from the registry while **preserving its original name** on all past ledger entries so your history never turns blank.
 
 ### Merging Duplicate Sources
-Accidentally logged entries under both `Swiggy` and `Swiggy India` (or `Amazon` and `Amazon.in`)?
+Accidentally logged entries under both `City Bistro` and `City Bistro Delivery` (or `Online Store` and `Online Store EU`)?
 
 1. In the **Consolidate duplicates** bar under Saved Sources search:
-   - Pick the duplicate (e.g., `Swiggy India`) in **Duplicate source...**.
-   - Pick the canonical name (e.g., `Swiggy`) in **Target source...**.
+   - Pick the duplicate (e.g., `City Bistro Delivery`) in **Duplicate source...**.
+   - Pick the canonical name (e.g., `City Bistro`) in **Target source...**.
 2. Click **Merge**.
 
 FlowLedger reassigns all historical transactions and subscription rules from the duplicate into the target source and deletes the duplicate cleanly.
