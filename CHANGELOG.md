@@ -1,6 +1,17 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.500 Markdown Notes & Smart Links, Prominent Export Links, Scoped Shortcuts, Generic Defaults & Responsive Polish**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.501 Windows NSIS Installer Icon & Upgrade Registry Fix**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.501] — 2026-12-26: Windows NSIS Installer Icon, Upgrade Registry Fix & Clean Update Exit
+
+- **Fixed NSIS Upgrade Registry Mismatch (`src-tauri/tauri.conf.json`)**:
+  - Explicitly set `bundle.publisher` to `"flowledger"` so Tauri v2's NSIS bundler resolves the original `HKCU\Software\flowledger\FlowLedger` installation-directory key written by `v1.0.100–v1.0.401` (preventing empty `_?=` uninstaller calls that caused `NSIS Error: Error launching installer` / `Unable to uninstall!`) while keeping `identifier: "com.joyalsiby.flowledger"`.
+- **Custom Fluent Wallet Installer Icon (`src-tauri/tauri.conf.json`, `src-tauri/icons/icon.ico`)**:
+  - Added `bundle.windows.nsis.installerIcon: "icons/icon.ico"` and `installMode: "currentUser"`, and regenerated `src-tauri/icons/icon.ico` via `tauri icon` so `FlowLedger-v*-x64-setup.exe` displays the FlowLedger logo instead of the generic NSIS globe icon.
+- **Clean Post-Exit In-App Installer Launch (`src-tauri/src/commands.rs`)**:
+  - Updated `install_downloaded_update` on Windows to spawn the `.exe` / `.msi` installer via a hidden detached process (`CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`) after a 1.2s delay while `app.exit(0)` runs in 150ms, ensuring FlowLedger and WebView2 release all file locks before the installer begins.
 
 ---
 

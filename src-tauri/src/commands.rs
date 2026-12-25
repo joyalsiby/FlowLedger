@@ -2126,23 +2126,35 @@ pub fn install_downloaded_update(
 
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
+
         let raw_path = canonical_file.to_string_lossy().to_string();
         let launch_path = raw_path.strip_prefix(r"\\?\").unwrap_or(&raw_path);
-        if lower.ends_with(".msi") {
-            std::process::Command::new("msiexec")
-                .args(["/i", launch_path])
-                .spawn()
-                .map_err(|e| format!("Failed to launch MSI installer: {}", e))?;
+        // Wait briefly so FlowLedger & WebView2 exit completely and release file locks before NSIS/MSI starts
+        let ps_script = if lower.ends_with(".msi") {
+            "Start-Sleep -Milliseconds 1200; Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', $env:FL_INSTALLER_PATH)"
         } else {
-            std::process::Command::new(launch_path)
-                .spawn()
-                .map_err(|e| format!("Failed to launch FlowLedger installer: {}", e))?;
-        }
+            "Start-Sleep -Milliseconds 1200; Start-Process -FilePath $env:FL_INSTALLER_PATH"
+        };
+        std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                ps_script,
+            ])
+            .env("FL_INSTALLER_PATH", launch_path)
+            .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
+            .spawn()
+            .map_err(|e| format!("Failed to schedule FlowLedger installer launch: {}", e))?;
     }
 
     let app_handle = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(450));
+        std::thread::sleep(std::time::Duration::from_millis(150));
         app_handle.exit(0);
     });
 
