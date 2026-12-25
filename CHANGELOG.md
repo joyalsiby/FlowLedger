@@ -1,6 +1,14 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.501 Windows NSIS Installer Icon & Upgrade Registry Fix**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.502 Clean Plain-Text Notes & Streamlined Export Cleanup**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.502] — 2026-12-26: Clean Plain-Text Notes & Streamlined Export Cleanup
+
+- **Restored Compact Plain-Text Notes & Original Statement Export Columns (`src/components/ui/OrvenUI.tsx`, `src/components/QuickAddBar.tsx`, `src/components/LedgerView.tsx`, `src/components/SubscriptionsView.tsx`, `src/utils/exporters.ts`, `src/components/StatementExporter.tsx`, `src/components/SettingsView.tsx`, `src/utils/releaseNotes.ts`, `src-tauri/src/commands.rs`)**:
+  - Removed the Markdown note toolbar/link-editor UI (`src/utils/markdown.ts`, `OrvenMarkdownInput`, `OrvenMarkdownText`, `OrvenLinkEditorModal`) and extra `Attachment Links` export columns/preview strips, restoring FlowLedger's clean single-line notes, original CSV/Excel/PDF table layouts, and strict `https://`-only `open_external_url`.
+  - Preserved all genuine FlowLedger improvements from `v1.0.500–v1.0.501`: Windows NSIS installer icon & `publisher: "flowledger"` upgrade fix, detached post-exit updater launch, generic new-vault defaults, scoped shortcuts & layered `Escape`, responsive container-query layout fixes, and descriptive/shortcut hover tooltips.
 
 ---
 

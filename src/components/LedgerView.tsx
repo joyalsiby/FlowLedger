@@ -53,8 +53,6 @@ import {
   OrvenContextMenuEntry,
   OrvenDateTimePicker,
   OrvenInput,
-  OrvenMarkdownInput,
-  OrvenMarkdownText,
   OrvenSelect,
   StatusPill,
   SurfaceCard,
@@ -322,25 +320,6 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       createdBy: tx.createdBy,
     });
     cancelEditing();
-  };
-
-  const handleDirectNoteChange = async (tx: Transaction, nextNotes: string) => {
-    await onUpdateTransaction({
-      id: tx.id,
-      timestamp: tx.timestamp,
-      amount: tx.amount,
-      rawExpression: tx.rawExpression || null,
-      currency: tx.currency,
-      txType: tx.txType,
-      sourceName: tx.sourceName,
-      categoryId: tx.categoryId,
-      paymentMethodId: tx.paymentMethodId,
-      settlesMethodId: tx.settlesMethodId || null,
-      subscriptionId: tx.subscriptionId || null,
-      notes: nextNotes.trim(),
-      createdBy: tx.createdBy,
-    });
-    onNotify?.("Updated note link.");
   };
 
   const exitSelectionMode = () => {
@@ -1247,16 +1226,16 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             editingField === "notes") && (
                             <div className="min-w-0 sm:col-span-2">
                               <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Description &amp; Notes (Markdown)
+                                Note
                               </label>
-                              <OrvenMarkdownInput
-                                compact
-                                showToolbar
+                              <input
+                                type="text"
                                 autoFocus={editingField === "notes"}
                                 value={editNotes}
-                                onChange={setEditNotes}
+                                onChange={(e) => setEditNotes(e.target.value)}
                                 onKeyDown={handleEditKeyDown}
-                                placeholder="Add note (Ctrl+B bold, paste link onto selected text)..."
+                                placeholder="Add description or note..."
+                                className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
                               />
                             </div>
                           )}
@@ -1535,18 +1514,10 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
 
                         {tx.notes && (
                           <div
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                              if (!isEditingRow) startEditing(tx, "notes");
-                            }}
-                            className="text-xs text-slate-500 dark:text-zinc-400 break-words leading-relaxed"
+                            className="text-xs text-slate-400 dark:text-zinc-500 truncate"
+                            title={tx.notes}
                           >
-                            <OrvenMarkdownText
-                              text={tx.notes}
-                              onChangeText={(nextNotes) =>
-                                handleDirectNoteChange(tx, nextNotes)
-                              }
-                            />
+                            {tx.notes}
                           </div>
                         )}
                       </div>
@@ -1753,14 +1724,13 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                             aria-label="Source"
                             className="h-8 w-full min-w-[10rem] px-2.5 rounded-lg orven-input text-xs mb-1"
                           />
-                          <OrvenMarkdownInput
-                            compact
-                            showToolbar
+                          <input
+                            type="text"
                             value={editNotes}
-                            onChange={setEditNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
                             onKeyDown={handleEditKeyDown}
-                            placeholder="Note (Ctrl+B bold, paste URL onto text)..."
-                            className="min-w-[12rem]"
+                            placeholder="Note..."
+                            className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
                           />
                         </td>
                         <td className="fl-cell">
@@ -2000,17 +1970,16 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                           )}
 
                           {isEditingRow && editingField === "notes" ? (
-                            <div className="flex items-end gap-1.5 mt-1">
-                              <OrvenMarkdownInput
-                                compact
-                                showToolbar
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <input
+                                type="text"
                                 autoFocus
                                 value={editNotes}
-                                onChange={setEditNotes}
+                                onChange={(e) => setEditNotes(e.target.value)}
                                 onKeyDown={handleEditKeyDown}
-                                placeholder="Add description or note (Ctrl+B bold, paste URL onto text)..."
-                                ariaLabel="Edit description or note"
-                                className="flex-1 min-w-[12rem]"
+                                placeholder="Add description or note..."
+                                aria-label="Edit description or note"
+                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs"
                               />
                               {renderInlineSaveCancel()}
                             </div>
@@ -2026,17 +1995,8 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                                 `${tx.categoryName} · ${tx.paymentMethodName}`
                               }
                             >
-                              {tx.notes ? (
-                                <OrvenMarkdownText
-                                  text={tx.notes}
-                                  inline
-                                  onChangeText={(nextNotes) =>
-                                    handleDirectNoteChange(tx, nextNotes)
-                                  }
-                                />
-                              ) : (
-                                `${tx.categoryName} · ${tx.paymentMethodName}`
-                              )}
+                              {tx.notes ||
+                                `${tx.categoryName} · ${tx.paymentMethodName}`}
                             </div>
                           )}
                         </td>

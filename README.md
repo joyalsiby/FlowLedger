@@ -77,7 +77,7 @@ Slice your cash flow across `1D`, `7D`, `1M`, `1Y`, `Lifetime`, or `Custom` wind
 <td width="50%" valign="top">
 
 #### 🗂️ Power Ledger & Native Desktop UX
-Date-grouped ledger rows, Markdown notes with paste-to-hyperlink & right-click link editing, double-click & right-click single-cell editing, on-demand bulk selection with live sum, recurring subscriptions (`Auto-log` or `Remind`), hover shortcut tooltips, and Dark/Light Orven themes.
+Date-grouped ledger rows, double-click & right-click single-cell editing, on-demand bulk selection with live sum, recurring subscriptions (`Auto-log` or `Remind`), hover shortcut tooltips, and Dark/Light Orven themes.
 
 </td>
 </tr>
@@ -178,8 +178,8 @@ npm run tauri build
 #   1s (+001 fix) | 10s (+010 polish) | 100s (+100 feature) | minor (+0.1.000) | major (+1.0.000)
 npm run version:bump -- 1s
 # Edit release/v<version>.md & CHANGELOG.md, commit, then push tag:
-git tag -a v1.0.501 -m "FlowLedger v1.0.501"
-git push origin main dev v1.0.501
+git tag -a v1.0.502 -m "FlowLedger v1.0.502"
+git push origin main dev v1.0.502
 ```
 
 ---
@@ -257,7 +257,7 @@ FlowLedger/
 │   └── flowledger.test.mjs             # Automated Node SQLite, math, mirror & HTTP bridge test suite
 ├── release/                            # X.X.XXX version.json, per-version release notes & builds/
 ├── scripts/                            # sync-version, generate-release-notes & Windows launchers
-└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.501)
+└── CHANGELOG.md                        # Chronological release history (v0.1.0 → v1.0.502)
 ```
 
 </details>
@@ -269,7 +269,7 @@ FlowLedger/
 
 If you are opening this repository in a fresh session, read in order:
 1. **[README.md](README.md)** — Overview, architecture, and build commands.
-2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.501`).
+2. **[CHANGELOG.md](CHANGELOG.md)** — Complete chronological log of changes (`v0.1.0` → `v1.0.502`).
 3. **[docs/README.md](docs/README.md)** — Structured, linked user documentation handbook covering every screen, financial rule, shortcut, and AI workflow.
 4. **[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)** — Packages, Cargo crates, Node built-ins, ports, and storage paths.
 5. **[src/components/ui/OrvenUI.tsx](src/components/ui/OrvenUI.tsx)** — Centralized UI component, chart, picker, and context-menu library.

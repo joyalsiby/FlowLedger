@@ -35,7 +35,6 @@ import {
   OrvenDatePicker,
   OrvenDateTimePicker,
   OrvenInput,
-  OrvenMarkdownInput,
   OrvenSelect,
   SegmentedTabs,
   SurfaceCard,
@@ -914,7 +913,7 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
 
         {/* Expandable Row 2: Date & Time + Note + Recurring Toggle (collapsed by default to keep Ledger above the fold) */}
         {(showDetails || isRecurring) && (
-          <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-end gap-2.5">
+          <div className="pt-2.5 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-center gap-2.5">
             <OrvenDateTimePicker
               value={timestamp}
               onChange={(val) => {
@@ -926,14 +925,15 @@ export const QuickAddBar: React.FC<QuickAddBarProps> = ({
               className={isCompactWidth ? "w-full" : "w-56 shrink-0"}
             />
 
-            <OrvenMarkdownInput
+            <OrvenInput
+              type="text"
               value={notes}
-              onChange={setNotes}
+              onChange={(e) => setNotes(e.target.value)}
               onClear={() => setNotes("")}
-              showToolbar
-              ariaLabel="Description and notes"
-              placeholder="Optional note (Ctrl+B bold, paste URL onto selected text to link)..."
-              className="flex-1 min-w-[12rem]"
+              clearTitle="Clear note"
+              aria-label="Note"
+              placeholder="Optional note or context (e.g. Dinner with team, Order #402)..."
+              containerClassName="flex-1 min-w-[10rem]"
             />
 
             <ActionButton

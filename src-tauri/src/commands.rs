@@ -1670,16 +1670,12 @@ pub fn stop_agent_bridge(state: State<'_, AppState>) -> Result<AgentBridgeStatus
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    let allowed_scheme = lower.starts_with("https://")
-        || lower.starts_with("http://")
-        || lower.starts_with("mailto:");
-    if !allowed_scheme
+    if !trimmed.starts_with("https://")
         || trimmed
             .chars()
             .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
     {
-        return Err("Only clean http://, https://, or mailto: URLs can be opened externally.".into());
+        return Err("Only clean https:// URLs can be opened externally.".into());
     }
     #[cfg(target_os = "windows")]
     {

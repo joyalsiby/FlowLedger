@@ -229,17 +229,16 @@ export async function fetchLatestGithubRelease(
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
-  const trimmed = url.trim();
-  if (!/^(https?:\/\/|mailto:)/i.test(trimmed)) return;
+  if (!/^https:\/\//i.test(url)) return;
   if (isTauriRuntime()) {
     try {
-      await invoke("open_external_url", { url: trimmed });
+      await invoke("open_external_url", { url });
       return;
     } catch {
       // Fallback to browser window.open if command fails
     }
   }
-  window.open(trimmed, "_blank", "noopener,noreferrer");
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 export async function downloadAppUpdate(

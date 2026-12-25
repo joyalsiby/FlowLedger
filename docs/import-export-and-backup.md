@@ -18,11 +18,9 @@ Open **Import, Export & Backup** in the sidebar — or click the **Export** butt
 
 | Format | What You Get | Best For |
 | :--- | :--- | :--- |
-| **CSV Spreadsheet (`.csv`)** | UTF-8 with BOM (`\uFEFF`) so `₹` symbols open cleanly in Microsoft Excel without garbled characters. Clean plain-text `Notes` plus a dedicated **`Attachment Links`** column, protected against CSV spreadsheet formula injection. | Quick spreadsheet analysis, sharing with an accountant |
-| **Excel Workbook (`.xlsx`)** | Formatted multi-sheet workbook with auto-sized columns, a dedicated **`Attachment Links`** column with native clickable Excel hyperlinks, a bottom **Summary Totals** block, and a dedicated second sheet for **Card & PayLater Dues**. | Deep pivot tables, monthly archiving in Excel |
-| **Printable A4 PDF (`.pdf`)** | Clean printable **A4 Financial Statement** with filter header, summary totals block, **Card & PayLater Dues** table, paginated transaction ledger (12-hour timestamps) with a bold emerald clickable **`Links`** column, and a dedicated **Attached Links & References** table whenever links are present. | Printing, record-keeping, visa/reimbursement packets |
-
-![Markdown Description & Notes to Clean Separated Export Links](./images/diagram-markdown-notes-exports.svg)
+| **CSV Spreadsheet (`.csv`)** | UTF-8 with BOM (`\uFEFF`) so `₹` symbols open cleanly in Microsoft Excel without garbled characters. Protected against CSV spreadsheet formula injection. | Quick spreadsheet analysis, sharing with an accountant |
+| **Excel Workbook (`.xlsx`)** | Formatted multi-sheet workbook with auto-sized columns, a bottom **Summary Totals** block, and a dedicated second sheet for **Card & PayLater Dues**. | Deep pivot tables, monthly archiving in Excel |
+| **Printable A4 PDF (`.pdf`)** | Clean printable **A4 Financial Statement** with filter header, summary totals block, **Card & PayLater Dues** table, and paginated transaction ledger (12-hour timestamps). | Printing, record-keeping, visa/reimbursement packets |
 
 > [!TIP]
 > You can also open the Export modal anytime via the top-bar **Export** button, the workspace right-click menu (**Export Statement...**), or `Ctrl+K` → **Export Statement (CSV / Excel / PDF)...**.

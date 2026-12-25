@@ -120,9 +120,9 @@ const KEYBOARD_SHORTCUTS: { label: string; keys: string }[] = [
   { label: "Search Ledger", keys: "Ctrl + F" },
   { label: "Toggle Row Density", keys: "Ctrl + Shift + D" },
   { label: "Toggle Sidebar (outside inputs)", keys: "Ctrl + B" },
-  { label: "Bold / Italic in Notes", keys: "Ctrl + B / Ctrl + I" },
-  { label: "Insert / Edit Link in Notes", keys: "Ctrl + Shift + K" },
-  { label: "Zoom In / Out / Reset", keys: "Ctrl + + / - / 0" },
+  { label: "Zoom In (+5%)", keys: "Ctrl + +" },
+  { label: "Zoom Out (-5%)", keys: "Ctrl + -" },
+  { label: "Reset Zoom (100%)", keys: "Ctrl + 0" },
   { label: "Smooth Zoom", keys: "Ctrl + Scroll" },
 ];
 

@@ -105,7 +105,7 @@ const featureChapters = [
     accent: "vermilion",
     title: "Dashboard & Power Ledger",
     description:
-      "Master inline math expressions, Markdown notes with paste-to-hyperlink & right-click link editing, Ctrl+K quick-log, double-click cell edits, and on-demand bulk selection.",
+      "Master inline math expressions, Ctrl+K quick-log, double-click cell edits, right-click menus, hover shortcut tooltips, and on-demand bulk selection.",
     link: "/dashboard-and-ledger",
   },
   {

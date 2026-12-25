@@ -84,11 +84,7 @@ FlowLedger checks GitHub Releases automatically in the background (and on demand
 | `Ctrl + N` or `/` | Jump to Dashboard & focus the Quick-Add **Amount** input |
 | `Enter` *(in Quick-Add)* | Evaluate inline math, save transaction, and refocus **Amount** for fast batch entry |
 | `Ctrl + F` | Jump to Dashboard & focus the **Ledger Search** input |
-| `Ctrl + B` | Collapse or expand the left sidebar (outside text inputs/modals) — or **Bold** selected text inside Description & Notes |
-| `Ctrl + I` | **Italic** selected text inside Description & Notes |
-| `Ctrl + Shift + X` | **Strikethrough** selected text inside Description & Notes |
-| `Ctrl + \`` | **Inline Code** selected text inside Description & Notes |
-| `Ctrl + Shift + K` | **Insert / Edit Hyperlink** inside Description & Notes (or paste any URL directly onto selected text) |
+| `Ctrl + B` | Collapse or expand the left sidebar outside text inputs/modals (or toggle the navigation drawer on narrow windows) |
 | `Ctrl + Shift + D` | Toggle between **Comfortable** and **Compact** row density |
 | `Ctrl + +` / `Ctrl + =` | Zoom In UI (`+5%`, up to `150%`) |
 | `Ctrl + -` | Zoom Out UI (`-5%`, down to `75%`) |

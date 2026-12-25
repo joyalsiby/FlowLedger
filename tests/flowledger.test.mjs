@@ -20,17 +20,6 @@ import {
   verifyBearerToken,
   writeMirrorsNow,
 } from "../agent-bridge/http-bridge.mjs";
-import {
-  extractPlainNoteAndLinks,
-  findMarkdownLinkAtSelection,
-  isSafeLinkUrl,
-  normalizePastedUrl,
-  parseInlineMarkdown,
-  pasteUrlOntoSelection,
-  replaceMarkdownLink,
-  unlinkMarkdownLink,
-  wrapMarkdownSelection,
-} from "../src/utils/markdown.ts";
 
 function invokeHandler(handler, { method = "GET", url = "/", headers = {}, body = "" }) {
   return new Promise((resolve) => {
@@ -757,76 +746,4 @@ test("new vaults seed generic payment methods while existing vaults retain custo
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test("markdown description helpers support bold toggle, paste-URL-onto-selection, link edit/unlink, and protocol safety", () => {
-  // Bold wrap & unwrap toggle
-  const wrapped = wrapMarkdownSelection("Dinner receipt", 0, 6, "**", "**", "bold");
-  assert.equal(wrapped.nextValue, "**Dinner** receipt");
-  const unwrapped = wrapMarkdownSelection(
-    wrapped.nextValue,
-    wrapped.nextStart,
-    wrapped.nextEnd,
-    "**",
-    "**",
-    "bold"
-  );
-  assert.equal(unwrapped.nextValue, "Dinner receipt");
-
-  // Paste URL onto selected text turns selection into markdown hyperlink
-  const pasted = pasteUrlOntoSelection(
-    "View invoice here",
-    5,
-    12,
-    "https://example.com/inv/42"
-  );
-  assert.equal(pasted.handled, true);
-  assert.equal(pasted.nextValue, "View [invoice](https://example.com/inv/42) here");
-
-  // Reject unsafe protocols
-  assert.equal(isSafeLinkUrl("javascript:alert(1)"), false);
-  assert.equal(isSafeLinkUrl("https://example.com"), true);
-  assert.equal(normalizePastedUrl("www.example.com/receipt"), "https://www.example.com/receipt");
-
-  // Find, edit, and unlink existing attached link
-  const found = findMarkdownLinkAtSelection(pasted.nextValue, 8, 12);
-  assert.ok(found);
-  assert.equal(found.label, "invoice");
-  assert.equal(found.url, "https://example.com/inv/42");
-
-  const edited = replaceMarkdownLink(
-    pasted.nextValue,
-    found.start,
-    found.end,
-    "Invoice #42",
-    "https://example.com/inv/42?v=2"
-  );
-  assert.equal(
-    edited.nextValue,
-    "View [Invoice #42](https://example.com/inv/42?v=2) here"
-  );
-
-  const foundEdited = findMarkdownLinkAtSelection(edited.nextValue, 10, 10);
-  assert.ok(foundEdited);
-  const unlinked = unlinkMarkdownLink(edited.nextValue, foundEdited);
-  assert.equal(unlinked.nextValue, "View Invoice #42 here");
-
-  // Parse inline tokens cleanly
-  const tokens = parseInlineMarkdown(
-    "**Bold** *italic* ~~old~~ `code` [link](https://example.com)"
-  );
-  assert.deepEqual(
-    tokens.map((t) => t.type),
-    ["bold", "text", "italic", "text", "strike", "text", "code", "text", "link"]
-  );
-
-  // Extract clean plain text and separated attachment links for CSV/XLSX/PDF exports
-  const extracted = extractPlainNoteAndLinks(
-    "**Dinner** with team · [Receipt PDF](https://example.com/r/1) https://example.com/split"
-  );
-  assert.equal(extracted.plainText, "Dinner with team · Receipt PDF");
-  assert.deepEqual(extracted.links, [
-    { label: "Receipt PDF", url: "https://example.com/r/1" },
-    { label: "example.com/split", url: "https://example.com/split" },
-  ]);
 });

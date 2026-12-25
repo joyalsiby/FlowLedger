@@ -33,8 +33,6 @@ import {
   KpiCardHeader,
   OrvenDatePicker,
   OrvenInput,
-  OrvenMarkdownInput,
-  OrvenMarkdownText,
   OrvenSelect,
   SegmentedMeter,
   StatusPill,
@@ -390,15 +388,15 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
               <label className="block fl-label font-medium text-slate-600 dark:text-zinc-300 mb-1.5">
                 Note (optional)
               </label>
-              <div className="flex flex-wrap items-end gap-2">
-                <OrvenMarkdownInput
+              <div className="flex flex-wrap items-center gap-2">
+                <OrvenInput
+                  type="text"
                   value={notes}
-                  onChange={setNotes}
+                  onChange={(e) => setNotes(e.target.value)}
                   onClear={() => setNotes("")}
-                  showToolbar
-                  ariaLabel="Subscription note"
-                  placeholder="Optional note (Ctrl+B bold, paste URL onto text)..."
-                  className="flex-1 min-w-[12rem]"
+                  clearTitle="Clear note"
+                  placeholder="Optional note..."
+                  containerClassName="flex-1 min-w-[11rem]"
                 />
                 {(editingId ||
                   sourceName.trim() !== "" ||
@@ -501,19 +499,6 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
                           {sub.sourceName}
                         </div>
-                        {sub.notes && (
-                          <div className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 break-words">
-                            <OrvenMarkdownText
-                              text={sub.notes}
-                              onChangeText={(nextNotes) =>
-                                onSaveSubscription({
-                                  ...sub,
-                                  notes: nextNotes.trim(),
-                                })
-                              }
-                            />
-                          </div>
-                        )}
                         <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span>{sub.categoryName}</span>
                           <span>·</span>
@@ -712,29 +697,17 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
                         !sub.isActive ? "opacity-50" : ""
                       } hover:bg-slate-50/80 dark:hover:bg-white/[0.02]`}
                     >
-                      <td className="fl-cell font-semibold text-slate-900 dark:text-white">
-                        <div className="max-w-[16rem] min-w-0">
-                          <span
-                            className="block truncate"
-                            title={sub.sourceName}
-                          >
-                            {sub.sourceName}
-                          </span>
-                          {sub.notes && (
-                            <div className="text-xs font-normal text-slate-400 dark:text-zinc-500 truncate mt-0.5">
-                              <OrvenMarkdownText
-                                text={sub.notes}
-                                inline
-                                onChangeText={(nextNotes) =>
-                                  onSaveSubscription({
-                                    ...sub,
-                                    notes: nextNotes.trim(),
-                                  })
-                                }
-                              />
-                            </div>
-                          )}
-                        </div>
+                      <td className="fl-cell font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                        <span
+                          className="block max-w-[16rem] truncate"
+                          title={
+                            sub.notes
+                              ? `${sub.sourceName} — ${sub.notes}`
+                              : sub.sourceName
+                          }
+                        >
+                          {sub.sourceName}
+                        </span>
                       </td>
                       <td className="fl-cell whitespace-nowrap text-slate-600 dark:text-zinc-300">
                         {sub.categoryName}

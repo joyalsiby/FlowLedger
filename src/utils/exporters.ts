@@ -10,7 +10,6 @@ import {
   formatDateTimeDisplay,
   getTodayDateString,
 } from "./formatters";
-import { extractPlainNoteAndLinks } from "./markdown";
 
 export type StatementExportFormat = "csv" | "xlsx" | "pdf";
 
@@ -134,30 +133,22 @@ export async function exportTransactionsToCsv(
     "Payment Method",
     "Settles Card/Account",
     "Notes",
-    "Attachment Links",
     "Logged By",
   ];
 
-  const rows = transactions.map((tx) => {
-    const { plainText, links } = extractPlainNoteAndLinks(tx.notes || "");
-    const linksText = links
-      .map((l) => (l.label && l.label !== l.url ? `${l.label}: ${l.url}` : l.url))
-      .join(" | ");
-    return [
-      esc(tx.timestamp.replace("T", " ")),
-      esc(tx.txType),
-      esc(tx.sourceName),
-      esc(tx.categoryName),
-      tx.amount.toFixed(2),
-      esc(tx.currency),
-      esc(tx.rawExpression || ""),
-      esc(tx.paymentMethodName),
-      esc(tx.settlesMethodName || ""),
-      esc(plainText),
-      esc(linksText),
-      esc(tx.createdBy),
-    ];
-  });
+  const rows = transactions.map((tx) => [
+    esc(tx.timestamp.replace("T", " ")),
+    esc(tx.txType),
+    esc(tx.sourceName),
+    esc(tx.categoryName),
+    tx.amount.toFixed(2),
+    esc(tx.currency),
+    esc(tx.rawExpression || ""),
+    esc(tx.paymentMethodName),
+    esc(tx.settlesMethodName || ""),
+    esc(tx.notes),
+    esc(tx.createdBy),
+  ]);
 
   const csvContent =
     "\uFEFF" +
@@ -187,28 +178,19 @@ export async function exportTransactionsToExcel(
   const XLSX = await import("xlsx");
   const metrics = computeSummaryMetrics(transactions);
 
-  const parsedTxLinks: ({ label: string; url: string }[])[] = [];
-  const txRows = transactions.map((tx) => {
-    const { plainText, links } = extractPlainNoteAndLinks(tx.notes || "");
-    parsedTxLinks.push(links);
-    const linksCell = links
-      .map((l) => (l.label && l.label !== l.url ? `${l.label} (${l.url})` : l.url))
-      .join("  |  ");
-    return {
-      "Date & Time": tx.timestamp.replace("T", " "),
-      Type: tx.txType,
-      Source: tx.sourceName,
-      Category: tx.categoryName,
-      Amount: Number(tx.amount.toFixed(2)),
-      Currency: tx.currency,
-      "Payment Method": tx.paymentMethodName,
-      "Settles Account": tx.settlesMethodName || "-",
-      "Math Formula": tx.rawExpression || "-",
-      Notes: plainText,
-      "Attachment Links": linksCell,
-      "Created By": tx.createdBy,
-    };
-  });
+  const txRows = transactions.map((tx) => ({
+    "Date & Time": tx.timestamp.replace("T", " "),
+    Type: tx.txType,
+    Source: tx.sourceName,
+    Category: tx.categoryName,
+    Amount: Number(tx.amount.toFixed(2)),
+    Currency: tx.currency,
+    "Payment Method": tx.paymentMethodName,
+    "Settles Account": tx.settlesMethodName || "-",
+    "Math Formula": tx.rawExpression || "-",
+    Notes: tx.notes || "",
+    "Created By": tx.createdBy,
+  }));
 
   // Append blank separator and Summary Totals block at the bottom
   const summaryBlock = [
@@ -260,20 +242,6 @@ export async function exportTransactionsToExcel(
 
   const worksheet = XLSX.utils.json_to_sheet([...txRows, ...summaryBlock]);
 
-  // Attach native clickable Excel hyperlinks to the Attachment Links column (col index 10 = K)
-  parsedTxLinks.forEach((links, rowIdx) => {
-    if (links.length > 0) {
-      const cellRef = XLSX.utils.encode_cell({ r: rowIdx + 1, c: 10 });
-      const cell = worksheet[cellRef];
-      if (cell) {
-        cell.l = {
-          Target: links[0].url,
-          Tooltip: links[0].label || links[0].url,
-        };
-      }
-    }
-  });
-
   // Auto-size columns
   const colWidths = [
     { wch: 20 }, // Date & Time
@@ -285,8 +253,7 @@ export async function exportTransactionsToExcel(
     { wch: 22 }, // Payment Method
     { wch: 20 }, // Settles Account
     { wch: 16 }, // Math Formula
-    { wch: 30 }, // Notes
-    { wch: 38 }, // Attachment Links
+    { wch: 32 }, // Notes
     { wch: 16 }, // Created By
   ];
   worksheet["!cols"] = colWidths;
@@ -406,30 +373,11 @@ export async function exportTransactionsToPdf(
     },
   });
 
-  // Main Transactions Table (clean Notes + dedicated prominent clickable Links column)
-  const txLinkMap: ({ label: string; url: string }[])[] = [];
-  const allReferenceLinks: {
-    date: string;
-    source: string;
-    label: string;
-    url: string;
-  }[] = [];
-
+  // Main Transactions Table
   const tableRows = transactions.map((tx) => {
     const dt = formatDateTimeDisplay(tx.timestamp);
-    const dateStr = `${dt.dateLabel} ${dt.timeLabel}`;
-    const { plainText, links } = extractPlainNoteAndLinks(tx.notes || "");
-    txLinkMap.push(links);
-    for (const lnk of links) {
-      allReferenceLinks.push({
-        date: dateStr,
-        source: tx.sourceName,
-        label: lnk.label || lnk.url,
-        url: lnk.url,
-      });
-    }
     return [
-      dateStr,
+      `${dt.dateLabel} ${dt.timeLabel}`,
       tx.txType,
       tx.sourceName,
       tx.categoryName,
@@ -437,8 +385,7 @@ export async function exportTransactionsToPdf(
         ? `${tx.paymentMethodName} -> ${tx.settlesMethodName}`
         : tx.paymentMethodName,
       pdfFmt(tx.amount),
-      plainText || "-",
-      links.length > 0 ? links.map((l) => l.label).join("\n") : "-",
+      tx.notes || "-",
     ];
   });
 
@@ -493,32 +440,20 @@ export async function exportTransactionsToPdf(
         ?.finalY || nextY + 20;
   }
 
-  const hasAnyLinks = allReferenceLinks.length > 0;
   autoTable(doc, {
     startY: nextY + 6,
     head: [
-      hasAnyLinks
-        ? [
-            "Date & Time",
-            "Type",
-            "Source",
-            "Category",
-            "Payment Method",
-            "Amount",
-            "Notes",
-            "Links",
-          ]
-        : [
-            "Date & Time",
-            "Type",
-            "Source",
-            "Category",
-            "Payment Method",
-            "Amount",
-            "Notes",
-          ],
+      [
+        "Date & Time",
+        "Type",
+        "Source",
+        "Category",
+        "Payment Method",
+        "Amount",
+        "Notes",
+      ],
     ],
-    body: hasAnyLinks ? tableRows : tableRows.map((r) => r.slice(0, 7)),
+    body: tableRows,
     theme: "striped",
     headStyles: {
       fillColor: [15, 23, 42],
@@ -526,83 +461,13 @@ export async function exportTransactionsToPdf(
       fontSize: 8.5,
     },
     bodyStyles: {
-      fontSize: 8.5,
+      fontSize: 8,
       textColor: [30, 41, 59],
-      cellPadding: 2.6,
     },
-    columnStyles: hasAnyLinks
-      ? {
-          5: { halign: "right", fontStyle: "bold" },
-          7: {
-            fontStyle: "bold",
-            textColor: [5, 150, 105],
-          },
-        }
-      : {
-          5: { halign: "right", fontStyle: "bold" },
-        },
-    didDrawCell: (data) => {
-      if (hasAnyLinks && data.section === "body" && data.column.index === 7) {
-        const links = txLinkMap[data.row.index];
-        if (links && links.length > 0) {
-          doc.link(
-            data.cell.x,
-            data.cell.y,
-            data.cell.width,
-            data.cell.height,
-            { url: links[0].url }
-          );
-        }
-      }
+    columnStyles: {
+      5: { halign: "right", fontStyle: "bold" },
     },
   });
-
-  // Dedicated Prominent Attached Links & References Table (when any links exist)
-  if (hasAnyLinks) {
-    const afterMainY =
-      (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
-        ?.finalY || nextY + 30;
-    autoTable(doc, {
-      startY: afterMainY + 7,
-      head: [["Date & Time", "Source", "Attachment / Reference", "Link URL"]],
-      body: allReferenceLinks.map((item) => [
-        item.date,
-        item.source,
-        item.label,
-        item.url,
-      ]),
-      theme: "grid",
-      headStyles: {
-        fillColor: [5, 150, 105],
-        textColor: [255, 255, 255],
-        fontSize: 9,
-        fontStyle: "bold",
-      },
-      bodyStyles: {
-        fontSize: 9,
-        textColor: [15, 23, 42],
-        cellPadding: 3,
-      },
-      columnStyles: {
-        2: { fontStyle: "bold", textColor: [15, 23, 42] },
-        3: { fontStyle: "bold", textColor: [5, 150, 105] },
-      },
-      didDrawCell: (data) => {
-        if (data.section === "body" && data.column.index === 3) {
-          const item = allReferenceLinks[data.row.index];
-          if (item) {
-            doc.link(
-              data.cell.x,
-              data.cell.y,
-              data.cell.width,
-              data.cell.height,
-              { url: item.url }
-            );
-          }
-        }
-      },
-    });
-  }
 
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"));
 

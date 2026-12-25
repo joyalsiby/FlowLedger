@@ -1,13 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  ArrowRight,
-  Download,
-  ExternalLink,
-  Link2,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { ArrowRight, Download, RotateCcw, X } from "lucide-react";
 import {
   DateRangePreset,
   FullDatabaseSnapshot,
@@ -18,8 +11,6 @@ import {
   filterTransactions,
   formatCurrency,
 } from "../utils/formatters";
-import { extractPlainNoteAndLinks } from "../utils/markdown";
-import { openExternalUrl } from "../utils/releaseNotes";
 import {
   StatementExportFormat,
   exportTransactionsToCsv,
@@ -183,18 +174,6 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
   );
 
   const currency = snapshot.settings.defaultCurrency;
-
-  const extractedLinks = useMemo(() => {
-    const list: { source: string; label: string; url: string }[] = [];
-    for (const tx of filteredForExport) {
-      if (!tx.notes) continue;
-      const { links } = extractPlainNoteAndLinks(tx.notes);
-      for (const l of links) {
-        list.push({ source: tx.sourceName, label: l.label, url: l.url });
-      }
-    }
-    return list;
-  }, [filteredForExport]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -394,43 +373,6 @@ export const StatementExporterPanel: React.FC<StatementExporterPanelProps> = ({
           </strong>
         </div>
       </div>
-
-      {/* Prominent Attached Links Preview (clearly separated from descriptions) */}
-      {extractedLinks.length > 0 && (
-        <div className="p-3 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/15 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-              <Link2 className="w-3.5 h-3.5 shrink-0" />
-              Attached Links Included in Export ({extractedLinks.length})
-            </span>
-            <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
-              Exported in dedicated Links column &amp; PDF Reference Table
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {extractedLinks.slice(0, 6).map((item, idx) => (
-              <button
-                key={`${item.url}-${idx}`}
-                type="button"
-                onClick={() => openExternalUrl(item.url)}
-                title={`${item.source}: ${item.url} — Click to open`}
-                className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-[#151a24] text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 transition-colors cursor-pointer shadow-sm"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate max-w-[14rem]">{item.label}</span>
-                <span className="text-[0.6875rem] font-normal text-slate-400 dark:text-zinc-500 truncate max-w-[8rem]">
-                  · {item.source}
-                </span>
-              </button>
-            ))}
-            {extractedLinks.length > 6 && (
-              <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-zinc-400">
-                +{extractedLinks.length - 6} more links
-              </span>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Unified Format Dropdown + Native Save As Export CTA */}
       <div className="pt-3 border-t border-slate-200/70 dark:border-white/[0.055] flex flex-wrap items-end gap-2.5">
