@@ -81,9 +81,11 @@ or copy the fresh **MCP Server JSON** / **`SKILL.md`** directly from **AI & Agen
 ### Port `7420` is already in use by another app
 Open **AI & Agents**, make sure the bridge is stopped, change the **Port** field to another free local port (e.g., `7425`), and click **Start Bridge**. Then update `FLOWLEDGER_PORT` in your MCP JSON config.
 
-### In-app update download fails or says offline
+### In-app update download fails, says offline, or hits a GitHub API rate limit
 - Verify your internet connection and check that GitHub (`github.com`) is reachable.
-- FlowLedger verifies every downloaded installer against `SHA256SUMS.txt` before installing; if a download is interrupted or checksum verification fails, simply retry or download the `.exe` / `.msi` manually from the [GitHub Releases page](https://github.com/joyalsiby/FlowLedger/releases/latest).
+- Desktop builds check the static `latest.json` release asset and GitHub Releases web redirect directly (bypassing the 60 requests/hour `api.github.com` unauthenticated limit) and cache silent startup checks for 30 minutes.
+- If you are running in browser/dev mode and hit GitHub's hourly REST API rate limit, FlowLedger shows the reset time; you can always download the `.exe` / `.msi` directly from the [GitHub Releases page](https://github.com/joyalsiby/FlowLedger/releases/latest).
+- FlowLedger verifies every downloaded installer against `SHA256SUMS.txt` before installing; if a download is interrupted or checksum verification fails, simply retry.
 
 ---
 

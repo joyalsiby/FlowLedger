@@ -1886,8 +1886,10 @@ fn fetch_text_https(url: &str) -> Result<String, String> {
         "--max-redirs",
         "5",
         "--retry",
-        "2",
+        "1",
         "--connect-timeout",
+        "10",
+        "--max-time",
         "15",
         "-sS",
         url,
@@ -1900,14 +1902,182 @@ fn fetch_text_https(url: &str) -> Result<String, String> {
     }
     let out = cmd
         .output()
-        .map_err(|e| format!("Failed to fetch SHA256SUMS.txt: {}", e))?;
+        .map_err(|e| format!("Failed to fetch HTTPS resource: {}", e))?;
     if !out.status.success() {
         return Err(format!(
-            "Could not download SHA256SUMS.txt: {}",
+            "Could not download {}: {}",
+            url,
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+fn extract_release_tag_from_url(effective_url: &str) -> Option<String> {
+    let trimmed = effective_url.trim();
+    let marker = "/releases/tag/";
+    let idx = trimmed.find(marker)?;
+    let rest = &trimmed[idx + marker.len()..];
+    let raw_tag = rest
+        .split(&['/', '?', '#'][..])
+        .next()
+        .unwrap_or("")
+        .trim();
+    if raw_tag.is_empty()
+        || !raw_tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+    {
+        return None;
+    }
+    Some(raw_tag.to_string())
+}
+
+fn parse_sha256_asset_names(checksums_text: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for line in checksums_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let hash = match parts.next() {
+            Some(h) => h,
+            None => continue,
+        };
+        let fname = match parts.next() {
+            Some(f) => f.trim_start_matches('*'),
+            None => continue,
+        };
+        if hash.len() == 64
+            && hash.chars().all(|c| c.is_ascii_hexdigit())
+            && sanitize_installer_filename(fname).is_ok()
+        {
+            names.push(fname.to_string());
+        }
+    }
+    names
+}
+
+fn resolve_latest_release_tag() -> Result<String, String> {
+    let curl = resolve_curl_executable();
+    let null_sink = if cfg!(target_os = "windows") {
+        "NUL"
+    } else {
+        "/dev/null"
+    };
+    let mut cmd = std::process::Command::new(curl);
+    cmd.args([
+        "-sS",
+        "-I",
+        "-L",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--max-redirs",
+        "5",
+        "--connect-timeout",
+        "10",
+        "--max-time",
+        "15",
+        "-o",
+        null_sink,
+        "-w",
+        "%{url_effective}",
+        "https://github.com/joyalsiby/FlowLedger/releases/latest",
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to reach GitHub Releases: {}", e))?;
+    if !out.status.success() {
+        return Err(format!(
+            "Could not reach GitHub Releases: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    let effective_url = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    extract_release_tag_from_url(&effective_url)
+        .ok_or_else(|| "No published GitHub release found yet.".to_string())
+}
+
+/// Checks the latest FlowLedger release via GitHub Release CDN assets & web redirect
+/// (completely bypassing the 60 req/hr unauthenticated `api.github.com` rate limit).
+#[tauri::command]
+pub async fn check_latest_github_release() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // 1. Primary (zero rate limit): static `latest.json` published alongside each release
+        let latest_json_url =
+            "https://github.com/joyalsiby/FlowLedger/releases/latest/download/latest.json";
+        if let Ok(raw_json) = fetch_text_https(latest_json_url) {
+            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw_json) {
+                let has_tag = parsed
+                    .get("tag_name")
+                    .and_then(|v| v.as_str())
+                    .map(|s| !s.trim().is_empty())
+                    .unwrap_or(false);
+                if has_tag {
+                    return Ok(raw_json);
+                }
+            }
+        }
+
+        // 2. Fallback (zero rate limit): follow `/releases/latest` redirect + `SHA256SUMS.txt`
+        let tag = resolve_latest_release_tag()?;
+        let version = tag.trim_start_matches(['v', 'V']).to_string();
+        let base_dl = format!(
+            "https://github.com/joyalsiby/FlowLedger/releases/download/{}",
+            tag
+        );
+        let checksum_url = format!("{}/SHA256SUMS.txt", base_dl);
+        let mut installer_names = fetch_text_https(&checksum_url)
+            .ok()
+            .map(|txt| parse_sha256_asset_names(&txt))
+            .unwrap_or_default();
+
+        if installer_names.is_empty() {
+            installer_names.push(format!("FlowLedger-v{}-x64-setup.exe", version));
+            installer_names.push(format!("FlowLedger-v{}-x64.msi", version));
+        }
+
+        let mut assets: Vec<serde_json::Value> = installer_names
+            .into_iter()
+            .map(|name| {
+                serde_json::json!({
+                    "name": name,
+                    "browser_download_url": format!("{}/{}", base_dl, name),
+                    "size": 0
+                })
+            })
+            .collect();
+
+        assets.push(serde_json::json!({
+            "name": "SHA256SUMS.txt",
+            "browser_download_url": checksum_url,
+            "size": 0
+        }));
+
+        let payload = serde_json::json!({
+            "tag_name": tag,
+            "version": version,
+            "name": format!("FlowLedger v{}", version),
+            "published_at": "",
+            "html_url": format!("https://github.com/joyalsiby/FlowLedger/releases/tag/{}", tag),
+            "body": "",
+            "assets": assets,
+            "source": "redirect"
+        });
+
+        Ok(payload.to_string())
+    })
+    .await
+    .map_err(|e| format!("Update check task failed: {}", e))?
 }
 
 #[tauri::command]
@@ -2201,6 +2371,23 @@ mod tests {
         assert_eq!(
             parse_expected_sha256(sums, "FlowLedger-v1.0.200-x64-setup.exe").as_deref(),
             Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        );
+        assert_eq!(
+            extract_release_tag_from_url(
+                "https://github.com/joyalsiby/FlowLedger/releases/tag/v1.0.510"
+            )
+            .as_deref(),
+            Some("v1.0.510")
+        );
+        assert_eq!(
+            extract_release_tag_from_url(
+                "https://github.com/joyalsiby/FlowLedger/releases"
+            ),
+            None
+        );
+        assert_eq!(
+            parse_sha256_asset_names(sums),
+            vec!["FlowLedger-v1.0.200-x64-setup.exe".to_string()]
         );
     }
 

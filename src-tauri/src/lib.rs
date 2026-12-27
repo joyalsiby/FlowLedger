@@ -128,6 +128,7 @@ pub fn run() {
             start_agent_bridge,
             stop_agent_bridge,
             open_external_url,
+            check_latest_github_release,
             download_app_update,
             install_downloaded_update,
         ])

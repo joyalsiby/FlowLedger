@@ -9,6 +9,8 @@ export const APP_REPO: string =
 export const GITHUB_RELEASES_URL = `https://github.com/${APP_REPO}/releases`;
 
 const LAST_SEEN_VERSION_KEY = "flowledger_last_seen_version_v1";
+const UPDATE_CHECK_CACHE_KEY = "flowledger_update_check_cache_v1";
+const UPDATE_CHECK_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes for silent checks
 
 export interface LocalReleaseEntry {
   version: string;
@@ -172,8 +174,97 @@ export function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export async function fetchLatestGithubRelease(
-  repo: string = APP_REPO
+function parseReleasePayload(data: Record<string, unknown>): GithubReleaseInfo {
+  const rawAssets: GithubReleaseAsset[] = Array.isArray(data.assets)
+    ? data.assets.map((a: Record<string, unknown>) => ({
+        name: String(a.name || ""),
+        downloadUrl: String(a.browser_download_url || a.downloadUrl || ""),
+        size: Number(a.size || 0),
+      }))
+    : [];
+
+  const setupExeAsset =
+    rawAssets.find((a) => /\.exe$/i.test(a.name)) || null;
+  const msiAsset = rawAssets.find((a) => /\.msi$/i.test(a.name)) || null;
+  const checksumAsset =
+    rawAssets.find((a) => /sha256/i.test(a.name)) || null;
+
+  const tagName = String(data.tag_name || data.tagName || "");
+  const version =
+    tagName.replace(/^v/i, "").trim() ||
+    String(data.version || "").trim() ||
+    APP_VERSION;
+
+  return {
+    tagName: tagName || `v${version}`,
+    version,
+    name: String(data.name || `FlowLedger v${version}`),
+    publishedAt: String(data.published_at || data.publishedAt || ""),
+    htmlUrl: String(data.html_url || data.htmlUrl || GITHUB_RELEASES_URL),
+    body: String(data.body || ""),
+    setupExeAsset,
+    msiAsset,
+    checksumAsset,
+    assets: rawAssets,
+  };
+}
+
+function readCachedRelease(): GithubReleaseInfo | null {
+  try {
+    const raw = localStorage.getItem(UPDATE_CHECK_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      cachedAt?: number;
+      release?: GithubReleaseInfo;
+    };
+    if (
+      !parsed?.release ||
+      typeof parsed.cachedAt !== "number" ||
+      Date.now() - parsed.cachedAt > UPDATE_CHECK_CACHE_TTL_MS
+    ) {
+      return null;
+    }
+    return parsed.release;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedRelease(release: GithubReleaseInfo): void {
+  try {
+    localStorage.setItem(
+      UPDATE_CHECK_CACHE_KEY,
+      JSON.stringify({ cachedAt: Date.now(), release })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function formatGithubApiError(res: Response): string {
+  if (res.status === 404) {
+    return "No GitHub release published yet.";
+  }
+  const remaining = res.headers.get("x-ratelimit-remaining");
+  if (res.status === 429 || (res.status === 403 && remaining === "0")) {
+    const resetEpoch = Number(res.headers.get("x-ratelimit-reset") || 0);
+    if (resetEpoch > 0) {
+      const resetTime = new Date(resetEpoch * 1000).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return `GitHub API rate limit reached — resets at ${resetTime}. Open GitHub Releases directly to download.`;
+    }
+    return "GitHub API rate limit reached — try again later or open GitHub Releases directly.";
+  }
+  if (res.status === 403) {
+    return "GitHub API rate limit reached (HTTP 403). Try again later or open GitHub Releases directly.";
+  }
+  return `GitHub API returned HTTP ${res.status}.`;
+}
+
+async function fetchFromGithubRestApi(
+  repo: string
 ): Promise<GithubReleaseInfo> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
@@ -187,45 +278,60 @@ export async function fetchLatestGithubRelease(
         signal: controller.signal,
       }
     );
-    if (res.status === 404) {
-      throw new Error("No GitHub release published yet.");
-    }
     if (!res.ok) {
-      throw new Error(`GitHub API returned HTTP ${res.status}.`);
+      throw new Error(formatGithubApiError(res));
     }
-    const data = await res.json();
-    const rawAssets: GithubReleaseAsset[] = Array.isArray(data.assets)
-      ? data.assets.map((a: Record<string, unknown>) => ({
-          name: String(a.name || ""),
-          downloadUrl: String(a.browser_download_url || ""),
-          size: Number(a.size || 0),
-        }))
-      : [];
-
-    const setupExeAsset =
-      rawAssets.find((a) => /\.exe$/i.test(a.name)) || null;
-    const msiAsset = rawAssets.find((a) => /\.msi$/i.test(a.name)) || null;
-    const checksumAsset =
-      rawAssets.find((a) => /sha256/i.test(a.name)) || null;
-
-    const tagName = String(data.tag_name || "");
-    const version = tagName.replace(/^v/i, "").trim() || APP_VERSION;
-
-    return {
-      tagName: tagName || `v${version}`,
-      version,
-      name: String(data.name || `FlowLedger v${version}`),
-      publishedAt: String(data.published_at || ""),
-      htmlUrl: String(data.html_url || GITHUB_RELEASES_URL),
-      body: String(data.body || ""),
-      setupExeAsset,
-      msiAsset,
-      checksumAsset,
-      assets: rawAssets,
-    };
+    const data = (await res.json()) as Record<string, unknown>;
+    return parseReleasePayload(data);
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchLatestGithubRelease(
+  repo: string = APP_REPO,
+  options?: { bypassCache?: boolean }
+): Promise<GithubReleaseInfo> {
+  if (!options?.bypassCache) {
+    const cached = readCachedRelease();
+    if (cached) return cached;
+  }
+
+  // 1. In Tauri desktop builds, check GitHub Release CDN (`latest.json`) & web redirect
+  // first via Rust so update checks never hit the 60 req/hr `api.github.com` rate limit.
+  if (isTauriRuntime() && repo === APP_REPO) {
+    try {
+      const rawJson = await invoke<string>("check_latest_github_release");
+      const parsedObj = JSON.parse(rawJson) as Record<string, unknown>;
+      const release = parseReleasePayload(parsedObj);
+
+      // If we got full release metadata from `latest.json`, cache and return immediately
+      // without touching `api.github.com` at all.
+      if (release.body.trim().length > 0) {
+        writeCachedRelease(release);
+        return release;
+      }
+
+      // If an older release didn't ship `latest.json` yet, opportunistically enrich
+      // release notes/sizes from REST API, silently falling back to the redirect result
+      // if the REST API is rate-limited (HTTP 403).
+      try {
+        const enriched = await fetchFromGithubRestApi(repo);
+        writeCachedRelease(enriched);
+        return enriched;
+      } catch {
+        writeCachedRelease(release);
+        return release;
+      }
+    } catch {
+      // Fall through to REST API fallback below
+    }
+  }
+
+  // 2. Browser / Vite dev fallback (with friendly rate-limit messaging & caching)
+  const release = await fetchFromGithubRestApi(repo);
+  writeCachedRelease(release);
+  return release;
 }
 
 export async function openExternalUrl(url: string): Promise<void> {

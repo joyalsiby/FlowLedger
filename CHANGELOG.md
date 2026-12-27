@@ -1,6 +1,17 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.510 Zero-Overflow Responsive Ledger & Pinned Inline Editors**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.511 Rate-Limit-Proof In-App Update Checker**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.511] — 2026-12-28: Rate-Limit-Proof In-App Update Checker
+
+- **Zero-Rate-Limit Desktop Update Checks (`src-tauri/src/commands.rs`, `src-tauri/src/lib.rs`, `.github/workflows/build-release.yml`)**:
+  - Added `check_latest_github_release` in Rust using System32 `curl.exe` (`--proto =https --proto-redir =https`, `CREATE_NO_WINDOW`) to read a static `latest.json` manifest from GitHub's release asset CDN (`releases/latest/download/latest.json`) and fall back to resolving the `/releases/latest` redirect + `SHA256SUMS.txt`, bypassing the 60 requests/hour unauthenticated `api.github.com` rate limit (`HTTP 403`).
+  - Updated `.github/workflows/build-release.yml` to generate and publish `latest.json` alongside Windows `.exe`/`.msi` installers and `SHA256SUMS.txt` on every release, and added Rust unit tests for release tag extraction and `SHA256SUMS.txt` filename parsing.
+- **Silent Check Caching & Friendly Rate-Limit Messaging (`src/utils/releaseNotes.ts`, `src/App.tsx`, `docs/troubleshooting-and-faq.md`)**:
+  - Added a 30-minute `localStorage` cache (`flowledger_update_check_cache_v1`) for silent startup update checks while keeping manual **Check for Updates** actions fresh (`bypassCache: true`).
+  - Added `X-RateLimit-Remaining` / `X-RateLimit-Reset` parsing in browser/dev mode so rate-limited responses show the exact local reset time and a direct GitHub Releases download note instead of raw `GitHub API returned HTTP 403.`.
 
 ---
 

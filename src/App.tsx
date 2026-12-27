@@ -218,7 +218,9 @@ export function App() {
         errorMessage: null,
       }));
       try {
-        const latest = await fetchLatestGithubRelease();
+        const latest = await fetchLatestGithubRelease(undefined, {
+          bypassCache: !silent,
+        });
         const cmp = compareSemver(latest.version, APP_VERSION);
         const nextStatus = cmp > 0 ? "update-available" : "up-to-date";
         setUpdateState({
