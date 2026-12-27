@@ -94,29 +94,35 @@ Above the ledger table, combine as many filters as you need:
 - **Quick Export (`Export` button in top header):** Opens the unified **Export Statement & Reports** modal pre-filled with your current filters so you can export `.csv`, `.xlsx`, or printable A4 `.pdf` directly via the native Windows **Save As** dialog (see [Import, Export & Backup](import-export-and-backup.md#1-filtered-statement--report-exporter)).
 
 > [!NOTE]
-> When the window is narrow (under `680` logical px), the ledger table automatically switches to a **Date-Grouped Card List** with a dedicated **`⋮`** action button on every card so you still have full editing, sorting, and selection support on touch or narrow panes.
+> **Zero-overflow adaptive layout:** The ledger adapts automatically across three workspace tiers so `Amount` and date totals stay visible without horizontal scrolling or manual zooming:
+> - **Wide desktop (`>= 920` logical px):** Fluid 6-column table with fixed column proportions, compact medium-width padding, and full hover tooltips on truncated text.
+> - **Medium / half-screen windows (`680–919` logical px):** Condensed 4-column table that cleanly pairs `Type / Time` and `Category / Instrument` alongside `Source & Context` and `Amount` — preserving independent double-click and right-click actions on every field.
+> - **Narrow companion panes (`< 680` logical px):** Date-grouped card list with a dedicated **`⋮`** action button on every card.
+
+![Zero-Overflow Responsive Ledger & Pinned Inline Editors](./images/diagram-responsive-ledger-editing.svg)
 
 ---
 
-## 5. Editing Transactions (Double-Click & Cell-Aware Right-Click)
+## 5. Editing Transactions (Double-Click, Single-Cell Strip & Full-Row Editor)
 
 FlowLedger keeps the table clean by removing the cramped Actions column and giving you direct editing right where you click:
 
-### Double-Click Any Cell
-**Double-click** any cell in a ledger row to open fast inline editing for just that field:
+### Double-Click Any Cell (Attached Quick-Edit Strip)
+**Double-click** any cell in a ledger row to open a compact, non-clipping quick-edit strip directly beneath the highlighted row for just that field:
 - Source / Merchant
+- Description / Note
 - Date & Time
 - Transaction Type
 - Category *(or Settled Card for a Bill Settlement)*
 - Payment Instrument *(Paid-From)*
-- Amount / Inline Math Formula
+- Amount / Inline Math Formula *(with live `= ₹...` preview while typing)*
 
-Press **`Enter`** to save or **`Esc`** to cancel.
+Press **`Enter`** to save, **`Esc`** to cancel, or click **`Edit all`** to expand directly into the full-row editor.
 
-### Right-Click Context Menu
+### Right-Click Context Menu & Full-Row Inline Editor
 **Right-click** any cell in a row for context-aware actions:
 - **Edit `<Field>`** (e.g., `Edit Source`, `Add/Edit Note`, `Edit Date & Time`, `Edit Category`, `Edit Settled Card`, `Edit Paid-From`, `Edit Amount`)
-- **Edit Full Row** — Opens all fields in the row at once (including both **Paid from** and **Settles card / account** for `Bill Settlement` rows)
+- **Edit Full Row** — Opens a full-width inline editor spanning the row with a **pinned top action bar** (`Cancel` and `Save Changes` always visible right above the fields as you move left-to-right) and a balanced 2-row grid covering every field (including live inline-math preview and both **Paid from** and **Settles card / account** for `Bill Settlement` rows)
 - **Select / Deselect** — Enters Selection Mode
 - **Log Again** — Copies the entry into the Quick-Add bar so you can tweak the amount/note and log a repeat
 - **Filter by ▸** — 1-click filter by that row's Source, Category, or Payment Instrument

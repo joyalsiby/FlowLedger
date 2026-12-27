@@ -57,8 +57,11 @@ FlowLedger automatically creates a safety copy named **`pre_restore_backup_<time
 ### The interface looks too big or too small on my display. How do I reset it?
 Press **`Ctrl + 0`** anytime to snap UI Zoom back to `100%`, or adjust smoothly between `75%` and `150%` via **`Ctrl + +`** / **`Ctrl + -`**, **`Ctrl + Scroll Wheel`**, or **Settings → UI Zoom & Display Scale**.
 
+### Do I need to zoom out or scroll horizontally to see the Amount column on smaller windows?
+No. FlowLedger's ledger automatically adapts across three zero-overflow tiers based on workspace width and UI Zoom: a fluid 6-column table on wide windows (`>= 920` logical px), a condensed 4-column table pairing `Type / Time` and `Category / Instrument` on medium/half-screen windows (`680–919` logical px), and date-grouped cards on narrow panes (`< 680` logical px). Every row and `Amount` stays visible without needing `Ctrl + Scroll` or a bottom scrollbar.
+
 ### Where did the Ledger checkboxes and Edit/Delete buttons go?
-- **Edit any field:** **Double-click** that cell directly, or **right-click** the row for cell-specific edits (`Edit Source`, `Edit Amount`, `Edit Category`, `Edit Full Row`, `Delete`). In narrow window mode, tap the **`⋮`** menu button on any card.
+- **Edit any field:** **Double-click** that cell directly to open an attached single-cell quick-edit strip right below the row (`Save`, `Cancel`, or **`Edit all`**), or **right-click** the row for cell-specific edits and **Edit Full Row** (which opens a 2-row inline editor with pinned **`Save Changes`** / **`Cancel`** controls in its top bar). In narrow window mode, tap the **`⋮`** menu button on any card.
 - **Bulk checkboxes:** Right-click any row and choose **Select** to enter Selection Mode (press **`Esc`** or click **Done** to hide them again).
 
 ### How do I clear the Sample Data without deleting my own transactions?

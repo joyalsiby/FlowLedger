@@ -1,6 +1,20 @@
 # FlowLedger — Complete Change Log & Evolution History
 
-This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.502 Clean Plain-Text Notes & Streamlined Export Cleanup**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+This file records all architectural, UI/UX, and backend milestones from initial scaffolding to the current **v1.0.510 Zero-Overflow Responsive Ledger & Pinned Inline Editors**. It is written so any developer or AI agent in a fresh session can immediately understand what was built, why each decision was made, and where every module lives.
+
+---
+
+## [v1.0.510] — 2026-12-28: Zero-Overflow Responsive Ledger & Pinned Inline Editors
+
+- **Zero-Overflow 3-Tier Adaptive Transactions Ledger (`src/components/LedgerView.tsx`, `src/index.css`)**:
+  - Upgraded the desktop Transactions Ledger (`>= 920px` logical workspace) to a `table-fixed w-full` layout with zoom-normalized `<colgroup>` proportions for `lg` (`920–1183px`) and `xl` (`>= 1184px`), container-queried compact cell padding below `74rem`, and `min-w-0 truncate` + full hover tooltips on `Source`, `Note`, `Category`, and `Instrument` so `Amount` and date-group totals stay completely visible without horizontal scrolling or manual `Ctrl+Scroll` zooming.
+  - Added a condensed 4-column desktop table for medium / half-screen workspaces (`680–919px` logical workspace) pairing `Type / Time` and `Category / Instrument` alongside `Source & Context` and `Amount`, preserving sortable headers and independent double-click & right-click editing on every sub-field.
+  - Added accessible scroll-region attributes (`tabIndex={0}`, `role="region"`, `aria-label="Transactions ledger"`) on the `.fl-ledger-scroll` wrapper.
+- **Pinned Full-Row Inline Editor & Attached Single-Cell Quick-Edit Strip (`src/components/LedgerView.tsx`, `src/index.css`)**:
+  - Replaced the wide 6-column full-row edit row (where `Save` / `Close` sat at the extreme right of the `Amount` cell) with a full-width inline editor spanning `colSpan` inside `sticky left-0 max-w-[100cqi]`, featuring a dedicated top action bar (`Cancel` / `Save Changes` sustained across left-to-right movement, plus global `Esc` cancel) above a balanced 2-row container-queried field grid (`.fl-ledger-edit-grid`) with live `= ₹...` inline math previews.
+  - Upgraded double-click / right-click single-cell editing to a compact attached edit strip directly beneath the highlighted row with `Save`, `Cancel`, and 1-click `Edit all` expansion so narrow columns (`Time`, `Type`, `Amount`) never clip controls or shift table columns.
+- **Documentation & Diagrams (`docs/images/diagram-responsive-ledger-editing.svg`, `docs/dashboard-and-ledger.md`, `docs/getting-started.md`, `docs/troubleshooting-and-faq.md`, `docs/README.md`, `docs/.vitepress/theme/FlowLedgerHome.vue`, `README.md`)**:
+  - Added an Orven Obsidian visual diagram for the 3-tier adaptive ledger and pinned inline editors and refreshed all User Handbook guides, VitePress homepage copy, FAQ entries, and `README.md`.
 
 ---
 

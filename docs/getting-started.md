@@ -62,10 +62,10 @@ FlowLedger is organized around **7 focused views** in the left sidebar:
 | **Settings** | Non-destructive multi-vault storage folder switching, custom cards & payment methods, currency, budget cap, theme, density, zoom, and in-app updates |
 
 ### Adaptive Window Layout
-FlowLedger adapts smoothly whether it's maximized or snapped to a narrow Windows 11 side pane:
-- **Wide desktop:** Full persistent sidebar on the left.
-- **Half-screen / medium width:** Sidebar auto-collapses into a compact icon rail (press `Ctrl+B` anytime to expand or collapse).
-- **Narrow companion pane:** Sidebar turns into a slide-over drawer (`Menu` button or `Ctrl+B`), and tables automatically switch to clean stacked cards.
+FlowLedger adapts smoothly whether it's maximized or snapped to a narrow Windows 11 side pane — with zero horizontal scrolling needed to read your ledger rows or amounts:
+- **Wide desktop (`>= 920` logical px):** Full persistent sidebar on the left and a fluid 6-column ledger table where every column and `Amount` stay cleanly in view.
+- **Half-screen / medium width (`680–919` logical px):** Sidebar auto-collapses into a compact icon rail (press `Ctrl+B` anytime to expand or collapse), and the ledger automatically condenses into a crisp 4-column table pairing `Type / Time` and `Category / Instrument` so all fields stay visible without horizontal scrolling.
+- **Narrow companion pane (`< 680` logical px):** Sidebar turns into a slide-over drawer (`Menu` button or `Ctrl+B`), and tables automatically switch to clean date-grouped stacked cards.
 
 ---
 

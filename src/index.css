@@ -378,6 +378,43 @@
   }
 }
 
+/* Transactions Ledger responsive container, compact medium-width padding & inline editor grid */
+.fl-ledger-scroll {
+  container-type: inline-size;
+  container-name: ledgertable;
+}
+
+@container workspace (max-width: 73.99rem) {
+  .fl-ledger-table .fl-cell {
+    padding-left: max(0.625rem, calc(var(--table-px) * 0.65));
+    padding-right: max(0.625rem, calc(var(--table-px) * 0.65));
+  }
+}
+
+.fl-ledger-edit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem;
+}
+@container ledgertable (min-width: 32rem) {
+  .fl-ledger-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-ledger-edit-span-2-sm {
+    grid-column: span 2 / span 2;
+  }
+}
+@container ledgertable (min-width: 50rem) {
+  .fl-ledger-edit-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .fl-ledger-edit-span-2-sm {
+    grid-column: auto;
+  }
+  .fl-ledger-edit-col-3 { grid-column: span 3 / span 3; }
+  .fl-ledger-edit-col-6 { grid-column: span 6 / span 6; }
+}
+
 /* Hide scrollbars cleanly on horizontal pill rails */
 .no-scrollbar {
   -ms-overflow-style: none;

@@ -164,7 +164,9 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   onNotify,
 }) => {
   const { openContextMenu } = useContextMenu();
-  const { isNarrow, isMedium } = useWorkspaceLayout();
+  const { tier, isNarrow, isMedium } = useWorkspaceLayout();
+  const isCondensedTable = !isNarrow && isMedium;
+  const isWideTable = tier === "xl";
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingField, setEditingField] = useState<LedgerEditField | null>(
     null
@@ -208,6 +210,26 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectionMode, editingId]);
+
+  // Press Escape anywhere to cancel inline row/cell editing when no popover/modal/menu is open
+  useEffect(() => {
+    if (!editingId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key !== "Escape") return;
+      if (
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"], [role="menu"], [data-orven-popover="true"]'
+        )
+      ) {
+        return;
+      }
+      e.preventDefault();
+      setEditingId(null);
+      setEditingField(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingId]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -754,6 +776,364 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
     })),
   ];
 
+  const tableColCount = (isCondensedTable ? 4 : 6) + (selectionMode ? 1 : 0);
+  const editAmountEval = editingId ? evaluateInlineMath(editAmountExpr) : null;
+
+  const handleEditTypeChange = (val: string) => {
+    const nextType = val as TransactionType;
+    setEditTxType(nextType);
+    if (nextType === "BillSettlement") {
+      setEditCategoryId("cat-settlement");
+      if (!editSettlesMethodId && creditOrPayLaterForEdit.length > 0) {
+        setEditSettlesMethodId(creditOrPayLaterForEdit[0].id);
+      }
+    } else {
+      setEditSettlesMethodId("");
+      if (editCategoryId === "cat-settlement") {
+        setEditCategoryId(categories[0]?.id || "cat-food");
+      }
+    }
+  };
+
+  const renderFullRowEditor = (tx: Transaction) => {
+    const handleEditKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveInlineEdit(tx);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        cancelEditing();
+      }
+    };
+
+    return (
+      <div className="sticky left-0 w-full max-w-[100cqi] p-3 sm:p-3.5 space-y-3 bg-emerald-50/55 dark:bg-white/[0.03] border-y border-emerald-500/20 dark:border-emerald-400/20">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70 dark:border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Edit3 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+              Edit transaction
+            </span>
+            <span
+              className="text-xs text-slate-500 dark:text-zinc-400 truncate max-w-[14rem]"
+              title={tx.sourceName}
+            >
+              · {tx.sourceName}
+            </span>
+            {!isNarrow && (
+              <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+                · Enter to save · Esc to cancel
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ActionButton
+              variant="glass"
+              size="sm"
+              onClick={cancelEditing}
+              title="Cancel editing (Esc)"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Cancel</span>
+            </ActionButton>
+            <ActionButton
+              variant="emerald"
+              size="sm"
+              onClick={() => saveInlineEdit(tx)}
+              title="Save changes (Enter)"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Save Changes</span>
+            </ActionButton>
+          </div>
+        </div>
+
+        <div className="fl-ledger-edit-grid">
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              Source
+            </label>
+            <input
+              type="text"
+              autoFocus
+              value={editSource}
+              onChange={(e) => setEditSource(e.target.value)}
+              onKeyDown={handleEditKeyDown}
+              aria-label="Source"
+              className="h-8 w-full px-2.5 rounded-lg orven-input text-xs font-medium"
+            />
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <div className="flex items-center justify-between gap-1.5 mb-1">
+              <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
+                Amount / Formula
+              </label>
+              {editAmountEval?.hasOperators && editAmountEval.isValid && (
+                <span className="text-[0.6875rem] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">
+                  = {formatCurrency(editAmountEval.value, tx.currency)}
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={editAmountExpr}
+              onChange={(e) => setEditAmountExpr(e.target.value)}
+              onKeyDown={handleEditKeyDown}
+              aria-label="Amount or formula"
+              className="h-8 w-full px-2.5 rounded-lg orven-input tabular-nums text-xs"
+            />
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              Date & Time
+            </label>
+            <OrvenDateTimePicker
+              size="sm"
+              value={editTimestamp}
+              onChange={setEditTimestamp}
+            />
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              Type
+            </label>
+            <OrvenSelect
+              size="sm"
+              value={editTxType}
+              onChange={handleEditTypeChange}
+              options={TX_TYPE_EDIT_OPTIONS}
+            />
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              {editTxType === "BillSettlement"
+                ? "Settles card / account"
+                : "Category"}
+            </label>
+            {editTxType === "BillSettlement" ? (
+              <OrvenSelect
+                size="sm"
+                value={editSettlesMethodId}
+                onChange={setEditSettlesMethodId}
+                options={settlesEditOptions}
+                ariaLabel="Settles card / account"
+              />
+            ) : (
+              <OrvenSelect
+                size="sm"
+                value={editCategoryId}
+                onChange={setEditCategoryId}
+                options={categoryEditOptions}
+              />
+            )}
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-3">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              {editTxType === "BillSettlement" ? "Paid from" : "Instrument"}
+            </label>
+            <OrvenSelect
+              size="sm"
+              value={editPaymentMethodId}
+              onChange={setEditPaymentMethodId}
+              options={pmEditOptions}
+              ariaLabel={
+                editTxType === "BillSettlement"
+                  ? "Paid from instrument"
+                  : "Payment instrument"
+              }
+            />
+          </div>
+
+          <div className="min-w-0 fl-ledger-edit-col-6 fl-ledger-edit-span-2-sm">
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              Description / Note
+            </label>
+            <input
+              type="text"
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              onKeyDown={handleEditKeyDown}
+              placeholder="Add description or note..."
+              aria-label="Description or note"
+              className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderSingleCellEditor = (tx: Transaction) => {
+    const handleEditKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveInlineEdit(tx);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        cancelEditing();
+      }
+    };
+
+    const fieldLabel =
+      editingField === "source"
+        ? "Edit Source"
+        : editingField === "notes"
+        ? "Edit Note"
+        : editingField === "timestamp"
+        ? "Edit Date & Time"
+        : editingField === "txType"
+        ? "Edit Type"
+        : editingField === "category"
+        ? "Edit Category"
+        : editingField === "settlesMethod"
+        ? "Edit Settled Card"
+        : editingField === "paymentMethod"
+        ? editTxType === "BillSettlement"
+          ? "Edit Paid-From"
+          : "Edit Instrument"
+        : "Edit Amount";
+
+    return (
+      <div className="sticky left-0 w-full max-w-[100cqi] px-3 sm:px-4 py-2.5 bg-emerald-50/60 dark:bg-white/[0.03] border-b border-emerald-500/20 dark:border-emerald-400/20 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2 py-1 rounded-md whitespace-nowrap shrink-0">
+            <Edit3 className="w-3 h-3" />
+            {fieldLabel}
+          </span>
+
+          {editingField === "source" && (
+            <input
+              type="text"
+              autoFocus
+              value={editSource}
+              onChange={(e) => setEditSource(e.target.value)}
+              onKeyDown={handleEditKeyDown}
+              aria-label="Edit source"
+              className="h-8 flex-1 min-w-[12rem] max-w-md px-2.5 rounded-lg orven-input text-xs font-medium"
+            />
+          )}
+
+          {editingField === "notes" && (
+            <input
+              type="text"
+              autoFocus
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              onKeyDown={handleEditKeyDown}
+              placeholder="Add description or note..."
+              aria-label="Edit description or note"
+              className="h-8 flex-1 min-w-[12rem] max-w-lg px-2.5 rounded-lg orven-input text-xs"
+            />
+          )}
+
+          {editingField === "timestamp" && (
+            <OrvenDateTimePicker
+              size="sm"
+              value={editTimestamp}
+              onChange={setEditTimestamp}
+              className="w-56"
+            />
+          )}
+
+          {editingField === "txType" && (
+            <OrvenSelect
+              size="sm"
+              value={editTxType}
+              onChange={handleEditTypeChange}
+              options={TX_TYPE_EDIT_OPTIONS}
+              className="w-44"
+            />
+          )}
+
+          {editingField === "category" && (
+            <OrvenSelect
+              size="sm"
+              value={editCategoryId}
+              onChange={setEditCategoryId}
+              options={categoryEditOptions}
+              className="w-52"
+            />
+          )}
+
+          {editingField === "settlesMethod" && (
+            <OrvenSelect
+              size="sm"
+              value={editSettlesMethodId}
+              onChange={setEditSettlesMethodId}
+              options={settlesEditOptions}
+              ariaLabel="Settles card / account"
+              className="w-56"
+            />
+          )}
+
+          {editingField === "paymentMethod" && (
+            <OrvenSelect
+              size="sm"
+              value={editPaymentMethodId}
+              onChange={setEditPaymentMethodId}
+              options={pmEditOptions}
+              className="w-56"
+            />
+          )}
+
+          {editingField === "amount" && (
+            <div className="inline-flex items-center gap-2">
+              <input
+                type="text"
+                autoFocus
+                value={editAmountExpr}
+                onChange={(e) => setEditAmountExpr(e.target.value)}
+                onKeyDown={handleEditKeyDown}
+                aria-label="Edit amount or formula"
+                className="h-8 w-40 px-2.5 rounded-lg orven-input tabular-nums text-xs"
+              />
+              {editAmountEval?.hasOperators && editAmountEval.isValid && (
+                <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                  = {formatCurrency(editAmountEval.value, tx.currency)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <ActionButton
+            variant="ghost"
+            size="sm"
+            onClick={() => setEditingField("full")}
+            title="Expand to edit all fields of this transaction"
+          >
+            <span>Edit all</span>
+          </ActionButton>
+          <ActionButton
+            variant="glass"
+            size="sm"
+            onClick={cancelEditing}
+            title="Cancel (Esc)"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Cancel</span>
+          </ActionButton>
+          <ActionButton
+            variant="emerald"
+            size="sm"
+            onClick={() => saveInlineEdit(tx)}
+            title="Save change (Enter)"
+          >
+            <Check className="w-3.5 h-3.5" />
+            <span>Save</span>
+          </ActionButton>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="fl-stack">
       {/* 1. Remind & Confirm Due Subscriptions Banner */}
@@ -853,7 +1233,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               · {transactions.length}{" "}
               {transactions.length === 1 ? "entry" : "entries"} shown
             </span>
-            {!isMedium && (
+            {!isNarrow && (
               <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 whitespace-nowrap">
                 · Double-click any cell to edit · Right-click for actions
               </span>
@@ -1089,10 +1469,10 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         )}
       </div>
 
-      {/* 4. Ledger Table (Desktop) / Compact Responsive Card-List (Narrow Workspaces) */}
+      {/* 4. Ledger Table (Desktop / Condensed Medium) & Compact Responsive Card-List (Narrow Workspaces) */}
       <SurfaceCard noPadding className="overflow-hidden">
         {isNarrow ? (
-          <div className="divide-y divide-slate-200/60 dark:divide-white/[0.045]">
+          <div className="fl-ledger-scroll divide-y divide-slate-200/60 dark:divide-white/[0.045]">
             {selectionMode && paginatedTransactions.length > 0 && (
               <div className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 bg-slate-50/70 dark:bg-white/[0.015]">
                 <label className="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -1132,6 +1512,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                   : null;
 
                 const isEditingRow = editingId === tx.id;
+                const isFullEdit = isEditingRow && editingField === "full";
                 const isSelected = selectedIds.includes(tx.id);
                 const dt = formatDateTimeDisplay(tx.timestamp);
                 const isAgentCreated = tx.createdBy?.startsWith("agent:");
@@ -1143,16 +1524,6 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     : tx.txType === "BillSettlement"
                     ? "sky"
                     : "amber";
-
-                const handleEditKeyDown = (e: React.KeyboardEvent) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    saveInlineEdit(tx);
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    cancelEditing();
-                  }
-                };
 
                 return (
                   <React.Fragment key={tx.id}>
@@ -1180,347 +1551,183 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       </div>
                     )}
 
-                    {isEditingRow ? (
-                      <div className="p-3.5 bg-emerald-50/50 dark:bg-white/[0.025] space-y-2.5">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {(editingField === "full" ||
-                            editingField === "source") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Source
-                              </label>
-                              <input
-                                type="text"
-                                autoFocus={
-                                  editingField === "source" ||
-                                  editingField === "full"
-                                }
-                                value={editSource}
-                                onChange={(e) => setEditSource(e.target.value)}
-                                onKeyDown={handleEditKeyDown}
-                                className="h-8 w-full px-2.5 rounded-lg orven-input text-xs font-medium"
-                              />
-                            </div>
-                          )}
-
-                          {(editingField === "full" ||
-                            editingField === "amount") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Amount / Formula
-                              </label>
-                              <input
-                                type="text"
-                                autoFocus={editingField === "amount"}
-                                value={editAmountExpr}
-                                onChange={(e) =>
-                                  setEditAmountExpr(e.target.value)
-                                }
-                                onKeyDown={handleEditKeyDown}
-                                className="h-8 w-full px-2.5 rounded-lg orven-input tabular-nums text-xs"
-                              />
-                            </div>
-                          )}
-
-                          {(editingField === "full" ||
-                            editingField === "notes") && (
-                            <div className="min-w-0 sm:col-span-2">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Note
-                              </label>
-                              <input
-                                type="text"
-                                autoFocus={editingField === "notes"}
-                                value={editNotes}
-                                onChange={(e) => setEditNotes(e.target.value)}
-                                onKeyDown={handleEditKeyDown}
-                                placeholder="Add description or note..."
-                                className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
-                              />
-                            </div>
-                          )}
-
-                          {(editingField === "full" ||
-                            editingField === "timestamp") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Date & Time
-                              </label>
-                              <OrvenDateTimePicker
-                                size="sm"
-                                value={editTimestamp}
-                                onChange={setEditTimestamp}
-                              />
-                            </div>
-                          )}
-
-                          {(editingField === "full" ||
-                            editingField === "txType") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                Type
-                              </label>
-                              <OrvenSelect
-                                size="sm"
-                                value={editTxType}
-                                onChange={(val) => {
-                                  const nextType = val as TransactionType;
-                                  setEditTxType(nextType);
-                                  if (nextType === "BillSettlement") {
-                                    setEditCategoryId("cat-settlement");
-                                    if (
-                                      !editSettlesMethodId &&
-                                      creditOrPayLaterForEdit.length > 0
-                                    ) {
-                                      setEditSettlesMethodId(
-                                        creditOrPayLaterForEdit[0].id
-                                      );
-                                    }
-                                  } else {
-                                    setEditSettlesMethodId("");
-                                    if (editCategoryId === "cat-settlement") {
-                                      setEditCategoryId(
-                                        categories[0]?.id || "cat-food"
-                                      );
-                                    }
-                                  }
-                                }}
-                                options={TX_TYPE_EDIT_OPTIONS}
-                              />
-                            </div>
-                          )}
-
-                          {(editingField === "full" ||
-                            editingField === "category" ||
-                            editingField === "settlesMethod") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                {editTxType === "BillSettlement"
-                                  ? "Settles card / account"
-                                  : "Category"}
-                              </label>
-                              {editTxType === "BillSettlement" ? (
-                                <OrvenSelect
-                                  size="sm"
-                                  value={editSettlesMethodId}
-                                  onChange={setEditSettlesMethodId}
-                                  options={settlesEditOptions}
-                                />
-                              ) : (
-                                <OrvenSelect
-                                  size="sm"
-                                  value={editCategoryId}
-                                  onChange={setEditCategoryId}
-                                  options={categoryEditOptions}
+                    {isFullEdit ? (
+                      renderFullRowEditor(tx)
+                    ) : (
+                      <>
+                        <div
+                          onContextMenu={(e) =>
+                            handleCellContextMenu(e, tx, "source")
+                          }
+                          onDoubleClick={() => startEditing(tx, "full")}
+                          className={`px-3.5 py-2.5 space-y-1.5 transition-colors ${
+                            isEditingRow
+                              ? "bg-emerald-50/45 dark:bg-white/[0.03]"
+                              : isSelected
+                              ? "bg-emerald-500/[0.06] dark:bg-emerald-500/[0.07]"
+                              : "hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                              {selectionMode && (
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {}}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleSelectRow(tx.id, e.shiftKey);
+                                  }}
+                                  aria-label={`Select ${tx.sourceName}`}
+                                  className="rounded accent-emerald-500 cursor-pointer mt-1 shrink-0"
                                 />
                               )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className="font-semibold text-sm text-slate-900 dark:text-white truncate"
+                                    title={tx.sourceName}
+                                  >
+                                    {tx.sourceName}
+                                  </span>
+                                  {tx.subscriptionId && (
+                                    <Repeat
+                                      className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                                    />
+                                  )}
+                                  {isAgentCreated && (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium shrink-0">
+                                      <Bot className="w-3 h-3" />
+                                      {tx.createdBy.replace("agent:", "")}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          )}
 
-                          {(editingField === "full" ||
-                            editingField === "paymentMethod") && (
-                            <div className="min-w-0">
-                              <label className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                                {editTxType === "BillSettlement"
-                                  ? "Paid from"
-                                  : "Instrument"}
-                              </label>
-                              <OrvenSelect
-                                size="sm"
-                                value={editPaymentMethodId}
-                                onChange={setEditPaymentMethodId}
-                                options={pmEditOptions}
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center justify-end gap-1.5">
-                          <ActionButton
-                            variant="glass"
-                            size="sm"
-                            onClick={cancelEditing}
-                          >
-                            Cancel
-                          </ActionButton>
-                          <ActionButton
-                            variant="emerald"
-                            size="sm"
-                            onClick={() => saveInlineEdit(tx)}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Save</span>
-                          </ActionButton>
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        onContextMenu={(e) =>
-                          handleCellContextMenu(e, tx, "source")
-                        }
-                        onDoubleClick={() => startEditing(tx, "full")}
-                        className={`px-3.5 py-2.5 space-y-1.5 transition-colors ${
-                          isSelected
-                            ? "bg-emerald-500/[0.06] dark:bg-emerald-500/[0.07]"
-                            : "hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="flex items-start gap-2 min-w-0 flex-1">
-                            {selectionMode && (
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}}
+                            <div className="flex items-start gap-1.5 shrink-0">
+                              <div
+                                className="text-right shrink-0"
+                                onContextMenu={(e) =>
+                                  handleCellContextMenu(e, tx, "amount")
+                                }
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  startEditing(tx, "amount");
+                                }}
+                              >
+                                <div
+                                  className={`tabular-nums text-sm font-semibold whitespace-nowrap ${
+                                    tx.txType === "Income" ||
+                                    tx.txType === "OtherIn"
+                                      ? "text-emerald-600 dark:text-emerald-400"
+                                      : tx.txType === "BillSettlement"
+                                      ? "text-sky-600 dark:text-sky-400"
+                                      : "text-slate-900 dark:text-white"
+                                  }`}
+                                >
+                                  {tx.txType === "Income" ||
+                                  tx.txType === "OtherIn"
+                                    ? "+"
+                                    : ""}
+                                  {formatCurrency(tx.amount, tx.currency)}
+                                </div>
+                                {tx.rawExpression && (
+                                  <div className="mt-0.5 flex justify-end">
+                                    <FormulaBadge expression={tx.rawExpression} />
+                                  </div>
+                                )}
+                              </div>
+                              <IconActionButton
+                                size="xs"
+                                variant="ghost"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  toggleSelectRow(tx.id, e.shiftKey);
+                                  handleCellContextMenu(e, tx, "source");
                                 }}
-                                aria-label={`Select ${tx.sourceName}`}
-                                className="rounded accent-emerald-500 cursor-pointer mt-1 shrink-0"
-                              />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span
-                                  className="font-semibold text-sm text-slate-900 dark:text-white truncate"
-                                  title={tx.sourceName}
-                                >
-                                  {tx.sourceName}
-                                </span>
-                                {tx.subscriptionId && (
-                                  <Repeat
-                                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                                  />
-                                )}
-                                {isAgentCreated && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium shrink-0">
-                                    <Bot className="w-3 h-3" />
-                                    {tx.createdBy.replace("agent:", "")}
-                                  </span>
-                                )}
-                              </div>
+                                title="Transaction actions"
+                                aria-label={`Actions for ${tx.sourceName}`}
+                              >
+                                <MoreHorizontal className="w-3.5 h-3.5" />
+                              </IconActionButton>
                             </div>
                           </div>
 
-                          <div className="flex items-start gap-1.5 shrink-0">
-                          <div
-                            className="text-right shrink-0"
-                            onContextMenu={(e) =>
-                              handleCellContextMenu(e, tx, "amount")
-                            }
-                            onDoubleClick={(e) => {
-                              e.stopPropagation();
-                              startEditing(tx, "amount");
-                            }}
-                          >
-                            <div
-                              className={`tabular-nums text-sm font-semibold whitespace-nowrap ${
-                                tx.txType === "Income" ||
-                                tx.txType === "OtherIn"
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : tx.txType === "BillSettlement"
-                                  ? "text-sky-600 dark:text-sky-400"
-                                  : "text-slate-900 dark:text-white"
-                              }`}
-                            >
-                              {tx.txType === "Income" || tx.txType === "OtherIn"
-                                ? "+"
-                                : ""}
-                              {formatCurrency(tx.amount, tx.currency)}
-                            </div>
-                            {tx.rawExpression && (
-                              <div className="mt-0.5 flex justify-end">
-                                <FormulaBadge expression={tx.rawExpression} />
-                              </div>
-                            )}
-                          </div>
-                          <IconActionButton
-                            size="xs"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCellContextMenu(e, tx, "source");
-                            }}
-                            title="Transaction actions"
-                            aria-label={`Actions for ${tx.sourceName}`}
-                          >
-                            <MoreHorizontal className="w-3.5 h-3.5" />
-                          </IconActionButton>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.6875rem] text-slate-500 dark:text-zinc-400">
-                          <span
-                            onContextMenu={(e) =>
-                              handleCellContextMenu(e, tx, "txType")
-                            }
-                          >
-                            <StatusPill tone={pillTone} dot>
-                              {tx.txType === "BillSettlement"
-                                ? "Settlement"
-                                : tx.txType === "OtherIn"
-                                ? "Other In"
-                                : tx.txType === "OtherOut"
-                                ? "Other Out"
-                                : tx.txType}
-                            </StatusPill>
-                          </span>
-
-                          <span
-                            onContextMenu={(e) =>
-                              handleCellContextMenu(e, tx, "category")
-                            }
-                            className="inline-flex items-center gap-1.5 text-slate-700 dark:text-zinc-300 font-medium"
-                          >
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                             <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{
-                                backgroundColor: tx.categoryColor || "#22c55e",
-                              }}
-                            />
-                            {tx.categoryName}
-                          </span>
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "txType")
+                              }
+                            >
+                              <StatusPill tone={pillTone} dot>
+                                {tx.txType === "BillSettlement"
+                                  ? "Settlement"
+                                  : tx.txType === "OtherIn"
+                                  ? "Other In"
+                                  : tx.txType === "OtherOut"
+                                  ? "Other Out"
+                                  : tx.txType}
+                              </StatusPill>
+                            </span>
 
-                          <span
-                            onContextMenu={(e) =>
-                              handleCellContextMenu(e, tx, "instrument")
-                            }
-                            className="inline-flex items-center gap-1"
-                          >
-                            <CreditCard className="w-3 h-3 text-slate-400 dark:text-zinc-500 shrink-0" />
-                            <span>{tx.paymentMethodName}</span>
-                            {tx.settlesMethodName && (
-                              <span className="text-sky-600 dark:text-sky-400 font-medium">
-                                → {tx.settlesMethodName}
-                              </span>
-                            )}
-                          </span>
+                            <span
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "category")
+                              }
+                              className="inline-flex items-center gap-1.5 text-slate-700 dark:text-zinc-300 font-medium"
+                            >
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor:
+                                    tx.categoryColor || "#22c55e",
+                                }}
+                              />
+                              {tx.categoryName}
+                            </span>
 
-                          <span
-                            onContextMenu={(e) =>
-                              handleCellContextMenu(e, tx, "timestamp")
-                            }
-                            className="inline-flex items-center gap-1 tabular-nums text-slate-400 dark:text-zinc-500 ml-auto"
-                          >
-                            <Clock className="w-3 h-3 shrink-0" />
-                            {groupByDate
-                              ? dt.timeLabel || dt.dateLabel
-                              : `${dt.dateLabel}${
-                                  dt.timeLabel ? ` · ${dt.timeLabel}` : ""
-                                }`}
-                          </span>
-                        </div>
+                            <span
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "instrument")
+                              }
+                              className="inline-flex items-center gap-1"
+                            >
+                              <CreditCard className="w-3 h-3 text-slate-400 dark:text-zinc-500 shrink-0" />
+                              <span>{tx.paymentMethodName}</span>
+                              {tx.settlesMethodName && (
+                                <span className="text-sky-600 dark:text-sky-400 font-medium">
+                                  → {tx.settlesMethodName}
+                                </span>
+                              )}
+                            </span>
 
-                        {tx.notes && (
-                          <div
-                            className="text-xs text-slate-400 dark:text-zinc-500 truncate"
-                            title={tx.notes}
-                          >
-                            {tx.notes}
+                            <span
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "timestamp")
+                              }
+                              className="inline-flex items-center gap-1 tabular-nums text-slate-400 dark:text-zinc-500 ml-auto"
+                            >
+                              <Clock className="w-3 h-3 shrink-0" />
+                              {groupByDate
+                                ? dt.timeLabel || dt.dateLabel
+                                : `${dt.dateLabel}${
+                                    dt.timeLabel ? ` · ${dt.timeLabel}` : ""
+                                  }`}
+                            </span>
                           </div>
-                        )}
-                      </div>
+
+                          {tx.notes && (
+                            <div
+                              className="text-xs text-slate-400 dark:text-zinc-500 truncate"
+                              title={tx.notes}
+                            >
+                              {tx.notes}
+                            </div>
+                          )}
+                        </div>
+                        {isEditingRow && renderSingleCellEditor(tx)}
+                      </>
                     )}
                   </React.Fragment>
                 );
@@ -1528,12 +1735,56 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             )}
           </div>
         ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div
+          className="fl-ledger-scroll overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Transactions ledger"
+        >
+          <table className="fl-ledger-table w-full table-fixed text-left border-collapse">
+            <colgroup>
+              {selectionMode && (
+                <col className={isWideTable ? "w-10" : "w-9"} />
+              )}
+              <col />
+              {isCondensedTable ? (
+                <>
+                  <col className="w-[7.25rem]" />
+                  <col className="w-[12.25rem]" />
+                  <col className="w-[7.25rem]" />
+                </>
+              ) : (
+                <>
+                  <col
+                    className={
+                      groupByDate
+                        ? isWideTable
+                          ? "w-[7rem]"
+                          : "w-[6.25rem]"
+                        : isWideTable
+                        ? "w-[8.5rem]"
+                        : "w-[7.25rem]"
+                    }
+                  />
+                  <col
+                    className={isWideTable ? "w-[7.25rem]" : "w-[6.5rem]"}
+                  />
+                  <col
+                    className={isWideTable ? "w-[11.75rem]" : "w-[10.5rem]"}
+                  />
+                  <col
+                    className={isWideTable ? "w-[13.75rem]" : "w-[11.75rem]"}
+                  />
+                  <col
+                    className={isWideTable ? "w-[8.75rem]" : "w-[7.75rem]"}
+                  />
+                </>
+              )}
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-200/80 dark:border-white/[0.055] text-xs font-medium text-slate-400 dark:text-zinc-500">
                 {selectionMode && (
-                  <th className="fl-cell w-9">
+                  <th className="fl-cell">
                     <input
                       type="checkbox"
                       checked={allPageSelected}
@@ -1557,49 +1808,103 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     {renderSortIcon("sourceName")}
                   </button>
                 </th>
-                <th className="fl-cell whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("timestamp")}
-                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
-                      sortField === "timestamp"
-                        ? "text-slate-800 dark:text-zinc-200"
-                        : ""
-                    }`}
-                  >
-                    <span>{groupByDate ? "Time" : "Date & Time"}</span>
-                    {renderSortIcon("timestamp")}
-                  </button>
-                </th>
-                <th className="fl-cell whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("txType")}
-                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
-                      sortField === "txType"
-                        ? "text-slate-800 dark:text-zinc-200"
-                        : ""
-                    }`}
-                  >
-                    <span>Type</span>
-                    {renderSortIcon("txType")}
-                  </button>
-                </th>
-                <th className="fl-cell whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("categoryName")}
-                    className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
-                      sortField === "categoryName"
-                        ? "text-slate-800 dark:text-zinc-200"
-                        : ""
-                    }`}
-                  >
-                    <span>Category</span>
-                    {renderSortIcon("categoryName")}
-                  </button>
-                </th>
-                <th className="fl-cell whitespace-nowrap">Instrument</th>
+                {isCondensedTable ? (
+                  <>
+                    <th className="fl-cell whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("txType")}
+                          className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-0.5 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                            sortField === "txType"
+                              ? "text-slate-800 dark:text-zinc-200"
+                              : ""
+                          }`}
+                        >
+                          <span>Type</span>
+                          {sortField === "txType" && renderSortIcon("txType")}
+                        </button>
+                        <span className="opacity-40">/</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("timestamp")}
+                          className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-0.5 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                            sortField === "timestamp"
+                              ? "text-slate-800 dark:text-zinc-200"
+                              : ""
+                          }`}
+                        >
+                          <span>{groupByDate ? "Time" : "Date"}</span>
+                          {renderSortIcon("timestamp")}
+                        </button>
+                      </div>
+                    </th>
+                    <th className="fl-cell whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("categoryName")}
+                          className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                            sortField === "categoryName"
+                              ? "text-slate-800 dark:text-zinc-200"
+                              : ""
+                          }`}
+                        >
+                          <span>Category</span>
+                          {renderSortIcon("categoryName")}
+                        </button>
+                        <span className="opacity-40">/</span>
+                        <span className="font-normal opacity-80">Instrument</span>
+                      </div>
+                    </th>
+                  </>
+                ) : (
+                  <>
+                    <th className="fl-cell whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("timestamp")}
+                        className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                          sortField === "timestamp"
+                            ? "text-slate-800 dark:text-zinc-200"
+                            : ""
+                        }`}
+                      >
+                        <span>{groupByDate ? "Time" : "Date & Time"}</span>
+                        {renderSortIcon("timestamp")}
+                      </button>
+                    </th>
+                    <th className="fl-cell whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("txType")}
+                        className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                          sortField === "txType"
+                            ? "text-slate-800 dark:text-zinc-200"
+                            : ""
+                        }`}
+                      >
+                        <span>Type</span>
+                        {renderSortIcon("txType")}
+                      </button>
+                    </th>
+                    <th className="fl-cell whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("categoryName")}
+                        className={`group/sort hover:text-slate-900 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-900/35 dark:focus-visible:ring-white/35 ${
+                          sortField === "categoryName"
+                            ? "text-slate-800 dark:text-zinc-200"
+                            : ""
+                        }`}
+                      >
+                        <span>Category</span>
+                        {renderSortIcon("categoryName")}
+                      </button>
+                    </th>
+                    <th className="fl-cell whitespace-nowrap">Instrument</th>
+                  </>
+                )}
                 <th className="fl-cell text-right whitespace-nowrap">
                   <button
                     type="button"
@@ -1620,7 +1925,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               {paginatedTransactions.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={selectionMode ? 7 : 6}
+                    colSpan={tableColCount}
                     className="py-16 text-center text-slate-400 dark:text-zinc-500"
                   >
                     <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
@@ -1658,26 +1963,35 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                         className="bg-slate-50/90 dark:bg-white/[0.02]"
                       >
                         <td
-                          colSpan={selectionMode ? 7 : 6}
-                          className="px-4 py-1.5 text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400"
+                          colSpan={tableColCount}
+                          className="px-3.5 py-1.5 text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400"
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                             <span className="font-semibold text-slate-700 dark:text-zinc-300">
                               {formatDateGroupHeader(dateKey)}
                             </span>
-                            <span className="tabular-nums flex items-center gap-2 text-slate-400 dark:text-zinc-500">
+                            <span className="tabular-nums flex flex-wrap items-center gap-x-2 text-slate-400 dark:text-zinc-500">
                               <span>
                                 {groupStat.count}{" "}
                                 {groupStat.count === 1 ? "entry" : "entries"}
                               </span>
                               {groupStat.expense > 0 && (
                                 <span className="text-slate-600 dark:text-zinc-300 font-medium">
-                                  · {formatCurrency(groupStat.expense, defaultCurrency)} spent
+                                  ·{" "}
+                                  {formatCurrency(
+                                    groupStat.expense,
+                                    defaultCurrency
+                                  )}{" "}
+                                  spent
                                 </span>
                               )}
                               {groupStat.income > 0 && (
                                 <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                                  · +{formatCurrency(groupStat.income, defaultCurrency)}
+                                  · +
+                                  {formatCurrency(
+                                    groupStat.income,
+                                    defaultCurrency
+                                  )}
                                 </span>
                               )}
                             </span>
@@ -1686,172 +2000,15 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       </tr>
                     ) : null;
 
-                  const handleEditKeyDown = (e: React.KeyboardEvent) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      saveInlineEdit(tx);
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      cancelEditing();
-                    }
-                  };
-
                   if (isFullEdit) {
                     return (
                       <React.Fragment key={tx.id}>
                         {renderDateDividerRow()}
-                        <tr className="bg-emerald-50/50 dark:bg-white/[0.025] align-top">
-                          {selectionMode && (
-                            <td className="fl-cell">
-                              <input
-                                type="checkbox"
-                                checked={isSelected}
-                                onChange={() => {}}
-                                onClick={(e) =>
-                                  toggleSelectRow(tx.id, e.shiftKey)
-                                }
-                                className="rounded accent-emerald-500 cursor-pointer mt-2"
-                              />
-                            </td>
-                          )}
-                        <td className="fl-cell">
-                          <input
-                            type="text"
-                            autoFocus
-                            value={editSource}
-                            onChange={(e) => setEditSource(e.target.value)}
-                            onKeyDown={handleEditKeyDown}
-                            aria-label="Source"
-                            className="h-8 w-full min-w-[10rem] px-2.5 rounded-lg orven-input text-xs mb-1"
-                          />
-                          <input
-                            type="text"
-                            value={editNotes}
-                            onChange={(e) => setEditNotes(e.target.value)}
-                            onKeyDown={handleEditKeyDown}
-                            placeholder="Note..."
-                            className="h-8 w-full px-2.5 rounded-lg orven-input text-xs"
-                          />
-                        </td>
-                        <td className="fl-cell">
-                          <OrvenDateTimePicker
-                            size="sm"
-                            value={editTimestamp}
-                            onChange={setEditTimestamp}
-                            className="w-48"
-                          />
-                        </td>
-                        <td className="fl-cell">
-                          <OrvenSelect
-                            size="sm"
-                            value={editTxType}
-                            onChange={(val) => {
-                              const nextType = val as TransactionType;
-                              setEditTxType(nextType);
-                              if (nextType === "BillSettlement") {
-                                setEditCategoryId("cat-settlement");
-                                if (
-                                  !editSettlesMethodId &&
-                                  creditOrPayLaterForEdit.length > 0
-                                ) {
-                                  setEditSettlesMethodId(
-                                    creditOrPayLaterForEdit[0].id
-                                  );
-                                }
-                              } else {
-                                setEditSettlesMethodId("");
-                                if (editCategoryId === "cat-settlement") {
-                                  setEditCategoryId(
-                                    categories[0]?.id || "cat-food"
-                                  );
-                                }
-                              }
-                            }}
-                            options={TX_TYPE_EDIT_OPTIONS}
-                            className="w-32"
-                          />
-                        </td>
-                        <td className="fl-cell">
-                          {editTxType === "BillSettlement" ? (
-                            <div className="space-y-1">
-                              <span className="block text-[0.625rem] font-medium text-sky-600 dark:text-sky-400">
-                                Settles card / account
-                              </span>
-                              <OrvenSelect
-                                size="sm"
-                                value={editSettlesMethodId}
-                                onChange={setEditSettlesMethodId}
-                                options={settlesEditOptions}
-                                ariaLabel="Settles card / account"
-                                className="w-40"
-                              />
-                            </div>
-                          ) : (
-                            <OrvenSelect
-                              size="sm"
-                              value={editCategoryId}
-                              onChange={setEditCategoryId}
-                              options={categoryEditOptions}
-                              className="w-36"
-                            />
-                          )}
-                        </td>
-                        <td className="fl-cell">
-                          {editTxType === "BillSettlement" ? (
-                            <div className="space-y-1">
-                              <span className="block text-[0.625rem] font-medium text-slate-500 dark:text-zinc-400">
-                                Paid from
-                              </span>
-                              <OrvenSelect
-                                size="sm"
-                                value={editPaymentMethodId}
-                                onChange={setEditPaymentMethodId}
-                                options={pmEditOptions}
-                                ariaLabel="Paid from instrument"
-                                className="w-40"
-                              />
-                            </div>
-                          ) : (
-                            <OrvenSelect
-                              size="sm"
-                              value={editPaymentMethodId}
-                              onChange={setEditPaymentMethodId}
-                              options={pmEditOptions}
-                              className="w-36"
-                            />
-                          )}
-                        </td>
-                        <td className="fl-cell text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <input
-                              type="text"
-                              value={editAmountExpr}
-                              onChange={(e) => setEditAmountExpr(e.target.value)}
-                              onKeyDown={handleEditKeyDown}
-                              aria-label="Amount"
-                              className="h-8 w-28 px-2.5 rounded-lg orven-input tabular-nums text-xs text-right"
-                            />
-                            <IconActionButton
-                              variant="emerald"
-                              size="md"
-                              onClick={() => saveInlineEdit(tx)}
-                              title="Save changes (Enter)"
-                              aria-label="Save changes"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </IconActionButton>
-                            <IconActionButton
-                              variant="glass"
-                              size="md"
-                              onClick={cancelEditing}
-                              title="Cancel editing (Esc)"
-                              aria-label="Cancel editing"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </IconActionButton>
-                          </div>
-                        </td>
-                      </tr>
+                        <tr>
+                          <td colSpan={tableColCount} className="p-0">
+                            {renderFullRowEditor(tx)}
+                          </td>
+                        </tr>
                       </React.Fragment>
                     );
                   }
@@ -1865,28 +2022,9 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       ? "sky"
                       : "amber";
 
-                  const renderInlineSaveCancel = () => (
-                    <div className="inline-flex items-center gap-1 shrink-0">
-                      <IconActionButton
-                        variant="emerald"
-                        size="md"
-                        onClick={() => saveInlineEdit(tx)}
-                        title="Save (Enter)"
-                        aria-label="Save field"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </IconActionButton>
-                      <IconActionButton
-                        variant="glass"
-                        size="md"
-                        onClick={cancelEditing}
-                        title="Cancel (Esc)"
-                        aria-label="Cancel edit"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </IconActionButton>
-                    </div>
-                  );
+                  const instrumentTooltip = tx.settlesMethodName
+                    ? `${tx.paymentMethodName} → ${tx.settlesMethodName}`
+                    : tx.paymentMethodName;
 
                   return (
                     <React.Fragment key={tx.id}>
@@ -1894,7 +2032,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       <tr
                         className={`${
                           isEditingRow
-                            ? "bg-emerald-50/40 dark:bg-white/[0.03]"
+                            ? "bg-emerald-50/45 dark:bg-white/[0.03]"
                             : isSelected
                             ? "bg-emerald-500/[0.06] dark:bg-emerald-500/[0.07]"
                             : "hover:bg-slate-50/80 dark:hover:bg-white/[0.02]"
@@ -1923,326 +2061,354 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
 
                         {/* 1. Primary Title + Subtext */}
                         <td
-                          className="fl-cell max-w-[26rem]"
+                          className={`fl-cell min-w-0 ${
+                            isEditingRow &&
+                            (editingField === "source" ||
+                              editingField === "notes")
+                              ? "bg-emerald-500/[0.06]"
+                              : ""
+                          }`}
                           onContextMenu={(e) =>
                             handleCellContextMenu(e, tx, "source")
                           }
-                          onDoubleClick={() => {
-                            if (!isEditingRow) startEditing(tx, "source");
-                          }}
+                          onDoubleClick={() => startEditing(tx, "source")}
                         >
-                          {isEditingRow && editingField === "source" ? (
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editSource}
-                                onChange={(e) => setEditSource(e.target.value)}
-                                onKeyDown={handleEditKeyDown}
-                                aria-label="Edit source"
-                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs font-medium"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="font-semibold text-slate-900 dark:text-white truncate"
+                              title={`${tx.sourceName} (Double-click to edit)`}
+                            >
+                              {tx.sourceName}
+                            </span>
+                            {tx.subscriptionId && (
                               <span
-                                className="font-semibold text-slate-900 dark:text-white truncate"
-                                title={`${tx.sourceName} (Double-click to edit)`}
+                                title="Recurring subscription"
+                                className="text-emerald-600 dark:text-emerald-400 shrink-0"
                               >
-                                {tx.sourceName}
+                                <Repeat className="w-3.5 h-3.5" />
                               </span>
-                              {tx.subscriptionId && (
-                                <span
-                                  title="Recurring subscription"
-                                  className="text-emerald-600 dark:text-emerald-400 shrink-0"
-                                >
-                                  <Repeat className="w-3.5 h-3.5" />
-                                </span>
-                              )}
-                              {isAgentCreated && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium whitespace-nowrap shrink-0">
-                                  <Bot className="w-3 h-3" />
-                                  {tx.createdBy.replace("agent:", "")}
-                                </span>
-                              )}
-                            </div>
-                          )}
+                            )}
+                            {isAgentCreated && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[0.625rem] font-medium whitespace-nowrap shrink-0">
+                                <Bot className="w-3 h-3" />
+                                {tx.createdBy.replace("agent:", "")}
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              startEditing(tx, "notes");
+                            }}
+                            className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 truncate"
+                            title={
+                              tx.notes ||
+                              `${tx.categoryName} · ${tx.paymentMethodName}`
+                            }
+                          >
+                            {tx.notes ||
+                              `${tx.categoryName} · ${tx.paymentMethodName}`}
+                          </div>
+                        </td>
 
-                          {isEditingRow && editingField === "notes" ? (
-                            <div className="flex items-center gap-1.5 mt-1">
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editNotes}
-                                onChange={(e) => setEditNotes(e.target.value)}
-                                onKeyDown={handleEditKeyDown}
-                                placeholder="Add description or note..."
-                                aria-label="Edit description or note"
-                                className="h-8 flex-1 min-w-[10rem] px-2.5 rounded-lg orven-input text-xs"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : (
-                            <div
-                              onDoubleClick={(e) => {
-                                e.stopPropagation();
-                                if (!isEditingRow) startEditing(tx, "notes");
-                              }}
-                              className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5 truncate"
-                              title={
-                                tx.notes ||
-                                `${tx.categoryName} · ${tx.paymentMethodName}`
+                        {isCondensedTable ? (
+                          <>
+                            {/* 2 (Condensed): Type + Time */}
+                            <td
+                              className={`fl-cell min-w-0 ${
+                                isEditingRow &&
+                                (editingField === "txType" ||
+                                  editingField === "timestamp")
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
+                              }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "txType")
+                              }
+                              onDoubleClick={() => startEditing(tx, "txType")}
+                            >
+                              <div className="flex flex-col items-start gap-1 min-w-0">
+                                <StatusPill tone={pillTone} dot>
+                                  {tx.txType === "BillSettlement"
+                                    ? "Settlement"
+                                    : tx.txType === "OtherIn"
+                                    ? "Other In"
+                                    : tx.txType === "OtherOut"
+                                    ? "Other Out"
+                                    : tx.txType}
+                                </StatusPill>
+                                <div
+                                  onContextMenu={(e) => {
+                                    e.stopPropagation();
+                                    handleCellContextMenu(e, tx, "timestamp");
+                                  }}
+                                  onDoubleClick={(e) => {
+                                    e.stopPropagation();
+                                    startEditing(tx, "timestamp");
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[0.6875rem] tabular-nums text-slate-500 dark:text-zinc-400 max-w-full truncate"
+                                  title={`${dt.dateLabel}${
+                                    dt.timeLabel ? ` at ${dt.timeLabel}` : ""
+                                  }`}
+                                >
+                                  <Clock className="w-3 h-3 text-slate-400 dark:text-zinc-500 shrink-0" />
+                                  <span className="truncate">
+                                    {groupByDate
+                                      ? dt.timeLabel || dt.dateLabel
+                                      : `${dt.dateLabel}${
+                                          dt.timeLabel
+                                            ? ` · ${dt.timeLabel}`
+                                            : ""
+                                        }`}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 3 (Condensed): Category + Instrument */}
+                            <td
+                              className={`fl-cell min-w-0 ${
+                                isEditingRow &&
+                                (editingField === "category" ||
+                                  editingField === "settlesMethod" ||
+                                  editingField === "paymentMethod")
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
+                              }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "category")
+                              }
+                              onDoubleClick={() =>
+                                startEditing(
+                                  tx,
+                                  tx.txType === "BillSettlement"
+                                    ? "settlesMethod"
+                                    : "category"
+                                )
                               }
                             >
-                              {tx.notes ||
-                                `${tx.categoryName} · ${tx.paymentMethodName}`}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* 2. Clock Icon + Date & Time (Time-only when grouped by Date) */}
-                        <td
-                          className="fl-cell whitespace-nowrap tabular-nums text-slate-600 dark:text-zinc-300"
-                          onContextMenu={(e) =>
-                            handleCellContextMenu(e, tx, "timestamp")
-                          }
-                          onDoubleClick={() => {
-                            if (!isEditingRow) startEditing(tx, "timestamp");
-                          }}
-                        >
-                          {isEditingRow && editingField === "timestamp" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <OrvenDateTimePicker
-                                size="sm"
-                                value={editTimestamp}
-                                onChange={setEditTimestamp}
-                                className="w-48"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : groupByDate ? (
-                            <div
-                              className="inline-flex items-center gap-1.5 text-slate-500 dark:text-zinc-400"
-                              title={`${dt.dateLabel}${
-                                dt.timeLabel ? ` at ${dt.timeLabel}` : ""
+                              <div className="space-y-0.5 min-w-0">
+                                <div
+                                  className="flex items-center gap-1.5 text-slate-700 dark:text-zinc-200 font-medium min-w-0"
+                                  title={tx.categoryName}
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{
+                                      backgroundColor:
+                                        tx.categoryColor || "#22c55e",
+                                    }}
+                                  />
+                                  <span className="truncate">
+                                    {tx.categoryName}
+                                  </span>
+                                </div>
+                                <div
+                                  onContextMenu={(e) => {
+                                    e.stopPropagation();
+                                    handleCellContextMenu(e, tx, "instrument");
+                                  }}
+                                  onDoubleClick={(e) => {
+                                    e.stopPropagation();
+                                    startEditing(tx, "paymentMethod");
+                                  }}
+                                  className="flex items-center gap-1 text-xs text-slate-500 dark:text-zinc-400 min-w-0"
+                                  title={instrumentTooltip}
+                                >
+                                  <CreditCard className="w-3 h-3 text-slate-400 dark:text-zinc-500 shrink-0" />
+                                  <span className="truncate">
+                                    {tx.paymentMethodName}
+                                    {tx.settlesMethodName && (
+                                      <span className="text-sky-600 dark:text-sky-400 font-medium">
+                                        {" "}
+                                        → {tx.settlesMethodName}
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            {/* 2 (Full): Clock Icon + Date & Time */}
+                            <td
+                              className={`fl-cell whitespace-nowrap tabular-nums text-slate-600 dark:text-zinc-300 ${
+                                isEditingRow && editingField === "timestamp"
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
                               }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "timestamp")
+                              }
+                              onDoubleClick={() =>
+                                startEditing(tx, "timestamp")
+                              }
                             >
-                              <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                              <span>{dt.timeLabel || dt.dateLabel}</span>
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-2">
-                              <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                              <span>{dt.dateLabel}</span>
-                              {dt.timeLabel && (
-                                <span className="text-slate-400 dark:text-zinc-500">
-                                  at {dt.timeLabel}
-                                </span>
+                              {groupByDate ? (
+                                <div
+                                  className="inline-flex items-center gap-1.5 text-slate-500 dark:text-zinc-400"
+                                  title={`${dt.dateLabel}${
+                                    dt.timeLabel ? ` at ${dt.timeLabel}` : ""
+                                  }`}
+                                >
+                                  <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                                  <span>{dt.timeLabel || dt.dateLabel}</span>
+                                </div>
+                              ) : (
+                                <div
+                                  className="leading-tight"
+                                  title={`${dt.dateLabel}${
+                                    dt.timeLabel ? ` at ${dt.timeLabel}` : ""
+                                  }`}
+                                >
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <Clock className="w-3 h-3 text-slate-400 dark:text-zinc-500 shrink-0" />
+                                    <span>{dt.dateLabel}</span>
+                                  </div>
+                                  {dt.timeLabel && (
+                                    <div className="text-[0.6875rem] text-slate-400 dark:text-zinc-500 pl-[1.125rem] mt-0.5">
+                                      {dt.timeLabel}
+                                    </div>
+                                  )}
+                                </div>
                               )}
-                            </div>
-                          )}
-                        </td>
+                            </td>
 
-                        {/* 3. Soft Borderless Status Badge */}
-                        <td
-                          className="fl-cell whitespace-nowrap"
-                          onContextMenu={(e) =>
-                            handleCellContextMenu(e, tx, "txType")
-                          }
-                          onDoubleClick={() => {
-                            if (!isEditingRow) startEditing(tx, "txType");
-                          }}
-                        >
-                          {isEditingRow && editingField === "txType" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <OrvenSelect
-                                size="sm"
-                                value={editTxType}
-                                onChange={(val) => {
-                                  const nextType = val as TransactionType;
-                                  setEditTxType(nextType);
-                                  if (nextType === "BillSettlement") {
-                                    setEditCategoryId("cat-settlement");
-                                    if (
-                                      !editSettlesMethodId &&
-                                      creditOrPayLaterForEdit.length > 0
-                                    ) {
-                                      setEditSettlesMethodId(
-                                        creditOrPayLaterForEdit[0].id
-                                      );
-                                    }
-                                  } else {
-                                    setEditSettlesMethodId("");
-                                    if (editCategoryId === "cat-settlement") {
-                                      setEditCategoryId(
-                                        categories[0]?.id || "cat-food"
-                                      );
-                                    }
-                                  }
-                                }}
-                                options={TX_TYPE_EDIT_OPTIONS}
-                                className="w-32"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : (
-                            <StatusPill tone={pillTone} dot>
-                              {tx.txType === "BillSettlement"
-                                ? "Settlement"
-                                : tx.txType === "OtherIn"
-                                ? "Other In"
-                                : tx.txType === "OtherOut"
-                                ? "Other Out"
-                                : tx.txType}
-                            </StatusPill>
-                          )}
-                        </td>
+                            {/* 3 (Full): Soft Borderless Status Badge */}
+                            <td
+                              className={`fl-cell whitespace-nowrap ${
+                                isEditingRow && editingField === "txType"
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
+                              }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "txType")
+                              }
+                              onDoubleClick={() => startEditing(tx, "txType")}
+                            >
+                              <StatusPill tone={pillTone} dot>
+                                {tx.txType === "BillSettlement"
+                                  ? "Settlement"
+                                  : tx.txType === "OtherIn"
+                                  ? "Other In"
+                                  : tx.txType === "OtherOut"
+                                  ? "Other Out"
+                                  : tx.txType}
+                              </StatusPill>
+                            </td>
 
-                        {/* 4. Category with Color Node */}
-                        <td
-                          className="fl-cell whitespace-nowrap"
-                          onContextMenu={(e) =>
-                            handleCellContextMenu(e, tx, "category")
-                          }
-                          onDoubleClick={() => {
-                            if (!isEditingRow) {
-                              startEditing(
-                                tx,
-                                tx.txType === "BillSettlement"
-                                  ? "settlesMethod"
-                                  : "category"
-                              );
-                            }
-                          }}
-                        >
-                          {isEditingRow && editingField === "category" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <OrvenSelect
-                                size="sm"
-                                value={editCategoryId}
-                                onChange={setEditCategoryId}
-                                options={categoryEditOptions}
-                                className="w-36"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : isEditingRow &&
-                            editingField === "settlesMethod" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <OrvenSelect
-                                size="sm"
-                                value={editSettlesMethodId}
-                                onChange={setEditSettlesMethodId}
-                                options={settlesEditOptions}
-                                ariaLabel="Settles card / account"
-                                className="w-40"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-2 text-slate-700 dark:text-zinc-200 font-medium">
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{
-                                  backgroundColor:
-                                    tx.categoryColor || "#22c55e",
-                                }}
-                              />
-                              {tx.categoryName}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* 5. Payment Method */}
-                        <td
-                          className="fl-cell whitespace-nowrap text-slate-600 dark:text-zinc-300"
-                          onContextMenu={(e) =>
-                            handleCellContextMenu(e, tx, "instrument")
-                          }
-                          onDoubleClick={() => {
-                            if (!isEditingRow)
-                              startEditing(tx, "paymentMethod");
-                          }}
-                        >
-                          {isEditingRow && editingField === "paymentMethod" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <OrvenSelect
-                                size="sm"
-                                value={editPaymentMethodId}
-                                onChange={setEditPaymentMethodId}
-                                options={pmEditOptions}
-                                className="w-36"
-                              />
-                              {renderInlineSaveCancel()}
-                            </div>
-                          ) : (
-                            <>
-                              <span className="inline-flex items-center gap-1.5">
-                                <CreditCard className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                                {tx.paymentMethodName}
-                              </span>
-                              {tx.settlesMethodName && (
-                                <span className="ml-1.5 text-sky-600 dark:text-sky-400 font-medium">
-                                  → {tx.settlesMethodName}
+                            {/* 4 (Full): Category with Color Node */}
+                            <td
+                              className={`fl-cell min-w-0 ${
+                                isEditingRow &&
+                                (editingField === "category" ||
+                                  editingField === "settlesMethod")
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
+                              }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "category")
+                              }
+                              onDoubleClick={() =>
+                                startEditing(
+                                  tx,
+                                  tx.txType === "BillSettlement"
+                                    ? "settlesMethod"
+                                    : "category"
+                                )
+                              }
+                            >
+                              <div
+                                className="flex items-center gap-2 text-slate-700 dark:text-zinc-200 font-medium min-w-0"
+                                title={tx.categoryName}
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{
+                                    backgroundColor:
+                                      tx.categoryColor || "#22c55e",
+                                  }}
+                                />
+                                <span className="truncate">
+                                  {tx.categoryName}
                                 </span>
-                              )}
-                            </>
-                          )}
-                        </td>
+                              </div>
+                            </td>
+
+                            {/* 5 (Full): Payment Method */}
+                            <td
+                              className={`fl-cell min-w-0 text-slate-600 dark:text-zinc-300 ${
+                                isEditingRow && editingField === "paymentMethod"
+                                  ? "bg-emerald-500/[0.06]"
+                                  : ""
+                              }`}
+                              onContextMenu={(e) =>
+                                handleCellContextMenu(e, tx, "instrument")
+                              }
+                              onDoubleClick={() =>
+                                startEditing(tx, "paymentMethod")
+                              }
+                            >
+                              <div
+                                className="flex items-center gap-1.5 min-w-0"
+                                title={instrumentTooltip}
+                              >
+                                <CreditCard className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                                <span className="truncate">
+                                  {tx.paymentMethodName}
+                                  {tx.settlesMethodName && (
+                                    <span className="text-sky-600 dark:text-sky-400 font-medium">
+                                      {" "}
+                                      → {tx.settlesMethodName}
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                            </td>
+                          </>
+                        )}
 
                         {/* 6. Amount + Optional fx Formula */}
                         <td
-                          className="fl-cell text-right whitespace-nowrap"
+                          className={`fl-cell text-right whitespace-nowrap ${
+                            isEditingRow && editingField === "amount"
+                              ? "bg-emerald-500/[0.06]"
+                              : ""
+                          }`}
                           onContextMenu={(e) =>
                             handleCellContextMenu(e, tx, "amount")
                           }
-                          onDoubleClick={() => {
-                            if (!isEditingRow) startEditing(tx, "amount");
-                          }}
+                          onDoubleClick={() => startEditing(tx, "amount")}
                         >
-                          {isEditingRow && editingField === "amount" ? (
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <input
-                                type="text"
-                                autoFocus
-                                value={editAmountExpr}
-                                onChange={(e) =>
-                                  setEditAmountExpr(e.target.value)
-                                }
-                                onKeyDown={handleEditKeyDown}
-                                aria-label="Edit amount or formula"
-                                className="h-8 w-28 px-2.5 rounded-lg orven-input tabular-nums text-xs text-right"
-                              />
-                              {renderInlineSaveCancel()}
+                          <div
+                            className={`tabular-nums font-semibold ${
+                              tx.txType === "Income" || tx.txType === "OtherIn"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : tx.txType === "BillSettlement"
+                                ? "text-sky-600 dark:text-sky-400"
+                                : "text-slate-900 dark:text-white"
+                            }`}
+                          >
+                            {tx.txType === "Income" || tx.txType === "OtherIn"
+                              ? "+"
+                              : ""}
+                            {formatCurrency(tx.amount, tx.currency)}
+                          </div>
+                          {tx.rawExpression && (
+                            <div className="mt-0.5 flex justify-end">
+                              <FormulaBadge expression={tx.rawExpression} />
                             </div>
-                          ) : (
-                            <>
-                              <div
-                                className={`tabular-nums font-semibold ${
-                                  tx.txType === "Income" ||
-                                  tx.txType === "OtherIn"
-                                    ? "text-emerald-600 dark:text-emerald-400"
-                                    : tx.txType === "BillSettlement"
-                                    ? "text-sky-600 dark:text-sky-400"
-                                    : "text-slate-900 dark:text-white"
-                                }`}
-                              >
-                                {tx.txType === "Income" ||
-                                tx.txType === "OtherIn"
-                                  ? "+"
-                                  : ""}
-                                {formatCurrency(tx.amount, tx.currency)}
-                              </div>
-                              {tx.rawExpression && (
-                                <div className="mt-0.5">
-                                  <FormulaBadge expression={tx.rawExpression} />
-                                </div>
-                              )}
-                            </>
                           )}
                         </td>
                       </tr>
+                      {isEditingRow && (
+                        <tr>
+                          <td colSpan={tableColCount} className="p-0">
+                            {renderSingleCellEditor(tx)}
+                          </td>
+                        </tr>
+                      )}
                     </React.Fragment>
                   );
                 })

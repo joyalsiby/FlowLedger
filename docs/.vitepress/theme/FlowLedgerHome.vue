@@ -21,7 +21,7 @@ const showcaseTabs = [
     label: "Dashboard & Ledger",
     title: "Your daily cash flow on one screen",
     summary:
-      "Period KPIs, unsettled card dues, keyboard-first Quick-Add, 1-click Save As exports, and date-grouped rows with 12-hour timestamps and double-click cell editing.",
+      "Period KPIs, unsettled card dues, keyboard-first Quick-Add, 1-click Save As exports, zero-overflow adaptive rows across every window size, and pinned inline full-row or single-cell editing.",
     image: imgDashboard,
     guideLink: "/dashboard-and-ledger",
     guideLabel: "Read Dashboard guide",
@@ -105,7 +105,7 @@ const featureChapters = [
     accent: "vermilion",
     title: "Dashboard & Power Ledger",
     description:
-      "Master inline math expressions, Ctrl+K quick-log, double-click cell edits, right-click menus, hover shortcut tooltips, and on-demand bulk selection.",
+      "Master inline math expressions, Ctrl+K quick-log, zero-overflow 3-tier responsive ledger rows, pinned full-row & single-cell inline editors, hover shortcut tooltips, and on-demand bulk selection.",
     link: "/dashboard-and-ledger",
   },
   {
