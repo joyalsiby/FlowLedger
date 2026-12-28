@@ -4,6 +4,19 @@ This file records all architectural, UI/UX, backend, and commercialization miles
 
 ---
 
+## [v1.0.522] — 2026-12-29 — Borderless Sculpted Light Mode, Neutral Dark Mode & Narrated Launch Film
+
+- **Borderless Sculpted Warm Alabaster Light Mode (`src/index.css`, `src/components/ui/OrvenUI.tsx`, `src/components/QuickAddBar.tsx`, `src/components/CommandPalette.tsx`, `src/components/ProUpgradeModal.tsx`, `src/components/ReleaseNotesModal.tsx`, `src/components/StatementExporter.tsx`):**
+  - Removed all `1px` outlines from Light Mode cards, inputs, buttons, segmented controls, popovers, context menus, and dialogs so Light Mode honors OwnPenny's borderless sculpted design language.
+  - Separated closely placed input fields from adjacent buttons (`Browse`, `Move Vault Here`, `Get Pro`, `Unlock Multi-Vault`, `Details`, `Ask Agent`) via opposite physical depth: recessed concave `#F2EFE8` warm-linen input wells vs elevated convex `#FFFFFF` raised keycap buttons vs flat matte disabled buttons.
+- **Neutral Graphite-Obsidian Dark Mode (`index.html`, `src/index.css`, `src/App.tsx`, `src/components/ui/OrvenUI.tsx`):**
+  - Removed the bluish navy tint from Dark Mode across canvas (`#0A0B0D`), sidebar/header (`#0E1013`), sculpted cards (`#15171C` → `#111317`), recessed inputs (`#0B0C0F`), and popovers (`#14161B`).
+- **Narrated 37.8s Launch Film & Clean BGM Only (`website/public/video/ownpenny-demo.mp4`, `website/public/video/ownpenny-demo-poster.jpg`, `website/src/components/DemoVideoPlayer.astro`, `website/src/pages/index.astro`, `release/builds/ownpenny-demo-1080p.mp4`):**
+  - Removed all synthetic SFX completely and replaced the soundtrack with a warm, calm BGM-only bed smoothly ducked underneath a natural, whole-sentence local **Kokoro-82M** neural voiceover (`am_michael`, 6 complete sentences, zero em-dashes, broadcast-normalized to `-15.5 LUFS` / `-1.5 dBTP`).
+  - Re-recorded all 4 live app clips and recaptured all 13 website screenshots (`website/public/images/*.png`) using the updated neutral Dark Mode and borderless Light Mode builds, syncing all 6 scenes and chapter scrubbers cleanly to the spoken beats.
+
+---
+
 ## [v1.0.521] — 2026-12-28 — Official OwnPenny Release, Alabaster Light Contrast Overhaul & Unified Brand Lockups
 
 - **Official OwnPenny Desktop Release (`v1.0.521`, `release/version.json`, `release/v1.0.521.md`, `src-tauri/`, `agent-bridge/`):**
